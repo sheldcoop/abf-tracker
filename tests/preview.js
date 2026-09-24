@@ -17,6 +17,12 @@
  *                                          reports problems in the console
  *   tests/preview.html?click=<css>         clicks that element after load (open a
  *                                          dialog for a screenshot), URL-encoded
+ *   tests/preview.html?audit=1             runs tests/a11y-audit.js after load
+ *                                          (and after the click, if any)
+ *   tests/preview.html?scale=1000          adds N cloned pairs (rolls, periods,
+ *                                          runs, measurements) for load testing
+ *   tests/preview.html?perf=1              times summaries, each page render and
+ *                                          the 1 s tick; prints "PERF ..." lines
  */
 (function () {
   'use strict';
@@ -32,6 +38,8 @@
     store._test_inject(file, 'usr_prince', null);   // in memory; save is a no-op
     store.applyImport(built.plan, built.report);
     if (/[?&]demo=1/.test(q)) demo(store.data());
+    var n = +((q.match(/[?&]scale=(\d+)/) || [])[1] || 0);
+    if (n) scale(store.data(), n);
     return store.data();
   }
 
@@ -99,6 +107,75 @@
         var n = document.querySelector(decodeURIComponent(clickSel));
         if (n) n.click(); else console.error('preview: nothing matches ' + decodeURIComponent(clickSel));
       }, 600);
+    });
+  }
+
+  if (/[?&]audit=1/.test(q)) {
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var s = document.createElement('script');
+        s.src = 'a11y-audit.js';
+        document.body.appendChild(s);
+      }, 1500);
+    });
+  }
+
+  /** Clone the active pairs until there are `n` more, with all their rows. */
+  function scale(data, n) {
+    var base = data.roll_pairs.filter(function (pr) { return !pr.archived; });
+    var add = { roll_pairs: [], rolls: [], condition_periods: [], usage_runs: [], length_measurements: [] };
+    for (var i = 0; i < n; i++) {
+      var src = base[i % base.length];
+      var id = 'ABF-S' + ('0000' + i).slice(-5);
+      var shift = (i % 97) * 3600000;           // spread the clocks a little
+      function ts(v) { return v ? new Date(Date.parse(v) - shift).toISOString() : v; }
+      add.roll_pairs.push(Object.assign({}, src, { id: id, slot_no: null, location_id: null }));
+      data.rolls.filter(function (r) { return r.pair_id === src.id; }).forEach(function (r) {
+        var rid = id + '-' + r.position;
+        add.rolls.push(Object.assign({}, r, { id: rid, pair_id: id }));
+        data.condition_periods.filter(function (pp) { return pp.roll_id === r.id; }).forEach(function (pp, k) {
+          add.condition_periods.push(Object.assign({}, pp, { id: rid + '-p' + k, roll_id: rid,
+            start_ts: ts(pp.start_ts), end_ts: ts(pp.end_ts) }));
+        });
+        data.length_measurements.filter(function (m) { return m.roll_id === r.id; }).forEach(function (m, k) {
+          add.length_measurements.push(Object.assign({}, m, { id: rid + '-m' + k, roll_id: rid }));
+        });
+      });
+      data.usage_runs.filter(function (u) { return u.pair_id === src.id; }).forEach(function (u, k) {
+        add.usage_runs.push(Object.assign({}, u, { id: id + '-u' + k, pair_id: id, run_ts: ts(u.run_ts) }));
+      });
+    }
+    Object.keys(add).forEach(function (k) { data[k] = data[k].concat(add[k]); });
+  }
+
+  if (/[?&]perf=1/.test(q)) {
+    // runs inside the load event (no timer), so a plain headless --dump-dom
+    // measures in real time; --virtual-time-budget would freeze the clock
+    window.addEventListener('load', function () {
+      (function () {
+        var app = window.ABF.app, S = window.ABF.summaries;
+        function time(label, fn, reps) {
+          reps = reps || 1;
+          var t = performance.now();
+          for (var r = 0; r < reps; r++) fn();
+          var ms = (performance.now() - t) / reps;
+          console.log('PERF ' + label + ' ' + ms.toFixed(1) + ' ms');
+          return ms;
+        }
+        console.log('PERF pairs ' + store.data().roll_pairs.length + ', periods ' + store.data().condition_periods.length);
+        time('summaries build', function () { S.invalidate(); S.all(); });
+        time('summaries cached read', function () { S.all(); }, 50);
+        var first = S.active()[0];
+        ['#/dashboard', '#/pairs', first ? '#/pairs/' + first.pair.id : '#/pairs', '#/lots', '#/pet2edge'].forEach(function (h) {
+          history.replaceState(null, '', h);
+          time('render ' + h.replace(/ABF-[\w-]+/, '<id>'), function () { app.route(); });
+          time('tick   ' + h.replace(/ABF-[\w-]+/, '<id>'), function () {
+            if (app.state.currentView && app.state.currentView.tick) app.state.currentView.tick();
+          }, 20);
+          console.log('PERF nodes ' + h.replace(/ABF-[\w-]+/, '<id>') + ' ' + document.getElementsByTagName('*').length);
+        });
+        console.log('PERF DONE');
+      })();
     });
   }
 

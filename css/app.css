@@ -84,15 +84,15 @@
 
   --ok: #16A34A;       --ok-fg: #166534;       --ok-bg: rgba(22, 163, 74, .10);
   --warning: #D97706;  --warning-fg: #A34A06;  --warning-bg: rgba(217, 119, 6, .11);
-  --critical: #EA580C; --critical-fg: #B83E09; --critical-bg: rgba(234, 88, 12, .10);
-  --expired: #DC2626;  --expired-fg: #B91C1C;  --expired-bg: rgba(220, 38, 38, .09);
-  --danger: #DC2626;   --danger-fg: #B91C1C;   --danger-bg: rgba(220, 38, 38, .09);
+  --critical: #EA580C; --critical-fg: #A63808; --critical-bg: rgba(234, 88, 12, .10);
+  --expired: #DC2626;  --expired-fg: #A11A1A;  --expired-bg: rgba(220, 38, 38, .09);
+  --danger: #DC2626;   --danger-fg: #A11A1A;   --danger-bg: rgba(220, 38, 38, .09);
   --blocked: #64748B;  --blocked-fg: #475569;  --blocked-bg: rgba(100, 116, 139, .12);
   --on-danger: #FFFFFF;
 
   --glow-ring: 50%;  --glow-blur: 20%;
 
-  --freezer: #2563EB;  --fridge: #0F766E;  --room: #BE185D;
+  --freezer: #1D4ED8;  --fridge: #0F766E;  --room: #BE185D;
 
   --shadow: 0 1px 2px rgba(15, 27, 42, .06), 0 6px 18px rgba(15, 27, 42, .07);
   --shadow-pop: 0 18px 44px rgba(15, 27, 42, .22);
@@ -1429,7 +1429,9 @@ kbd {
 .pg-q { fill: #C97A45; stroke: #7A3F1C; stroke-width: .6; }
 .pg-edge { fill: none; stroke: var(--line-strong); stroke-width: 1; }
 .panel-glyph.ok .pg-edge { stroke: var(--ok); } .panel-glyph.expired .pg-edge { stroke: var(--danger); }
-.lot-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lot-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--fg); text-decoration: none; border-radius: 4px; }
+.lot-name:hover .mono { color: var(--accent); }
+.pair-link { display: inline-block; border-radius: 6px; text-decoration: none; }
 .lot-title { display: flex; align-items: center; gap: 12px; }
 .run-pair { text-decoration: none; display: inline-block; border-radius: 6px; padding: 2px; }
 .run-pair:hover { background: var(--accent-soft); }
@@ -1803,16 +1805,22 @@ table.grid td.pair-time { font-size: 15px; }
 
 .rail-main { flex: 1; min-width: 0; display: grid; }
 .rail-grade {
-  font-size: 11px; color: var(--fg-faint);
+  font-size: 11px; color: var(--fg-muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .rail-figures { display: grid; justify-items: end; }
 .rail-time { font-size: 12px; font-weight: 700; }
-.rail-metres { font-size: 11px; color: var(--fg-faint); }
+.rail-metres { font-size: 11px; color: var(--fg-muted); }
 .rail-split {
   font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
   background: var(--warning-bg); color: var(--warning-fg);
 }
+.rail-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 8px;
+  border: 0; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--accent);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rail-more:hover { background: var(--accent-soft); }
+.list-more { display: flex; justify-content: center; padding: 14px; }
+.list-more:empty { display: none; }
 .rail-empty { padding: 16px 12px; color: var(--fg-faint); font-size: 13px; text-align: center; }
 
 /* Linked substrate lots, as chips in the header (the old "Break Link" row) */
@@ -1835,7 +1843,7 @@ table.grid td.pair-time { font-size: 15px; }
 .lot-chip a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .lot-chip a:hover { text-decoration: underline; }
 .lot-chip-m { color: var(--fg-muted); font-weight: 600; }
-.lot-chip-rolls { color: var(--fg-faint); font-size: 11px; }
+.lot-chip-rolls { color: var(--fg-muted); font-size: 11px; }
 .lot-chip-x {
   border: none; background: none; cursor: pointer; padding: 0 6px;
   color: var(--fg-muted); font: inherit; font-size: 15px; line-height: 1;

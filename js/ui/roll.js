@@ -50,13 +50,14 @@
     svg.setAttribute('viewBox', '0 0 120 100');
     svg.setAttribute('role', 'img');
 
+    var mini = o.size === 'mini';                            // lists: fewest nodes, only what shows
     var spin = add(svg, 'g', { class: 'fr-spin' });           // rotates on hover
     var film = add(spin, 'circle', { cx: 50, cy: 50, r: FULL_R, class: 'fr-film' });
     var layers = add(spin, 'g', { class: 'fr-layers' });
     var seam = add(spin, 'line', { x1: 50, y1: 50 - CORE_R, x2: 50, y2: 50 - FULL_R, class: 'fr-seam' });
     add(spin, 'circle', { cx: 50, cy: 50, r: CORE_R, class: 'fr-core' });
-    add(spin, 'circle', { cx: 50, cy: 50, r: CORE_R - 4, class: 'fr-core-in' });
-    for (var k = 0; k < 6; k++) {
+    if (!mini) add(spin, 'circle', { cx: 50, cy: 50, r: CORE_R - 4, class: 'fr-core-in' });
+    for (var k = 0; !mini && k < 6; k++) {
       var a = k * Math.PI / 3;
       add(spin, 'line', { x1: 50 + Math.cos(a) * 4, y1: 50 + Math.sin(a) * 4,
                           x2: 50 + Math.cos(a) * (CORE_R - 4), y2: 50 + Math.sin(a) * (CORE_R - 4),
@@ -69,7 +70,7 @@
     var tailEdge = add(tail, 'path', { class: 'fr-tail-edge' });
 
     var frost = add(svg, 'g', { class: 'fr-frost' });
-    [[30, 30, 5], [70, 34, 4], [36, 72, 4], [66, 70, 5]].forEach(function (c) {
+    (mini ? [] : [[30, 30, 5], [70, 34, 4], [36, 72, 4], [66, 70, 5]]).forEach(function (c) {
       var d = '';
       for (var j = 0; j < 3; j++) {
         var ang = j * Math.PI / 3, dx = Math.cos(ang) * c[2], dy = Math.sin(ang) * c[2];
@@ -78,11 +79,13 @@
       add(frost, 'path', { d: d, class: 'fr-crystal' });
     });
 
-    var hub = add(svg, 'text', { x: 50, y: 50, class: 'fr-pos', 'text-anchor': 'middle',
-                                 'dominant-baseline': 'central' });
-    var lock = add(svg, 'g', { class: 'fr-lock' });
-    add(lock, 'path', { d: 'M46 49 v-3 a4 4 0 0 1 8 0 v3', class: 'fr-lock-shackle' });
-    add(lock, 'rect', { x: 44, y: 48, width: 12, height: 9, rx: 2, class: 'fr-lock-body' });
+    var hub = mini ? null : add(svg, 'text', { x: 50, y: 50, class: 'fr-pos', 'text-anchor': 'middle',
+                                               'dominant-baseline': 'central' });
+    if (!mini) {
+      var lock = add(svg, 'g', { class: 'fr-lock' });
+      add(lock, 'path', { d: 'M46 49 v-3 a4 4 0 0 1 8 0 v3', class: 'fr-lock-shackle' });
+      add(lock, 'rect', { x: 44, y: 48, width: 12, height: 9, rx: 2, class: 'fr-lock-body' });
+    }
 
     var state = {};
 
@@ -96,7 +99,7 @@
 
       // a few film layers, evenly between core and outside
       while (layers.firstChild) layers.removeChild(layers.firstChild);
-      var count = r - CORE_R > 6 ? 4 : 0;
+      var count = !mini && r - CORE_R > 6 ? 4 : 0;
       for (var i = 1; i <= count; i++) {
         add(layers, 'circle', { cx: 50, cy: 50, r: (CORE_R + (r - CORE_R) * i / (count + 1)).toFixed(2),
                                 class: 'fr-layer' });
@@ -109,7 +112,7 @@
       tail.style.display = frac > 0.001 ? '' : 'none';
 
       var s = displayStatus(state.status || 'ok');
-      hub.textContent = state.position || '';
+      if (hub) hub.textContent = state.position || '';
       var keep = svg.classList.contains('offscreen') ? ' offscreen' : '';
       svg.setAttribute('class', 'film-roll ' + s + ' cond-' + (state.condition || 'none') +
         ' size-' + (o.size || 'sm') + (frac <= 0.001 ? ' is-empty' : '') + keep);

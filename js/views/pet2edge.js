@@ -42,7 +42,7 @@ window.ABF.views.pet2edge = (function () {
     var lotId = (opts && opts.subpath) ? decodeURIComponent(opts.subpath) : lots[0].id;
     var lot = store.byId('substrate_lots', lotId) || lots[0];
 
-    var lotSel = ui.el('select', {}, lots.map(function (l) {
+    var lotSel = ui.el('select', { 'aria-label': 'Lot' }, lots.map(function (l) {
       return ui.el('option', { value: l.id, text: l.name, selected: l.id === lot.id });
     }));
     lotSel.addEventListener('change', function () {

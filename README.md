@@ -184,6 +184,8 @@ tests/fixture_backup.js the real backup CSV, embedded for the importer tests
 tests/preview.html      dev: the real app on the fixture, in memory
 tests/ui-smoke.js       dev: node script, builds every UI component
 tests/contrast.js       dev: node script, WCAG AA check of the tokens
+tests/css-check.js      dev: node script, CSS brace balance + component rules
+tests/a11y-audit.js     dev: in-page accessibility audit (preview.html?audit=1)
 CONTRIBUTING.md         layering rules, components, style and checks
 abf_data.json           the data file (sample data is committed here)
 backups/                daily copies, last 30 (not in version control)

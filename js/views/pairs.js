@@ -58,7 +58,7 @@ window.ABF.views.pairs = (function () {
     ));
 
     /* --- filter bar --- */
-    var fStatus = ui.el('select', { id: 'fStatus' }, [
+    var fStatus = ui.el('select', { id: 'fStatus', 'aria-label': 'Filter by status' }, [
       ui.el('option', { value: '', text: 'All statuses' }),
       ui.el('option', { value: 'ok', text: 'OK' }),
       ui.el('option', { value: 'warning', text: 'Warning' }),
@@ -67,12 +67,12 @@ window.ABF.views.pairs = (function () {
     ]);
     if (opts && opts.status) fStatus.value = opts.status === 'expired' ? 'blocked' : opts.status;
     var grades = data.abf_grades.filter(function (g) { return g.active !== false; });
-    var fGrade = ui.el('select', { id: 'fGrade' }, [
+    var fGrade = ui.el('select', { id: 'fGrade', 'aria-label': 'Filter by grade' }, [
       ui.el('option', { value: '', text: 'All grades' })
     ].concat(grades.map(function (g) {
       return ui.el('option', { value: g.id, text: g.name });
     })));
-    var fCond = ui.el('select', { id: 'fCond' }, [
+    var fCond = ui.el('select', { id: 'fCond', 'aria-label': 'Filter by condition' }, [
       ui.el('option', { value: '', text: 'All conditions' }),
       ui.el('option', { value: 'freezer', text: 'Freezer' }),
       ui.el('option', { value: 'fridge', text: 'Fridge' }),
@@ -101,17 +101,20 @@ window.ABF.views.pairs = (function () {
     var tbody = ui.el('tbody');
     table.appendChild(tbody);
     var card = ui.el('div', { class: 'card', style: { padding: '0' } });
+    var more = ui.el('div', { class: 'list-more' });   // "Show more" under the table
     card.appendChild(table);
     main.appendChild(card);
 
     var emptyEl = ui.el('div', { style: { padding: '20px' } });
     card.appendChild(emptyEl);
+    card.appendChild(more);
 
     var query = (opts && opts.query) ? opts.query.toLowerCase() : '';
 
     function rebuild() {
       var sv = fStatus.value, gv = fGrade.value, cv = fCond.value, showArc = fArchived.checked;
       ui.clear(tbody);
+      ui.clear(more);
       emptyEl.innerHTML = '';
 
       /* build enriched rows */
@@ -168,7 +171,10 @@ window.ABF.views.pairs = (function () {
       }
       emptyEl.innerHTML = '';
 
-      rows.forEach(function (r) {
+      // Draw 100 rows at a time: sorting and filtering cover every pair, but a
+      // thousand rows of roll glyphs would cost seconds to build.
+      var PAGE = 100, drawn = 0;
+      function drawRow(r) {
         var condEl = r.conditions.length ? ui.conditionBadge(r.conditions[0]) : ui.el('span', { text: '-' });
         var tr = ui.el('tr', {
           class: 'pair-row' + (r.pair.archived ? ' archived' : ''),
@@ -176,9 +182,13 @@ window.ABF.views.pairs = (function () {
         }, [
           // The supplier lot is what identifies a roll at the bench; the pair
           // ID is a key for the audit trail, so it goes underneath.
+          // a real link: Tab, Enter, screen readers and middle-click all work
           ui.el('td', {}, [
             ui.el('div', { class: 'pair-lot-main' }, [
-              ui.el('span', { class: 'pair-lot', text: store.pairLotLabel(r.pair) }),
+              ui.el('a', { class: 'pair-link', href: '#/pairs/' + encodeURIComponent(r.pair.id),
+                           'aria-label': store.pairLotLabel(r.pair) + ', ' + ui.STATUS_LABEL[ui.displayStatus(r.summary)],
+                           onclick: function (e) { e.stopPropagation(); } },
+                ui.pairPlate(r.summary, { size: 'mini' })),
               r.isSplit ? ui.el('span', { class: 'split-badge', text: 'SPLIT' }) : null,
               r.pair.archived ? ui.el('span', { class: 'archived-badge', text: 'ARCHIVED' }) : null
             ]),
@@ -192,7 +202,18 @@ window.ABF.views.pairs = (function () {
           ui.el('td', {}, linkedLotCell(r.pair, data))
         ]);
         tbody.appendChild(tr);
-      });
+      }
+      function drawMore() {
+        rows.slice(drawn, drawn + PAGE).forEach(drawRow);
+        drawn = Math.min(rows.length, drawn + PAGE);
+        ui.mount(more, drawn < rows.length ? ui.button('Show ' + Math.min(PAGE, rows.length - drawn) + ' more  (' +
+          (rows.length - drawn) + ' not shown)', { icon: 'chevron_down', onClick: function () {
+            var focusRow = drawn; drawMore();
+            var link = tbody.querySelectorAll('.pair-link')[focusRow];   // keep keyboard users in place
+            if (link) link.focus();
+          } }) : null);
+      }
+      drawMore();
     }
 
     rebuild();
@@ -525,6 +546,7 @@ window.ABF.views.pairs = (function () {
       { key: 'changes', label: 'Changes', icon: 'edit' }
     ], function (key) {
       renderTab(tabBody, key, pair, rolls, data);
+      ui.linkLabels(tabBody);
       tabBody.classList.remove('fade-in'); void tabBody.offsetWidth; tabBody.classList.add('fade-in');
     });
     main.appendChild(tabBar.node);
@@ -598,6 +620,7 @@ window.ABF.views.pairs = (function () {
     var showArchived = ui.el('input', { type: 'checkbox' });
     var groupsHost = ui.el('div', { class: 'rail-groups' });
     var tickRows = [];
+    var expanded = {};   // condition groups the user opened fully
 
     var node = ui.el('aside', { class: 'pair-rail', 'aria-label': 'All roll pairs' }, [
       ui.el('div', { class: 'rail-head' }, [
@@ -658,7 +681,14 @@ window.ABF.views.pairs = (function () {
           ui.el('span', { class: 'rail-count', text: String(mine.length) })
         ]));
 
-        mine.forEach(function (r) {
+        // 25 per group unless expanded or searching; the open pair always shows
+        var CAP = 25;
+        var showAll = expanded[group.key] || query;
+        var list = showAll ? mine : mine.slice(0, CAP);
+        if (!showAll) {
+          mine.slice(CAP).forEach(function (r) { if (r.pair.id === currentPair.id) list = list.concat([r]); });
+        }
+        list.forEach(function (r) {
           var timeEl = ui.el('span', { class: 'rail-time num', text: ui.formatDurationH(r.timeH) });
           tickRows.push({ el: timeEl, row: r });
 
@@ -683,6 +713,11 @@ window.ABF.views.pairs = (function () {
             ])
           ]));
         });
+        if (list.length < mine.length) {
+          groupsHost.appendChild(ui.el('button', { class: 'rail-more', type: 'button',
+            onclick: function () { expanded[group.key] = true; rebuild(); } },
+            [ui.icon('chevron_down', 14), 'Show all ' + mine.length + ' in ' + group.label.toLowerCase()]));
+        }
       });
 
       if (!shown) {

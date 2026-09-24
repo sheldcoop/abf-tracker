@@ -142,6 +142,7 @@
 
       // Esc closes (spec §16). `cancel` fires for Esc.
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
+      ui.linkLabels(dlg);
       host.appendChild(dlg);
       dlg.showModal();
       var first = dlg.querySelector('.modal-body input, .modal-body select, .modal-body textarea, .btn-primary, button');

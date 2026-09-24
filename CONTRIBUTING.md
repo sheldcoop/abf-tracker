@@ -88,6 +88,10 @@ open tests/test.html            all domain/store/importer tests pass
 node tests/ui-smoke.js chart    every kit component builds and reacts
 node tests/contrast.js          every text token pair passes WCAG AA
 node tests/css-check.js         braces balance, every component's rules present
+preview.html?audit=1            accessibility audit of what is on screen (console
+                                "AUDIT ..." lines): names, labels, ids, landmarks,
+                                rendered-text contrast, focus rings, focus return
+preview.html?scale=1000&perf=1  load test: 1 000 extra pairs, times every page
 open tests/preview.html         the real app on the real backup fixture
 open ui-kit.html                every component, every state, every theme
 ```
@@ -98,3 +102,23 @@ also takes `?demo=1`, `?fakechart=1` and `?click=<css>` (opens a dialog).
 
 When you cut CSS with a script, cut to the next *rule* you mean, not to the
 next section marker: that is how the film-roll rules were once lost.
+
+## 9. Budgets (checked in step 10, keep them)
+
+With 1 000+ pairs (`tests/preview.html?scale=1000&perf=1`, plain headless
+`--dump-dom`, no virtual time):
+
+| | budget | measured |
+|---|---|---|
+| summaries rebuild (at most once a minute) | < 100 ms | 42 ms |
+| any page render | < 150 ms | 18-104 ms |
+| the 1 s tick | < 5 ms | < 0.5 ms |
+| DOM nodes on a page | < 10 000 | 442-4 793 |
+
+Lists draw 100 rows at a time ("Show more"), the pair rail 25 per group.
+A list that renders every row of a growing collection is a bug.
+
+The accessibility audit must report 0 findings on every page and dialog in
+all three themes. Every form field needs a label (`.field` labels are
+linked by `ui.linkLabels`, run after each render); clickable rows need a
+real link in them for the keyboard.

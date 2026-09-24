@@ -36,13 +36,13 @@ window.ABF.views.lots = (function () {
       ])));
 
     /* --- filters (project, build-up, archived) --- */
-    var fProject = ui.el('select', {}, [ui.el('option', { value: '', text: 'All projects' })]
+    var fProject = ui.el('select', { 'aria-label': 'Filter by project' }, [ui.el('option', { value: '', text: 'All projects' })]
       .concat(data.projects.map(function (p) {
         return ui.el('option', { value: p.id, text: p.name ? p.code + ' - ' + p.name : p.code });
       }))
       .concat([ui.el('option', { value: '__none__', text: 'No project set' })]));
 
-    var fBuildup = ui.el('select', {}, [ui.el('option', { value: '', text: 'All build-ups' })]
+    var fBuildup = ui.el('select', { 'aria-label': 'Filter by build-up' }, [ui.el('option', { value: '', text: 'All build-ups' })]
       .concat(data.buildups.map(function (b) {
         return ui.el('option', { value: b.id, text: b.code });
       }))
@@ -121,7 +121,9 @@ window.ABF.views.lots = (function () {
           ui.el('td', { class: 'strong', text: shortLabel('projects', lot.project_id) }),
           ui.el('td', { text: shortLabel('buildups', lot.buildup_id) }),
           ui.el('td', {}, [
-            ui.el('div', { class: 'lot-name' }, [ui.panelGlyph(), ui.el('span', { class: 'mono', text: lot.name })]),
+            ui.el('a', { class: 'lot-name', href: '#/lots/' + encodeURIComponent(lot.id),
+                         onclick: function (e) { e.stopPropagation(); } },
+                  [ui.panelGlyph(), ui.el('span', { class: 'mono', text: lot.name })]),
             lot.legacy_name ? ui.el('span', { class: 'chip neutral', text: 'legacy' }) : null,
             lot.archived ? ui.el('span', { class: 'chip neutral', text: 'archived' }) : null
           ]),

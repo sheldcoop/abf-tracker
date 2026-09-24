@@ -343,6 +343,38 @@ window.ABF.ui = (function () {
   var seq = 0;
   function uid(prefix) { seq += 1; return prefix + seq; }
 
+  /**
+   * Tie each form label to its control for assistive tech. Many forms are
+   * built as <div.field><label>Text</label><input></div>; a label without
+   * `for` is not linked. For every .field, give the first control
+   * an id if it has none and point the label at it; further controls in the
+   * same field get an aria-label. Safe to run repeatedly.
+   */
+  var labelSeq = 0;
+  function linkLabels(root) {
+    if (!root || !root.querySelectorAll) return root;
+    Array.prototype.forEach.call(root.querySelectorAll('.field, .ifield'), function (f) {
+      var label = f.querySelector(':scope > label, :scope > .ifield-label');
+      var controls = Array.prototype.filter.call(
+        f.querySelectorAll('input:not([type="hidden"]), select, textarea'),
+        function (x) { return !label || !label.contains(x); });
+      if (!label || !controls.length) return;
+      var text = label.textContent.trim();
+      // the label names the first control; any others (a "custom value" box,
+      // a second part) are named after it plus their own placeholder
+      var ctl = controls[0];
+      if (!ctl.id) { labelSeq += 1; ctl.id = 'lbl' + labelSeq; }
+      if (label.tagName === 'LABEL') label.setAttribute('for', ctl.id);
+      else if (!ctl.getAttribute('aria-label')) ctl.setAttribute('aria-label', text);
+      controls.slice(1).forEach(function (other) {
+        if (!other.getAttribute('aria-label')) {
+          other.setAttribute('aria-label', text + ' - ' + (other.getAttribute('placeholder') || 'value'));
+        }
+      });
+    });
+    return root;
+  }
+
   /** Page header with a title, optional subtitle and right-aligned actions. */
   function pageHead(title, subtitle, actions) {
     return el('div', { class: 'page-head' }, [
@@ -400,7 +432,7 @@ window.ABF.ui = (function () {
     led: led,
     mount: mount,
     pad2: pad2,
-    pageHead: pageHead,
+    pageHead: pageHead, linkLabels: linkLabels,
     reducedMotion: reducedMotion,
     stagger: stagger,
     statusChip: statusChip,

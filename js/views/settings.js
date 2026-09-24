@@ -44,6 +44,7 @@ window.ABF.views.settings = (function () {
       state.tab = key;
       ui.clear(body);
       (RENDER[key] || renderUsers)(body);
+      ui.linkLabels(body);
       body.classList.remove('fade-in'); void body.offsetWidth; body.classList.add('fade-in');
     }
     // shared tab bar: sliding underline, arrow keys; only the body is redrawn

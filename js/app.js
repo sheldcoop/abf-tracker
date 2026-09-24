@@ -353,6 +353,7 @@ window.ABF.app = (function () {
 
     try {
       view.render(main, { query: app.query, subpath: app.subpath, status: app.status });
+      ui.linkLabels(main);
     } catch (e) {
       console.error('ABF: view "' + app.route + '" failed to render', e);
       ui.clear(main).appendChild(ui.emptyState({
@@ -470,9 +471,11 @@ window.ABF.app = (function () {
       var q = query.toLowerCase();
       var out = [];
 
-      data.roll_pairs.forEach(function (pair) {
+      // the cached summaries already hold each pair's rolls: no per-key scan of all rolls
+      window.ABF.summaries.all().forEach(function (s) {
+        var pair = s.pair;
         if (out.length > 30) return;
-        var lots = store.rollsOfPair(pair.id).map(function (r) { return r.supplier_lot_no; });
+        var lots = s.roll_records.map(function (r) { return r.supplier_lot_no; });
         var hay = (pair.id + ' ' + lots.join(' ') + ' ' + store.gradeLabel(pair)).toLowerCase();
         if (hay.indexOf(q) === -1) return;
         out.push({ kind: 'Pair', label: store.pairLotLabel(pair), pair: pair,
