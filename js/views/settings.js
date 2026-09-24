@@ -1168,7 +1168,52 @@ window.ABF.views.settings = (function () {
    * Admin: PIN and purge
    * ================================================================== */
 
+  /* Restore a daily backup: pick a date, give a reason, confirm. */
+  function restoreCard() {
+    var list = ui.el('div', { class: 'backup-list' }, ui.el('p', { class: 'status-sub', text: 'Reading backups…' }));
+    var chosen = null;
+    var go = ui.el('button', { class: 'btn-danger', type: 'button', text: 'Restore selected backup', disabled: true,
+      onclick: function () {
+        if (!chosen) return;
+        ui.promptReason({ title: 'Restore ' + chosen.date,
+          message: 'All data goes back to how it was on ' + chosen.date + '. Changes made since then are replaced. ' +
+                   'The current file is saved first as a safety copy, and the audit log keeps everything. Why?'
+        }).then(function (reason) {
+          if (!reason) return;
+          store.restoreBackup(chosen.name, reason).then(function (r) {
+            ui.toast({ kind: 'success', timeout_ms: 8000,
+                       message: 'Restored ' + chosen.date + '. The previous data is kept in ' + r.safety_copy + '.' });
+            window.ABF.app.route();
+          }).catch(function (e) { ui.toastError('Could not restore: ' + e.message, e); });
+        });
+      } });
+
+    store.listBackups().then(function (rows) {
+      if (!rows.length) {
+        ui.mount(list, ui.el('p', { class: 'status-sub', text: 'No backups yet. The first one is written with the first save of the day.' }));
+        return;
+      }
+      ui.mount(list, ui.el('div', { class: 'backup-rows', role: 'radiogroup', 'aria-label': 'Backups' }, rows.map(function (b, i) {
+        return ui.el('label', { class: 'check backup-row' }, [
+          ui.el('input', { type: 'radio', name: 'backupPick', value: b.name,
+            onchange: function () { chosen = b; go.disabled = false; } }),
+          ui.el('span', { class: 'mono', text: b.date }),
+          ui.el('span', { class: 'hint', text: (i === 0 ? 'latest  ·  ' : '') + b.size_kb + ' KB' })
+        ]);
+      })));
+    }).catch(function (e) {
+      ui.mount(list, ui.el('p', { class: 'error', text: 'Could not read the backups folder: ' + e.message }));
+    });
+
+    return card('Restore from backup', 'refresh', [], ui.el('div', {}, [
+      ui.el('p', { class: 'status-sub', text: 'A copy of the data is kept every day for 30 days in the backups folder. ' +
+        'Pick a day to put everything back to how it was then.' }),
+      list, go
+    ]));
+  }
+
   function renderAdmin(body) {
+    body.appendChild(restoreCard());
     var hasPin = !!store.getSetting('admin_pin_hash');
     var pin1 = ui.el('input', { type: 'password', inputmode: 'numeric', placeholder: '4 to 12 digits' });
     var pin2 = ui.el('input', { type: 'password', inputmode: 'numeric', placeholder: 'Repeat' });

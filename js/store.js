@@ -468,6 +468,66 @@ window.ABF.store = (function () {
     })();
   }
 
+  /** The daily backups, newest first: [{name, date, size_kb}]. */
+  function listBackups() {
+    if (!state.dirHandle || !state.dirHandle.getDirectoryHandle) {
+      return Promise.reject(StoreError('No data folder is connected', 'no_folder'));
+    }
+    return state.dirHandle.getDirectoryHandle(BACKUP_DIR, { create: true }).then(function (dir) {
+      return (async function () {
+        var out = [];
+        for await (var entry of dir.values()) {
+          var m = entry.kind === 'file' && entry.name.match(/^abf_data_(\d{4}-\d{2}-\d{2})\.json$/);
+          if (!m) continue;
+          var file = await entry.getFile();
+          out.push({ name: entry.name, date: m[1], size_kb: Math.round(file.size / 1024) });
+        }
+        return out.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+      })();
+    });
+  }
+
+  /**
+   * Put a daily backup back as the live data (admin, audited).
+   * 1. The current file is copied to backups/abf_data_before-restore_<time>.json
+   *    first (never pruned), so a restore can itself be reversed.
+   * 2. The backup is checked like any loaded file and migrated if older.
+   * 3. The audit log is NOT rolled back: it keeps every entry and gains a
+   *    "restore" entry. The revision continues, so other PCs see the change.
+   */
+  function restoreBackup(name, reason) {
+    requireUser();
+    assert(isStr(reason), 'A reason is required to restore a backup');
+    assert(/^abf_data_\d{4}-\d{2}-\d{2}\.json$/.test(name), 'Not a backup file: ' + name);
+    var dirP = state.dirHandle.getDirectoryHandle(BACKUP_DIR, { create: true });
+    return dirP.then(function (dir) {
+      return dir.getFileHandle(name).then(function (fh) { return fh.getFile(); })
+        .then(function (file) { return file.text(); })
+        .then(function (text) {
+          var raw;
+          try { raw = JSON.parse(text); }
+          catch (e) { throw StoreError(name + ' is not valid JSON, so it cannot be restored.', 'bad_json'); }
+          var restored = migrate(validateAndFill(raw));
+          var stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          var safety = 'abf_data_before-restore_' + stamp + '.json';
+          var current = JSON.stringify(state.data, null, 2);
+          return dir.getFileHandle(safety, { create: true })
+            .then(function (fh) { return fh.createWritable(); })
+            .then(function (w) { return w.write(current).then(function () { return w.close(); }); })
+            .then(function () {
+              restored.audit_log = state.data.audit_log;
+              restored.revision = state.data.revision;
+              restored.saved_ts = state.data.saved_ts;
+              restored.saved_by = state.data.saved_by;
+              state.data = restored;
+              audit('file', DATA_FILE, 'restore', 'backup', safety, name, reason.trim());
+              return commit();
+            })
+            .then(function () { return { restored: name, safety_copy: BACKUP_DIR + '/' + safety }; });
+        });
+    });
+  }
+
   /** Write a setting straight into the in-memory data (no audit, internal use). */
   function setSettingValue(key, value) {
     var row = (state.data.settings || []).filter(function (s) { return s.key === key; })[0];
@@ -1942,6 +2002,8 @@ window.ABF.store = (function () {
     SCHEMA_VERSION: SCHEMA_VERSION,
     UNDO_MS: UNDO_MS,
     entryUsage: entryUsage,
+    listBackups: listBackups,
+    restoreBackup: restoreBackup,
     deleteListEntry: deleteListEntry,
     undoInfo: undoInfo,
     undoLast: undoLast,

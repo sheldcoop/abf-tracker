@@ -1961,6 +1961,9 @@ tfoot .impact-total-row td {
 .row-actions > * + * { margin-left: 6px; }
 .btn-ghost.danger-text { color: var(--danger-fg); }
 .btn-ghost.danger-text:hover { background: var(--danger-bg); }
+.backup-rows { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; margin: 8px 0 12px; }
+.backup-row { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; }
+.backup-row:hover { background: var(--surface-3); }
 
 /* ------------------------------------------------------------------ *
  * Analytics (M11)
