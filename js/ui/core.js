@@ -118,6 +118,7 @@ window.ABF.ui = (function () {
     motion: '<path d="M3 8h10M3 12h14M3 16h8"/><path d="M17 8h4M19 16h2"/>',
     hourglass: '<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
     ruler: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     split: '<path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6v0"/><path d="M18 3v6a6 6 0 0 1-3 5.2"/>'
   };
 

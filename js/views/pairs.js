@@ -418,18 +418,31 @@ window.ABF.views.pairs = (function () {
     main = detail;
 
     var railToggle = ui.el('button', { class: 'rail-toggle', type: 'button' });
+    // Desk: the list sits beside the pair and can be hidden. Tablet: it is a
+    // drawer that slides over the page.
+    var narrow = window.matchMedia ? window.matchMedia('(max-width: 1100px)') : { matches: false };
+    var scrim = ui.el('div', { class: 'drawer-scrim', onclick: function () { setDrawer(false); } });
+    layout.appendChild(scrim);
+    function setDrawer(open) {
+      layout.classList.toggle('drawer-open', open);
+      paintToggle();
+      if (open) { var f = rail.node.querySelector('.rail-search'); if (f) f.focus(); }
+    }
     function paintToggle() {
-      var hidden = layout.classList.contains('rail-hidden');
-      ui.mount(railToggle, [ui.icon(hidden ? 'pairs' : 'close', 14),
-                            hidden ? 'Show list' : 'Hide list']);
-      railToggle.setAttribute('aria-pressed', hidden ? 'false' : 'true');
-      railToggle.title = hidden ? 'Show the list of pairs' : 'Hide the list and use the full width';
+      var shown = narrow.matches ? layout.classList.contains('drawer-open') : !layout.classList.contains('rail-hidden');
+      ui.mount(railToggle, [ui.icon(shown ? 'close' : 'pairs', 14), shown ? 'Hide list' : 'Show list']);
+      railToggle.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      railToggle.setAttribute('aria-expanded', shown ? 'true' : 'false');
+      railToggle.title = shown ? 'Hide the list of pairs' : 'Show the list of pairs';
     }
     railToggle.addEventListener('click', function () {
+      if (narrow.matches) return setDrawer(!layout.classList.contains('drawer-open'));
       var hidden = layout.classList.toggle('rail-hidden');
       try { localStorage.setItem(RAIL_KEY, hidden ? '1' : '0'); } catch (e) { /* private mode */ }
       paintToggle();
     });
+    rail.node.addEventListener('keydown', function (e) { if (e.key === 'Escape' && narrow.matches) { setDrawer(false); railToggle.focus(); } });
+    if (narrow.addEventListener) narrow.addEventListener('change', paintToggle);
     paintToggle();
 
     /* back link */
@@ -445,7 +458,7 @@ window.ABF.views.pairs = (function () {
     var headActions = [];
     if (!pair.archived) {
       headActions.push(ui.el('button', {
-        class: 'btn', type: 'button',
+        class: 'btn-primary', type: 'button', title: 'Move the pair (m)', dataset: { shortcut: 'move' },
         onclick: function () { showMoveDialog(pair); }
       }, [ui.icon('move', 14), 'Move']));
       headActions.push(ui.el('button', {

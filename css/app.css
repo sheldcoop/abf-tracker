@@ -993,6 +993,30 @@ a:hover .fr-tail, .lot-tag:hover .fr-tail, .roll-card:hover .fr-tail { transform
   border-left: 1.5px dashed var(--warning);
 }
 
+/* --- Keyboard shortcuts dialog ----------------------------------------- */
+.keys { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+.keys-group h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--fg-muted); margin-bottom: 8px; }
+.keys-group dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; align-items: center; }
+.keys-group dt { display: flex; gap: 4px; }
+.keys-group dd { margin: 0; font-size: 13px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px;
+  font: 600 12px var(--font-mono); color: var(--fg);
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+  border: 1px solid var(--line-strong); border-bottom-width: 3px; border-radius: 5px;
+}
+@media (max-width: 640px) { .keys { grid-template-columns: 1fr; } }
+
+/* --- Menu extras --------------------------------------------------------- */
+.menu { min-width: 300px; }
+.menu-who { display: flex; align-items: center; gap: 10px; }
+.menu-who .film-roll { width: 40px; height: 34px; }
+.menu-who span { display: block; font-size: 12px; color: var(--fg-muted); }
+.menu-select { padding: 4px 8px; font-size: 13px; }
+.menu-folder { display: grid; gap: 2px; width: 100%; font-size: 12px; color: var(--fg-muted); }
+.menu-folder > div:first-child { display: flex; align-items: center; gap: 6px; color: var(--fg); font-weight: 600; }
+.menu-row .seg-opt span { padding: 3px 9px; font-size: 12px; }
+
 /* ================================================================== *
  * 4. Shell
  * ================================================================== */
@@ -1092,7 +1116,20 @@ a:hover .fr-tail, .lot-tag:hover .fr-tail, .roll-card:hover .fr-tail { transform
 .user-btn:active { transform: scale(.97); }
 .user-name { font-weight: 600; font-size: 13px; }
 
-#saveStateBtn { color: var(--danger-fg); }
+/* save LED next to the brand */
+.save-led {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--fg-muted);
+  font: inherit; font-size: 12px; cursor: pointer;
+  transition: background-color var(--t) ease, border-color var(--t) ease;
+}
+.save-led:hover { background: var(--accent-soft); border-color: var(--line); }
+.save-led.failed { color: var(--danger-fg); border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background: var(--danger-bg); font-weight: 700; }
+.save-led.saving { color: var(--warning-fg); }
+.user-caret { display: flex; color: var(--fg-muted); transition: transform var(--t) var(--ease); }
+.user-btn[aria-expanded="true"] .user-caret { transform: rotate(180deg); }
+@media (max-width: 1024px) { .save-led span:last-child { display: none; } }
 
 .body { display: flex; flex: 1; min-height: 0; }
 
@@ -1191,7 +1228,8 @@ a:hover .fr-tail, .lot-tag:hover .fr-tail, .roll-card:hover .fr-tail { transform
 @media (max-width: 1024px) {
   .nav { width: 64px; padding: 8px 8px; }
   .nav-item { justify-content: center; padding: 11px 0; }
-  .nav-item .nav-label, .nav-foot { display: none; }
+  .nav-foot { display: none; }
+  .nav-item .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-item .nav-badge { position: absolute; margin: 0; top: 2px; right: 2px; min-width: 18px; padding: 0 4px; }
   .main { padding: 16px; }
   .brand-ver, .search-kbd { display: none; }
@@ -1685,13 +1723,14 @@ dialog.modal .slot { min-height: 46px; }
   border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
 }
 .search-hit {
-  display: grid; grid-template-columns: 76px 1fr; gap: 2px 10px;
+  display: grid; grid-template-columns: 96px 1fr; gap: 2px 10px;
   padding: 8px 12px; text-decoration: none; color: var(--fg);
   border-bottom: 1px solid var(--line);
 }
 .search-hit:last-child { border-bottom: none; }
 .search-hit:hover, .search-hit:focus { background: var(--accent-soft); }
 .search-kind {
+  display: flex; align-items: center; gap: 6px;
   grid-row: span 2; align-self: center; font-size: 10px; font-weight: 700;
   text-transform: uppercase; letter-spacing: .04em; color: var(--fg-faint);
 }
@@ -1804,10 +1843,19 @@ table.grid td.pair-time { font-size: 15px; }
 .lot-chip-x:hover { color: var(--danger-fg); }
 .lot-chips-add { margin-left: auto; }
 
-/* the rail costs too much room on a tablet: the list page is there instead */
+/* tablet: the pair list becomes a drawer that slides over the page */
+.drawer-scrim { display: none; }
 @media (max-width: 1100px) {
-  .pair-rail { display: none; }
   .pair-layout { display: block; }
+  .pair-layout .pair-rail, .pair-layout.rail-hidden .pair-rail {
+    display: flex; position: fixed; z-index: 85; left: 0; top: 0; bottom: 0; width: min(340px, 88vw);
+    max-height: none; border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform 260ms var(--ease-out), visibility 0s linear 260ms;
+  }
+  .pair-layout.drawer-open .pair-rail { transform: none; visibility: visible; transition: transform 260ms var(--ease-out); box-shadow: var(--shadow-pop); }
+  .pair-layout.drawer-open .drawer-scrim { display: block; position: fixed; inset: 0; z-index: 84;
+    background: var(--scrim); backdrop-filter: blur(3px); animation: fade 200ms ease; }
 }
 
 /* ------------------------------------------------------------------ *
@@ -1860,4 +1908,21 @@ tfoot .impact-total-row td {
   padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600;
   background: var(--accent-soft); color: var(--accent);
   border: 1px solid var(--accent); white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ *
+ * Touch and keyboard parity
+ * ------------------------------------------------------------------ */
+/* what hover shows, keyboard focus shows too */
+a:focus-visible .fr-spin, .lot-tag:focus-within .fr-spin { transform: rotate(120deg); }
+a:focus-visible .fr-tail { transform: translateX(6px); }
+.panel.is-interactive:focus-within { border-color: var(--line-hi); }
+/* fingers: 44 px targets on coarse pointers (tablets) */
+@media (pointer: coarse) {
+  .btn, .btn-primary, .btn-danger, .btn-ghost, .btn-icon, .tab-btn, .menu-item, .nav-item, .user-btn, .save-led,
+  .seg-opt span, .strip-seg, .rail-toggle { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
+  .check input, .switch input { transform: scale(1.2); }
+  .rail-row, .urgent-row, table.grid td { padding-top: 12px; padding-bottom: 12px; }
+  .map-slot { height: 72px; }
 }

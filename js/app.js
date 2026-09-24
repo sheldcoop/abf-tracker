@@ -17,10 +17,9 @@ window.ABF.app = (function () {
   var domain = window.ABF.domain;
 
   var THEMES = ['dark', 'light', 'hc'];
-  var THEME_LABEL = { light: 'Light', dark: 'Dark', hc: 'High contrast' };
-  var THEME_ICON = { light: 'sun', dark: 'moon', hc: 'contrast' };
 
   var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'settings'];
+  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', settings: 's' };
   var NAV_LABEL = {
     dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
     pet2edge: 'PET2EDGE', settings: 'Settings'
@@ -170,9 +169,21 @@ window.ABF.app = (function () {
    * Shell
    * ------------------------------------------------------------------ */
 
+  function homeKey(userId) { return 'abf.home.' + (userId || 'default'); }
+
+  function readHome(userId) {
+    try { var v = localStorage.getItem(homeKey(userId)); return ROUTES.indexOf(v) !== -1 ? v : 'dashboard'; }
+    catch (e) { return 'dashboard'; }
+  }
+
   function openShell() {
     document.getElementById('gate').hidden = true;
     document.getElementById('shell').hidden = false;
+    // no page in the address: open this user's start page
+    var h = location.hash;
+    if (!h || h === '#' || h === '#/') {
+      history.replaceState(null, '', '#/' + readHome(store.status().currentUserId));
+    }
     paintUser();
     paintFooter();
     startTimers();
@@ -183,7 +194,8 @@ window.ABF.app = (function () {
   function paintStaticChrome() {
     ui.mount(document.getElementById('brandMark'), ui.icon('logo', 20));
     ui.mount(document.getElementById('searchIcon'), ui.icon('search', 16));
-    ui.mount(document.getElementById('saveStateBtn'), ui.icon('save', 18));
+    ui.mount(document.getElementById('keysBtn'), ui.icon('keyboard', 18));
+    ui.mount(document.getElementById('userCaret'), ui.icon('chevron_down', 14));
 
     ROUTES.forEach(function (name) {
       var a = document.querySelector('.nav-item[data-route="' + name + '"]');
@@ -193,6 +205,7 @@ window.ABF.app = (function () {
         ui.el('span', { class: 'nav-label', text: NAV_LABEL[name] }),
         ui.el('span', { class: 'nav-badge', hidden: true })
       ]);
+      a.title = NAV_LABEL[name] + '  (g ' + NAV_KEY[name] + ')';   // the tooltip on the tablet icon rail
     });
   }
 
@@ -201,16 +214,48 @@ window.ABF.app = (function () {
     if (!u) return;
     document.getElementById('userAvatar').textContent = ui.initials(u.name);
     document.getElementById('userName').textContent = u.name;
-    var btn = document.getElementById('themeBtn');
-    ui.mount(btn, ui.icon(THEME_ICON[app.theme], 18));
-    btn.title = 'Theme: ' + THEME_LABEL[app.theme] + ' (click to change)';
   }
 
   function paintFooter() {
     var s = store.status();
-    document.getElementById('saveStateBtn').hidden = !s.pendingSave;
-    ui.mount(document.getElementById('navFolder'), [ui.icon('folder', 12), 'Data folder connected']);
+    ui.mount(document.getElementById('navFolder'), [ui.icon('folder', 12),
+      s.folderName ? s.folderName : 'Data folder connected']);
     document.getElementById('navRev').textContent = 'Revision ' + s.revision;
+    paintSaveLed();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Save LED (top bar). The store reports failures (pendingSave); a save
+   * in flight shows as a change counted (changeSeq) whose revision has
+   * not been written yet.
+   * ------------------------------------------------------------------ */
+
+  var seen = { seq: null, rev: null, state: '' };
+
+  function saveState() {
+    var s = store.status();
+    if (seen.seq === null) { seen.seq = s.changeSeq; seen.rev = s.revision; }
+    if (s.pendingSave) return 'failed';
+    if (s.changeSeq !== seen.seq && s.revision === seen.rev) return 'saving';
+    seen.seq = s.changeSeq; seen.rev = s.revision;
+    return 'saved';
+  }
+
+  function paintSaveLed() {
+    var btn = document.getElementById('saveLed');
+    if (!btn || !store.data()) return;
+    var st = saveState();
+    var s = store.status();
+    var key = st + '|' + s.savedTs;
+    if (key === seen.state) return;
+    seen.state = key;
+    var when = s.savedTs ? ui.formatTs(s.savedTs).slice(11) : '';
+    var text = st === 'failed' ? 'Not saved · retry' : st === 'saving' ? 'Saving…' : 'Saved' + (when ? ' ' + when : '');
+    btn.className = 'save-led ' + st;
+    btn.title = st === 'failed' ? 'The last change is only in memory. Click to retry or download it.'
+      : 'Last saved ' + (s.savedTs ? ui.formatTs(s.savedTs) : '-') + (s.savedBy ? ' by ' + s.savedBy : '');
+    ui.mount(btn, [ui.led(st === 'failed' ? 'expired' : st === 'saving' ? 'warning' : 'ok'),
+                   ui.el('span', { class: 'num', text: text })]);
   }
 
   /* ------------------------------------------------------------------ *
@@ -255,13 +300,10 @@ window.ABF.app = (function () {
     catch (e) { /* private mode */ }
   }
 
-  function cycleTheme() {
-    var next = THEMES[(THEMES.indexOf(app.theme) + 1) % THEMES.length];
+  function setTheme(next) {
     applyTheme(next);
     var s = store.status();
     try { localStorage.setItem(themeKey(s.currentUserId), next); } catch (e) { /* private mode */ }
-    paintUser();
-    ui.toast({ message: 'Theme: ' + THEME_LABEL[next], timeout_ms: 1500 });
   }
 
   /* ------------------------------------------------------------------ *
@@ -433,7 +475,7 @@ window.ABF.app = (function () {
         var lots = store.rollsOfPair(pair.id).map(function (r) { return r.supplier_lot_no; });
         var hay = (pair.id + ' ' + lots.join(' ') + ' ' + store.gradeLabel(pair)).toLowerCase();
         if (hay.indexOf(q) === -1) return;
-        out.push({ kind: 'Pair', label: store.pairLotLabel(pair),
+        out.push({ kind: 'Pair', label: store.pairLotLabel(pair), pair: pair,
                    sub: store.gradeLabel(pair) + '  ·  ' + pair.id,
                    href: '#/pairs/' + encodeURIComponent(pair.id) });
       });
@@ -461,9 +503,13 @@ window.ABF.app = (function () {
         return;
       }
       ui.mount(results, found.map(function (m) {
+        // each hit looks like what it is: a pair as its two rolls, a lot as a panel
+        var s = m.pair ? window.ABF.summaries.forPair(m.pair.id) : null;
         return ui.el('a', { class: 'search-hit', href: m.href, onclick: hide }, [
-          ui.el('span', { class: 'search-kind', text: m.kind }),
-          ui.el('span', { class: 'search-label', text: m.label }),
+          ui.el('span', { class: 'search-kind' }, [
+            m.pair ? null : ui.panelGlyph(), ui.el('span', { text: m.kind })]),
+          s ? ui.el('span', { class: 'search-label' }, ui.pairPlate(s, { size: 'mini' }))
+            : ui.el('span', { class: 'search-label mono', text: m.label }),
           ui.el('span', { class: 'search-sub', text: m.sub })
         ]);
       }));
@@ -522,7 +568,7 @@ window.ABF.app = (function () {
 
     app.tickTimer = setInterval(function () {
       if (document.hidden) return;
-      try { tickAlertBanner(); } catch (e) { console.error('ABF: alert strip tick failed', e); }
+      try { tickAlertBanner(); paintSaveLed(); } catch (e) { console.error('ABF: top bar tick failed', e); }
       if (app.currentView && typeof app.currentView.tick === 'function') {
         try { app.currentView.tick(); }
         catch (e) { console.error('ABF: ticker failed', e); }
@@ -577,7 +623,7 @@ window.ABF.app = (function () {
 
   /** Called by store consumers after a failed save, to show the recovery toast. */
   function reportSaveFailure(error) {
-    document.getElementById('saveStateBtn').hidden = false;
+    paintSaveLed();
     ui.toast({
       message: error.code === 'revision_conflict'
         ? error.message
@@ -586,7 +632,6 @@ window.ABF.app = (function () {
       actions: [
         { label: 'Retry', onClick: function () {
             store.retrySave().then(function () {
-              document.getElementById('saveStateBtn').hidden = true;
               paintFooter();
               ui.toast({ message: 'Saved.', kind: 'success' });
             }).catch(function (e2) { reportSaveFailure(e2); });
@@ -597,6 +642,94 @@ window.ABF.app = (function () {
   }
 
   /* ------------------------------------------------------------------ *
+   * User menu
+   * ------------------------------------------------------------------ */
+
+  function openUserMenu(anchor) {
+    var u = store.currentUser();
+    if (!u) return;
+    var s = store.status();
+    var uid = s.currentUserId;
+    var themeSeg = ui.segmented({ label: 'Theme', value: app.theme, options: [
+      { value: 'dark', label: 'Dark', icon: 'moon' }, { value: 'light', label: 'Light', icon: 'sun' },
+      { value: 'hc', label: 'HC', icon: 'contrast' }], onChange: setTheme });
+    var motion = ui.toggle({ kind: 'switch', label: 'Reduce motion', checked: !!app.reduceMotion,
+                             onChange: function (on) { setReduceMotion(on); } });
+    var home = ui.el('select', { class: 'input menu-select', 'aria-label': 'Start page' },
+      ROUTES.filter(function (r) { return r !== 'settings'; }).map(function (r) {
+        return ui.el('option', { value: r, text: NAV_LABEL[r], selected: r === readHome(uid) });
+      }));
+    home.addEventListener('change', function () {
+      try { localStorage.setItem(homeKey(uid), home.value); } catch (e) { /* private mode */ }
+      ui.toast({ message: 'Start page: ' + NAV_LABEL[home.value], timeout_ms: 1800 });
+    });
+    var roll = ui.filmRoll({ position: ui.initials(u.name).slice(0, 1), remaining_m: 1, initial_m: 1, size: 'sm' });
+
+    ui.menu(anchor, [
+      { node: [ui.el('span', { text: 'Theme' }), themeSeg.node] },
+      { node: motion.node },
+      { node: [ui.el('span', { text: 'Start page' }), home] },
+      { sep: true },
+      { label: 'Keyboard shortcuts', icon: 'keyboard', aside: '?', onClick: showKeys },
+      { label: 'Reload from disk', icon: 'refresh', onClick: reloadData },
+      { label: 'Change user', icon: 'user', onClick: showUserPicker },
+      { sep: true },
+      { node: ui.el('div', { class: 'menu-folder' }, [
+        ui.el('div', {}, [ui.icon('folder', 12), ' ', s.folderName || 'Data folder']),
+        ui.el('div', { class: 'num', text: 'Revision ' + s.revision + '  ·  saved ' +
+          (s.savedTs ? ui.formatTs(s.savedTs) : '-') + (s.pendingSave ? '  ·  NOT SAVED' : '') })
+      ]) }
+    ], [ui.el('div', { class: 'menu-who' }, [roll.node, ui.el('div', {}, [
+      ui.el('b', { text: u.name }), ui.el('span', { text: u.is_admin ? 'Admin' : 'User' })])])]);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Keyboard shortcuts
+   * ------------------------------------------------------------------ */
+
+  var KEYS = [
+    ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
+               ['g e', 'PET2EDGE'], ['g s', 'Settings']]],
+    ['Anywhere', [['/', 'Search pairs, lots and PET2EDGE'], ['?', 'This list'],
+                  ['Esc', 'Close a dialog or menu, clear the search']]],
+    ['On a pair', [['m', 'Move the pair']]],
+    ['In lists and tabs', [['Tab', 'Next control'], ['← →', 'Switch tab or option'], ['Enter', 'Open']]]
+  ];
+
+  function showKeys() {
+    ui.dialog({ title: 'Keyboard shortcuts', icon: 'keyboard', body: ui.el('div', { class: 'keys' },
+      KEYS.map(function (group) {
+        return ui.el('section', { class: 'keys-group' }, [
+          ui.el('h3', { text: group[0] }),
+          ui.el('dl', {}, group[1].map(function (k) {
+            return [ui.el('dt', {}, k[0].split(' ').map(function (part) { return ui.el('kbd', { text: part }); })),
+                    ui.el('dd', { text: k[1] })];
+          }))
+        ]);
+      })) });
+  }
+
+  var gPending = 0;
+
+  function onShortcut(ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (document.querySelector('dialog[open]') || document.querySelector('.menu')) return;
+    if (document.getElementById('shell').hidden) return;
+    if (gPending && Date.now() - gPending < 1200) {
+      gPending = 0;
+      var to = Object.keys(NAV_KEY).filter(function (r) { return NAV_KEY[r] === ev.key; })[0];
+      if (to) { ev.preventDefault(); location.hash = '#/' + to; }
+      return;
+    }
+    if (ev.key === 'g') { gPending = Date.now(); return; }
+    if (ev.key === '?') { ev.preventDefault(); showKeys(); return; }
+    if (ev.key === 'm' && app.route === 'pairs' && app.subpath) {
+      var move = document.querySelector('.pair-detail-head [data-shortcut="move"]');
+      if (move) { ev.preventDefault(); move.click(); }
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
    * Global events - delegation only, no inline handlers
    * ------------------------------------------------------------------ */
 
@@ -604,11 +737,14 @@ window.ABF.app = (function () {
     'connect': connect,
     'set-user': function (el2) { setUser(el2.dataset.userId); },
     'pick-user': showUserPicker,
-    'cycle-theme': cycleTheme,
+    'user-menu': openUserMenu,
+    'show-keys': showKeys,
     'reload-data': reloadData,
     'save-state': function () {
-      var e = store.status().lastError;
-      if (e) reportSaveFailure(e);
+      var s = store.status();
+      if (s.pendingSave && s.lastError) reportSaveFailure(s.lastError);
+      else ui.toast({ message: 'All changes are saved' + (s.savedTs ? ' (' + ui.formatTs(s.savedTs) + ')' : '') + '.',
+                      kind: 'success', timeout_ms: 2500 });
     }
   };
 
@@ -636,6 +772,7 @@ window.ABF.app = (function () {
         ev.target.value = '';
         ev.target.blur();
       }
+      if (!typing) onShortcut(ev);
     });
 
     wireSearch();

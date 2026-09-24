@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
+<!-- Dev only. A copy of ../index.html with fixture_backup.js + preview.js added
+     before app.js. Recreate it whenever index.html changes. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ABF Tracker preview</title>
@@ -24,6 +26,8 @@
       <span class="brand-name">ABF Tracker</span>
       <span class="brand-ver">v2</span>
     </div>
+    <button class="save-led" id="saveLed" type="button" data-action="save-state"
+            aria-live="polite"></button>
 
     <div class="search">
       <span class="search-icon" id="searchIcon"></span>
@@ -33,13 +37,13 @@
     </div>
 
     <div class="topbar-right">
-      <button class="btn-icon" id="themeBtn" data-action="cycle-theme"
-              title="Change theme" aria-label="Change theme"></button>
-      <button class="btn-icon" id="saveStateBtn" data-action="save-state" hidden
-              title="Unsaved changes" aria-label="Unsaved changes"></button>
-      <button class="user-btn" id="userBtn" data-action="pick-user" aria-label="Change user">
+      <button class="btn-icon" id="keysBtn" data-action="show-keys"
+              title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
+      <button class="user-btn" id="userBtn" data-action="user-menu" aria-haspopup="menu"
+              aria-expanded="false" aria-label="User menu">
         <span class="user-avatar" id="userAvatar"></span>
         <span class="user-name" id="userName"></span>
+        <span class="user-caret" id="userCaret"></span>
       </button>
     </div>
   </header>

@@ -135,6 +135,21 @@ exports fall back to CSV.
 | Key | |
 |---|---|
 | `/` | jump to search (pairs, lots and PET2EDGE) |
+| `?` | the list of shortcuts (also under your name, top right) |
+| `g` then `d` `p` `l` `e` `s` | go to Dashboard, Roll Pairs, Substrate Lots, PET2EDGE, Settings |
+| `m` | on a pair: Move |
+| `Esc` | close a dialog or menu, clear the search |
+| `Tab`, `←` `→` | move through the page; arrows switch tabs and options |
+| `Enter` | in search, open the first result |
+
+Click your name (top right) for the user menu: theme (Dark, Light, High
+contrast), **Reduce motion**, your **start page**, keyboard shortcuts, reload
+from disk and change user. All of it is remembered per user. The dot next to
+the logo shows whether everything is saved; click it after a failed save to
+retry or download.
+
+---|---|
+| `/` | jump to search (pairs, lots and PET2EDGE) |
 | `Esc` | close a dialog, clear the search |
 | `Tab` | move through the page; the first Tab offers "Skip to content" |
 | `Enter` | in search, open Roll Pairs filtered by what you typed |

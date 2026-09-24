@@ -1828,6 +1828,9 @@ window.ABF.store = (function () {
       loaded: !!state.data,
       revision: state.loadedRevision,
       changeSeq: state.changeSeq || 0,
+      folderName: state.dirHandle && state.dirHandle.name ? state.dirHandle.name : null,
+      savedTs: state.data ? state.data.saved_ts || null : null,
+      savedBy: state.data ? state.data.saved_by || null : null,
       pendingSave: state.pendingSave,
       currentUserId: state.currentUserId,
       lastError: state.lastError
