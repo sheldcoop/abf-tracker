@@ -1178,6 +1178,159 @@ window.ABF.domain = (function () {
   }
 
   /* ================================================================== *
+   * Edge Offset trend (film centering across lots)
+   * ================================================================== */
+
+  var EDGE_OF = { TL: { tb: 'T', lr: 'L' }, TR: { tb: 'T', lr: 'R' },
+                  BL: { tb: 'B', lr: 'L' }, BR: { tb: 'B', lr: 'R' } };
+
+  /**
+   * Edge Offset results per lot, stage and side, and what they add up to.
+   *
+   * input: { lots, values (pet2edge_values), runs, pairs, settings }
+   * f:     { from_ts, to_ts, project_id, buildup_id, lot_id,
+   *          stage: 'output'|'dummy', side: 'front'|'back'|null (both), include_archived }
+   *
+   * A row is one complete side of one stage of one lot, dated by its latest
+   * value. Targets and tolerance are the lot's own (the L/R target follows the
+   * film width when pet_derive_lr_from_width is on), exactly as on the
+   * measuring page. Edge deviations are value minus target per corner, so a
+   * mean far from 0 is a steady offset and a large spread is random error.
+   */
+  function edgeOffset(input, f) {
+    f = f || {};
+    var settings = input.settings || {};
+    var pairsById = {};
+    (input.pairs || []).forEach(function (p) { pairsById[p.id] = p; });
+    var widthByLot = {};
+    (input.runs || []).forEach(function (r) {
+      if (r.voided || widthByLot[r.lot_id] !== undefined) return;
+      var pair = pairsById[r.pair_id];
+      if (pair && isFiniteNumber(pair.film_width_mm)) widthByLot[r.lot_id] = pair.film_width_mm;
+    });
+
+    // values grouped per lot|stage|side, latest value wins per corner/edge
+    var groups = {};
+    (input.values || []).forEach(function (v) {
+      if (v.voided || !EDGE_OF[v.corner] || (v.edge !== 'tb' && v.edge !== 'lr')) return;
+      var k = v.lot_id + '|' + v.stage + '|' + v.side;
+      var g = groups[k] || (groups[k] = { values: {}, ts: null, seen: {} });
+      var ck = v.corner + v.edge;
+      var t = toMs(v.ts);
+      if (g.seen[ck] !== undefined && t !== null && t < g.seen[ck]) return;
+      g.seen[ck] = t === null ? -Infinity : t;
+      g.values[v.corner] = g.values[v.corner] || {};
+      g.values[v.corner][v.edge] = isFiniteNumber(v.value_mm) ? v.value_mm : undefined;
+      if (t !== null && (g.ts === null || t > toMs(g.ts))) g.ts = v.ts;
+    });
+
+    function lotSettings(lot) {
+      if (!settings.pet_derive_lr_from_width || widthByLot[lot.id] === undefined) return settings;
+      var d = deriveTargetLrMm(settings.pet_panel_width_mm, widthByLot[lot.id]);
+      if (!isFiniteNumber(d)) return settings;
+      var copy = {};
+      Object.keys(settings).forEach(function (k) { copy[k] = settings[k]; });
+      copy.pet_target_lr_mm = d;
+      return copy;
+    }
+
+    function measure(lot, stage, side) {
+      var g = groups[lot.id + '|' + stage + '|' + side];
+      if (!g) return null;
+      var tol = isFiniteNumber(lot.pet_tolerance_mm) ? lot.pet_tolerance_mm : settings.pet_default_tol_mm;
+      var m = pet2edgeMetrics({ values: g.values, side: side, settings: lotSettings(lot), tolerance_mm: tol });
+      if (!m.complete) return null;
+      var dev = { T: [], B: [], L: [], R: [] };
+      var worst = 0;
+      m.checks.forEach(function (c) {
+        dev[EDGE_OF[c.corner][c.edge]].push(c.deviation_mm);
+        if (Math.abs(c.deviation_mm) > Math.abs(worst)) worst = c.deviation_mm;
+      });
+      return {
+        lot_id: lot.id, project_id: lot.project_id || null, buildup_id: lot.buildup_id || null,
+        stage: stage, side: side, ts: g.ts || lot.created_ts || null,
+        x_mm: m.x_shift_mm, y_mm: m.y_shift_mm, skew_mrad: m.skew_mrad, pass: m.pass,
+        tol_mm: isFiniteNumber(tol) ? tol : 2, worst_dev_mm: worst,
+        fails: m.checks.filter(function (c) { return !c.pass; }).length,
+        dev: dev
+      };
+    }
+
+    var stage = f.stage || 'output';
+    var sides = f.side ? [f.side] : ['front', 'back'];
+    var lots = (input.lots || []).filter(function (l) {
+      if (!f.include_archived && l.archived) return false;
+      if (f.lot_id && l.id !== f.lot_id) return false;
+      if (f.project_id && (l.project_id || 'none') !== f.project_id) return false;
+      if (f.buildup_id && (l.buildup_id || 'none') !== f.buildup_id) return false;
+      return true;
+    });
+
+    var rows = [], pairs = [];
+    lots.forEach(function (lot) {
+      sides.forEach(function (side) {
+        var r = measure(lot, stage, side);
+        if (r && (f.from_ts || f.to_ts ? inRange(r.ts, f) : true)) rows.push(r);
+        // dummy panel vs lot output, same lot and side
+        var d = measure(lot, 'dummy', side), o = measure(lot, 'output', side);
+        if (d && o && (f.from_ts || f.to_ts ? inRange(o.ts, f) : true)) {
+          pairs.push({ lot_id: lot.id, side: side, dummy_x_mm: d.x_mm, output_x_mm: o.x_mm,
+                       dummy_y_mm: d.y_mm, output_y_mm: o.y_mm, dummy_pass: d.pass, output_pass: o.pass });
+        }
+      });
+    });
+    rows.sort(function (a, b) { return (toMs(a.ts) || 0) - (toMs(b.ts) || 0); });
+
+    var edges = {};
+    ['T', 'B', 'L', 'R'].forEach(function (e) {
+      var xs = [];
+      rows.forEach(function (r) { xs = xs.concat(r.dev[e]); });
+      var sd = stdev(xs);
+      var mu = mean(xs);
+      edges[e] = { n: xs.length, mean_mm: mu, sd_mm: sd,
+                   max_abs_mm: xs.reduce(function (m, x) { return Math.max(m, Math.abs(x)); }, 0),
+                   // steady offset when the mean is larger than the scatter around it
+                   offset: mu !== null && sd !== null && Math.abs(mu) > sd };
+    });
+
+    function passBy(key) {
+      var by = {};
+      rows.forEach(function (r) {
+        var k = r[key] || 'none';
+        var b = by[k] || (by[k] = { id: k, n: 0, passed: 0 });
+        b.n++; if (r.pass) b.passed++;
+      });
+      return Object.keys(by).map(function (k) {
+        by[k].pass_pct = by[k].passed / by[k].n * 100; return by[k];
+      }).sort(function (a, b) { return a.pass_pct - b.pass_pct || b.n - a.n; });
+    }
+
+    var xs = rows.map(function (r) { return r.x_mm; }), ys = rows.map(function (r) { return r.y_mm; });
+    var passed = rows.filter(function (r) { return r.pass; }).length;
+    var agree = pairs.filter(function (p) { return p.dummy_pass === p.output_pass; }).length;
+    var lotSet = {};
+    rows.forEach(function (r) { lotSet[r.lot_id] = true; });
+    return {
+      rows: rows,
+      edges: edges,
+      by_buildup: passBy('buildup_id'),
+      by_project: passBy('project_id'),
+      dummy_vs_output: pairs,
+      worst: rows.slice().sort(function (a, b) { return Math.abs(b.worst_dev_mm) - Math.abs(a.worst_dev_mm); }).slice(0, 10),
+      summary: {
+        n: rows.length, lots: Object.keys(lotSet).length, passed: passed,
+        pass_pct: rows.length ? passed / rows.length * 100 : null,
+        mean_x_mm: mean(xs), mean_y_mm: mean(ys), sd_x_mm: stdev(xs), sd_y_mm: stdev(ys),
+        mean_abs_skew_mrad: mean(rows.map(function (r) { return Math.abs(r.skew_mrad); })),
+        pairs: pairs.length,
+        agree_pct: pairs.length ? agree / pairs.length * 100 : null,
+        mean_abs_dx_mm: mean(pairs.map(function (p) { return Math.abs(p.output_x_mm - p.dummy_x_mm); })),
+        mean_abs_dy_mm: mean(pairs.map(function (p) { return Math.abs(p.output_y_mm - p.dummy_y_mm); }))
+      }
+    };
+  }
+
+  /* ================================================================== *
    * Data readiness - what the charts have to work with
    * ================================================================== */
 
@@ -1208,7 +1361,7 @@ window.ABF.domain = (function () {
     lifeLostBySource: lifeLostBySource, thawCycles: thawCycles, lifeAtUse: lifeAtUse, expiredWaste: expiredWaste,
     materialUse: materialUse, stockForecast: stockForecast, calculatorBias: calculatorBias,
     thawToUse: thawToUse, roomHoursPerThaw: roomHoursPerThaw, slotOccupancy: slotOccupancy,
-    activityHeatmap: activityHeatmap, dataReadiness: dataReadiness
+    activityHeatmap: activityHeatmap, dataReadiness: dataReadiness, edgeOffset: edgeOffset
   };
 
   return {

@@ -106,6 +106,7 @@ window.ABF.ui = (function () {
     thermometer: '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
     home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
     chevron_left: '<path d="M15 18l-6-6 6-6"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
@@ -377,6 +378,30 @@ window.ABF.ui = (function () {
   }
 
   /** Page header with a title, optional subtitle and right-aligned actions. */
+  /**
+   * Short lot labels for chart axes: supplier lot numbers share a long prefix,
+   * so keep the last 5 digits and any suffix ("607000019501.01" -> "19501.01").
+   * When two lots end up with the same label, the build-up code tells them
+   * apart ("19448 BU-03"). lots: [{id, name, buildup_id}]; codeOf(buildup_id)
+   * returns the code. Returns {lot_id: label}.
+   */
+  function shortLotLabels(lots, codeOf) {
+    var base = {}, count = {};
+    lots.forEach(function (l) {
+      var name = String(l.name || l.id);
+      var m = name.match(/^(\d{6,})(.*)$/);
+      var b = m ? m[1].slice(-5) + m[2] : (name.length > 12 ? '\u2026' + name.slice(-11) : name);
+      base[l.id] = b;
+      count[b] = (count[b] || 0) + 1;
+    });
+    var out = {};
+    lots.forEach(function (l) {
+      var code = count[base[l.id]] > 1 && l.buildup_id && codeOf ? codeOf(l.buildup_id) : '';
+      out[l.id] = base[l.id] + (code ? ' ' + code : '');
+    });
+    return out;
+  }
+
   function pageHead(title, subtitle, actions) {
     return el('div', { class: 'page-head' }, [
       el('div', {}, [
@@ -433,7 +458,7 @@ window.ABF.ui = (function () {
     led: led,
     mount: mount,
     pad2: pad2,
-    pageHead: pageHead, linkLabels: linkLabels,
+    pageHead: pageHead, linkLabels: linkLabels, shortLotLabels: shortLotLabels,
     reducedMotion: reducedMotion,
     stagger: stagger,
     statusChip: statusChip,

@@ -90,12 +90,12 @@
    * Open a modal. Returns a promise resolving to the value passed by an
    * action button, or null when cancelled (Esc, backdrop, Cancel).
    * Scales and fades in over a blurred backdrop.
-   * @param {Object} o {title, icon, wide, body (Node), actions:[{label, value, kind, validate}]}
+   * @param {Object} o {title, icon, wide, cls, body (Node), actions:[{label, value, kind, validate}]}
    */
   function dialog(o) {
     return new Promise(function (resolve) {
       var host = document.getElementById('dialogHost') || document.body;
-      var dlg = el('dialog', { class: 'modal' + (o.wide ? ' wide' : ''), 'aria-label': o.title || 'Dialog' });
+      var dlg = el('dialog', { class: 'modal' + (o.wide ? ' wide' : '') + (o.cls ? ' ' + o.cls : ''), 'aria-label': o.title || 'Dialog' });
       var settled = false;
       var opener = document.activeElement;
 
@@ -202,22 +202,23 @@
    * ------------------------------------------------------------------ */
 
   var tipNode = null;
-  function tipHost() {
-    if (!tipNode) {
-      tipNode = el('div', { class: 'tip-card', role: 'tooltip', id: 'abfTip' });
-      document.body.appendChild(tipNode);
-    }
+  // The card lives in the open dialog when its anchor is in one: a modal
+  // dialog sits in the top layer, above anything in <body>.
+  function tipHost(anchor) {
+    if (!tipNode) tipNode = el('div', { class: 'tip-card', role: 'tooltip', id: 'abfTip' });
+    var host = (anchor && anchor.closest && anchor.closest('dialog[open]')) || document.body;
+    if (tipNode.parentNode !== host) host.appendChild(tipNode);
     return tipNode;
   }
 
   function showTip(target, content) {
-    placeTip(target.getBoundingClientRect(), content);
+    placeTip(target.getBoundingClientRect(), content, target);
     target.setAttribute('aria-describedby', 'abfTip');
   }
 
   /** Show the tooltip card above a rectangle ({left, top, right, bottom, width, height}). */
-  function placeTip(r, content) {
-    var t = tipHost();
+  function placeTip(r, content, anchor) {
+    var t = tipHost(anchor);
     mount(t, content);
     var w = t.offsetWidth, h = t.offsetHeight;
     var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));

@@ -28,7 +28,7 @@ window.ABF.views.lots = (function () {
     var query = ((opts && opts.query) || '').toLowerCase();
 
     main.appendChild(ui.pageHead('Substrate Lots',
-      'Panels processed with ABF. Each lot records its usage runs and PET2EDGE.',
+      'Panels processed with ABF. Each lot records its usage runs and Edge Offset values.',
       ui.el('div', { class: 'head-actions' }, [
         window.ABF.exporter.button(['lots', 'usage'], 'Export'),
         ui.el('button', { class: 'btn-primary', type: 'button', onclick: showCreateDialog },
@@ -235,7 +235,7 @@ window.ABF.views.lots = (function () {
       ]),
       ui.el('div', { class: 'form-row' }, [
         ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Customer / DOE ID' }), doe]),
-        ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Allowed PET2EDGE deviation (mm)' }), tol])
+        ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Allowed Edge Offset deviation (mm)' }), tol])
       ]),
       ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Description' }), description]),
       errEl
@@ -323,7 +323,7 @@ window.ABF.views.lots = (function () {
                         onclick: function () { toggleArchive(lot); } },
             [ui.icon(lot.archived ? 'restore' : 'archive', 16), lot.archived ? 'Restore' : 'Archive']),
       lot.archived ? null : ui.el('button', { class: 'btn-primary', type: 'button',
-                        onclick: function () { showRunDialog(lot); } }, [ui.icon('plus', 16), 'Add usage run'])
+                        onclick: function () { showRunDialog(lot); } }, [ui.icon('plus', 16), 'Link ABF pair'])
     ]));
     var h1 = head.querySelector('h1');
     h1.classList.add('lot-title', 'mono');
@@ -340,7 +340,7 @@ window.ABF.views.lots = (function () {
         fact('Panel size', lot.panel_size || '-'),
         fact('Panel material', lot.panel_material || '-'),
         fact('Customer / DOE', lot.customer_doe_id || '-'),
-        fact('PET2EDGE tolerance', ui.formatNumber(lot.pet_tolerance_mm, 1) + ' mm'),
+        fact('Edge Offset tolerance', ui.formatNumber(lot.pet_tolerance_mm, 1) + ' mm'),
         fact('Project', labelOf('projects', lot.project_id)),
         fact('Build-up', labelOf('buildups', lot.buildup_id)),
         fact('Created', ui.formatTs(lot.created_ts))
@@ -355,8 +355,8 @@ window.ABF.views.lots = (function () {
     if (!runs.length) {
       card.appendChild(ui.emptyState({
         icon: 'lots', title: 'No usage runs yet',
-        text: 'A run records which roll pair laminated this lot. Both rolls are consumed equally.',
-        actionLabel: 'Add usage run', onAction: function () { showRunDialog(lot); }
+        text: 'Link the ABF pair that laminated this lot. The link records the metres used; both rolls are consumed equally.',
+        actionLabel: 'Link ABF pair', onAction: function () { showRunDialog(lot); }
       }));
     } else {
       card.appendChild(ui.el('table', { class: 'grid' }, [
@@ -390,7 +390,7 @@ window.ABF.views.lots = (function () {
 
     main.appendChild(ui.el('div', { class: 'card' }, [
       ui.el('div', { class: 'card-head' }, [
-        ui.icon('pet2edge', 16), ui.el('h2', { text: 'PET2EDGE' }),
+        ui.icon('pet2edge', 16), ui.el('h2', { text: 'Edge Offset' }),
         ui.el('div', { class: 'spacer' }),
         ui.el('a', { class: 'btn', href: '#/pet2edge/' + encodeURIComponent(lot.id),
                      text: 'Open centering check' })
@@ -460,7 +460,7 @@ window.ABF.views.lots = (function () {
         ]),
         ui.el('div', { class: 'form-row' }, [
           ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Customer / DOE ID' }), doe]),
-          ui.el('div', { class: 'field' }, [ui.el('label', { text: 'PET2EDGE tolerance (mm)' }), tol])
+          ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Edge Offset tolerance (mm)' }), tol])
         ]),
         ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Description' }), description]),
         errEl
@@ -580,7 +580,7 @@ window.ABF.views.lots = (function () {
     ui.promptReason({
       title: (archiving ? 'Archive ' : 'Restore ') + lot.name,
       message: archiving
-        ? 'The lot is hidden from the default list. Its usage runs and PET2EDGE values stay exactly as they are.'
+        ? 'The lot is hidden from the default list. Its usage runs and Edge Offset values stay exactly as they are.'
         : 'The lot goes back into the active list.',
       confirmLabel: archiving ? 'Archive' : 'Restore'
     }).then(function (reason) {
@@ -616,7 +616,7 @@ window.ABF.views.lots = (function () {
 
     if (!entries.length) {
       card.appendChild(ui.emptyState({ icon: 'refresh', title: 'No changes yet',
-        text: 'Every edit, usage run and PET2EDGE value shows up here with its reason.' }));
+        text: 'Every edit, usage run and Edge Offset value shows up here with its reason.' }));
       return card;
     }
 
@@ -714,7 +714,8 @@ window.ABF.views.lots = (function () {
     recompute();
 
     ui.dialog({
-      title: 'Add usage run',
+      // a link between a lot and a pair IS a usage run: the metres it used
+      title: pair && !lot ? 'Link lot to ' + store.pairLotLabel(pair) : lot && !pair ? 'Link ABF pair to ' + lot.name : 'Link lot and ABF pair',
       body: ui.el('div', {}, [
         ui.el('div', { class: 'form-row' }, [
           ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Roll pair' }), pairSel]),

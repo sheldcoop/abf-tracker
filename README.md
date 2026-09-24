@@ -1,6 +1,6 @@
 # ABF Tracker v2
 
-Floor-life, length and PET2EDGE tracking for ABF film roll pairs, for the R&D
+Floor-life, length and Edge Offset (film centering, formerly PET2EDGE) tracking for ABF film roll pairs, for the R&D
 lamination line.
 
 Zero install: copy the folder, double-click `index.html`. No server, no build
@@ -19,7 +19,7 @@ the browser cache.
    An empty folder is set up for you with sensible defaults.
 
    The `abf_data.json` in this repo is sample data — 13 roll pairs, 28 substrate
-   lots and 160 PET2EDGE values — so you can try everything straight away.
+   lots and 160 Edge Offset values — so you can try everything straight away.
    Point the app at this folder to use it, or copy the file into a folder of
    your own and point the app there. To rebuild it from the backup CSV instead,
    run `python3 build_json.py`, which overwrites `abf_data.json` in place.
@@ -47,21 +47,27 @@ build-ups there; new entries are saved and appear in the dropdowns next time.
 
 **Dashboard** — KPI cards, the list of pairs needing attention (sorted by time
 left, updating every second), the storage map, stock by grade, metres used per
-week, and the latest PET2EDGE results.
+week, and the latest Edge Offset results. Every chart has a full-screen
+button (top right of the chart).
 
-**Roll Pairs** — register a pair, move it between freezer / fridge / room
+**Roll Pairs** — register a pair, link it to the lots it laminated (**Link lot**), move it between freezer / fridge / room
 (both rolls or one), tick the thaw penalty when it leaves the freezer, correct
 or void history entries, archive and restore. The big number is **real time
 left at the current condition**, with room-equivalent hours underneath.
 
 **Substrate Lots** — create a lot (the name builds itself from project,
-build-up and date), record usage runs, and measure remaining length with the
+build-up and date), link the ABF pairs that ran it (**Link ABF pair**, which
+records the usage run), and measure remaining length with the
 roll calculator. Imported lots keep their old name and can be given a project
 and build-up later with **Edit lot**.
 
-**PET2EDGE** — film centering per lot. Dummy Panel and Lot Output are separate
-stages. The panel is drawn to scale with the film outline, X/Y shift and skew
-in mrad, pass/fail per value, and a drift trend across lots.
+**Edge Offset** (formerly PET2EDGE) — film centering. Two tabs.
+*Measure*: one lot; Dummy Panel and Lot Output are separate stages, the panel
+is drawn to scale with the film outline, X/Y shift and skew in mrad, pass/fail
+per value. *Trend*: every measured lot, filtered by stage, side, date,
+project, build-up and lot: shift per lot with the tolerance band, pass rate by
+build-up and project, offset per edge (steady offset or random), skew per lot,
+Dummy Panel vs Lot Output, and the worst lots. Each panel exports its table.
 
 **Analytics** — three tabs, all in Europe/Vienna time, filtered by date
 range (default last 90 days), grade, project, archived pairs and imported
@@ -133,12 +139,12 @@ opens directly.
 
 ### Optional vendor libraries
 
-Download these by hand once and put them in `vendor/`:
+Put these in `vendor/` (Chart.js is already there; SheetJS is optional):
 
 | File | Used for |
 |---|---|
 | `xlsx.full.min.js` (SheetJS) | real .xlsx workbooks instead of CSV |
-| `chart.umd.min.js` (Chart.js 4) | every chart; themed once in `ui.js` (`ui.chart`) |
+| `chart.umd.min.js` (Chart.js 4.5.1, in the repo) | every chart; themed once in `js/ui/charts.js` (`ui.chart`) |
 
 The app works without both: charts show a "library not found" notice and
 exports fall back to CSV.
@@ -149,9 +155,10 @@ exports fall back to CSV.
 
 | Key | |
 |---|---|
-| `/` | jump to search (pairs, lots and PET2EDGE) |
+| `/` | jump to search (pairs, lots and Edge Offset) |
 | `?` | the list of shortcuts (also under your name, top right) |
-| `g` then `d` `p` `l` `e` `a` `s` | go to Dashboard, Roll Pairs, Substrate Lots, PET2EDGE, Analytics, Settings |
+| `g` then `d` `p` `l` `e` `a` `s` | go to Dashboard, Roll Pairs, Substrate Lots, Edge Offset, Analytics, Settings |
+| `[` | collapse or expand the side menu (remembered per user) |
 | `m` | on a pair: Move |
 | `Esc` | close a dialog or menu, clear the search |
 | `Tab`, `←` `→` | move through the page; arrows switch tabs and options |

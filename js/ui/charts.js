@@ -138,16 +138,18 @@
       var x = r.left + tip.caretX, y = r.top + tip.caretY;
       placeTip({ left: x - 1, right: x + 1, top: y - 4, bottom: y + 4, width: 2, height: 8 },
         [el('div', { class: 'tip-title', text: (tip.title || []).join(' ') })].concat(rows,
-          o.onPick ? [el('div', { class: 'tip-hint', text: 'Click to open' })] : []));
+          o.onPick ? [el('div', { class: 'tip-hint', text: 'Click to open' })] : []), context.chart.canvas);
     };
   }
 
   /**
-   * chart(build, {height, label, onPick, format, drawIn})
+   * chart(build, {height, label, onPick, format, drawIn, expand})
    *   build(theme) -> Chart.js config {type, data, options}. It is called
    *   again when the theme changes, so read colours from `theme`.
    *   onPick(index, datasetIndex, chart) makes points/bars clickable.
    *   format(raw, dataPoint) formats tooltip values.
+   *   expand: true or {title, icon} adds a full-screen button (title defaults to label); the big chart is the
+   *   same build at the dialog's size.
    * Returns {node, chart(), refresh(), destroy()}.
    */
   function chart(build, o) {
@@ -163,6 +165,13 @@
     }
     var canvas = el('canvas', { role: 'img', 'aria-label': o.label || 'Chart' });
     box.appendChild(canvas);
+    if (o.expand === true) o.expand = {};
+    if (o.expand) {
+      box.classList.add('has-expand');
+      box.appendChild(el('button', { class: 'btn-icon chart-expand', type: 'button',
+        'aria-label': 'Full screen: ' + (o.expand.title || o.label || 'chart'), title: 'Full screen',
+        onclick: function () { expandChart(build, o); } }, icon('expand', 15)));
+    }
     var instance = null;
     var entry = { box: box, create: create, destroy: destroy };
 
@@ -263,6 +272,16 @@
   }
 
   /** Destroy charts whose page was re-rendered away, so they never leak. */
+  /** The same chart, full screen in a dialog. */
+  function expandChart(build, o) {
+    var big = {};
+    Object.keys(o).forEach(function (k) { big[k] = o[k]; });
+    big.expand = null;
+    big.height = Math.max(320, window.innerHeight - 190);
+    ui.dialog({ title: o.expand.title || o.label || 'Chart', icon: o.expand.icon || 'chart', cls: 'chart-full',
+                body: chart(build, big).node });
+  }
+
   function sweepCharts() {
     liveCharts.slice().forEach(function (e) { if (!e.box.isConnected) e.destroy(); });
   }

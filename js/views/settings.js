@@ -525,9 +525,9 @@ window.ABF.views.settings = (function () {
     ['max_room_h_per_thaw', 'Max room hours per thaw (h)', 1],
     ['m_per_panel', 'Metres per panel', 0.1],
     ['m_per_setup', 'Metres per setup', 0.1],
-    ['pet_target_tb_mm', 'PET2EDGE target T/B (mm)', 0.1],
-    ['pet_target_lr_mm', 'PET2EDGE target L/R (mm)', 0.1],
-    ['pet_default_tol_mm', 'PET2EDGE default tolerance (mm)', 0.1],
+    ['pet_target_tb_mm', 'Edge Offset target T/B (mm)', 0.1],
+    ['pet_target_lr_mm', 'Edge Offset target L/R (mm)', 0.1],
+    ['pet_default_tol_mm', 'Edge Offset default tolerance (mm)', 0.1],
     ['pet_panel_width_mm', 'Panel width (mm)', 1],
     ['pet_panel_height_mm', 'Panel height (mm)', 1],
     ['calc_core_id_mm', 'Calculator core ID (mm)', 0.1],
@@ -768,7 +768,7 @@ window.ABF.views.settings = (function () {
       if (!lotIds[r.lot_id]) add('error', 'Usage run points at a missing lot', r.lot_id);
     });
     data.pet2edge_values.forEach(function (v) {
-      if (!lotIds[v.lot_id]) add('error', 'PET2EDGE value points at a missing lot', v.lot_id);
+      if (!lotIds[v.lot_id]) add('error', 'Edge Offset value points at a missing lot', v.lot_id);
     });
 
     // Per pair: open period, gaps, overlaps, slot, length
@@ -871,7 +871,7 @@ window.ABF.views.settings = (function () {
       ['dummy', 'output'].forEach(function (stage) {
         var n = values.filter(function (v) { return v.stage === stage; }).length;
         if (n > 0 && n < 16) {
-          add('warning', 'PET2EDGE ' + stage + ' stage has only ' + n + ' of 16 values', lot.name, href);
+          add('warning', 'Edge Offset ' + stage + ' stage has only ' + n + ' of 16 values', lot.name, href);
         }
       });
     });
@@ -942,7 +942,7 @@ window.ABF.views.settings = (function () {
         exporter.button(['lots'], 'Lots'),
         exporter.button(['usage'], 'Usage'),
         exporter.button(['measurements'], 'Measurements'),
-        exporter.button(['pet2edge'], 'PET2EDGE'),
+        exporter.button(['pet2edge'], 'Edge Offset'),
         exporter.button(['audit'], 'Audit log')
       ]),
       ui.el('div', { style: { marginTop: '12px' } },
@@ -1005,7 +1005,7 @@ window.ABF.views.settings = (function () {
         ['Substrate lots', r.lots],
         ['Usage runs', r.runs + (r.merged_links ? '  (' + r.merged_links + ' duplicate links merged)' : '')],
         ['Legacy length corrections', r.corrections],
-        ['PET2EDGE values', r.pet2edge_values],
+        ['Edge Offset values', r.pet2edge_values],
         ['New ABF grades', r.grades_new.join(', ') || 'none'],
         ['Already imported, skipped', r.skipped_existing.length]
       ];

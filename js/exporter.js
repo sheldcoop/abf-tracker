@@ -78,7 +78,7 @@ window.ABF.exporter = (function () {
     var data = store.data();
     var rows = [['Lot', 'Project', 'Build-up', 'Description', 'Panels planned',
                  'Setups planned', 'ABF used m', 'Panel size', 'Panel material',
-                 'Customer / DOE', 'PET2EDGE tolerance mm', 'Legacy name', 'Created']];
+                 'Customer / DOE', 'Edge Offset tolerance mm', 'Legacy name', 'Created']];
     data.substrate_lots.forEach(function (lot) {
       var used = data.usage_runs.filter(function (r) { return !r.voided && r.lot_id === lot.id; })
         .reduce(function (sum, r) { return sum + (r.length_used_m || 0); }, 0);
@@ -119,7 +119,7 @@ window.ABF.exporter = (function () {
         v.kind || 'normal', v.voided ? 'yes' : 'no'
       ]);
     });
-    return { name: 'PET2EDGE', rows: rows };
+    return { name: 'Edge Offset', rows: rows };
   }
 
   function tableMeasurements() {

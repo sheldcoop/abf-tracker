@@ -41,7 +41,8 @@ re-render a panel or recompute summaries in a tick.
 | a condition | `ui.conditionBadge(cond)` |
 | floor life | `ui.hourglass(pct, stats, {condition, size})`, `ui.lifeReadout(...)`, `ui.lifeBar(...)` |
 | a number that matters | `ui.kpiTile({label, value, status})` |
-| a chart | `ui.chart(theme => config, {height, onPick, format})` |
+| a chart | `ui.chart(theme => config, {height, onPick, format, expand: true})` (legend swatches use each dataset's `tipColor`) |
+| lot names on a chart axis | `ui.shortLotLabels(lots, codeOf)` → `19501.01`, `19448 BU-03` |
 | tabs / dialog / toast / tooltip / menu | `ui.tabs`, `ui.dialog`, `ui.toast`, `ui.bindTips`, `ui.menu` |
 | weekday x hour, or any grid of counts | `ui.heatmap({rows, cols, values, label, unit, colour})` |
 | an export of a panel's table | `exporter.rowsButton(name, () => rows)` |
@@ -116,7 +117,7 @@ With 1 000+ pairs (`tests/preview.html?scale=1000&perf=1`, plain headless
 | | budget | measured |
 |---|---|---|
 | summaries rebuild (at most once a minute) | < 100 ms | 42 ms |
-| any page render | < 150 ms | 13-90 ms (Analytics 13-70 ms, first compute included) |
+| any page render | < 150 ms | 18-104 ms with Chart.js (Analytics 18-89 ms, Edge Offset Trend 20 ms) |
 | the 1 s tick | < 5 ms | < 0.5 ms |
 | DOM nodes on a page | < 10 000 | 442-4 793 |
 

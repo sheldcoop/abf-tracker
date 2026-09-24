@@ -208,7 +208,7 @@ window.ABF.views.analytics = (function () {
         }) },
         options: { indexAxis: 'y', scales: { x: { stacked: true, beginAtZero: true, title: { display: true, text: '% of floor life, average per roll' } },
                                              y: { stacked: true, grid: { display: false } } } } };
-    }, { height: Math.max(180, 70 + grades.length * 38), label: 'Average floor life lost per roll, by grade and source',
+    }, { expand: true, height: Math.max(180, 70 + grades.length * 38), label: 'Average floor life lost per roll, by grade and source',
          format: function (v) { return ui.formatNumber(v, 1) + ' %'; },
          onPick: function (i) { filter.grade_id = grades[i].grade_id; saveFilter(); window.ABF.app.route(); } });
     var donut = ui.chart(function (t) {
@@ -217,7 +217,7 @@ window.ABF.views.analytics = (function () {
         backgroundColor: SOURCES.map(function (s2) { return t.alpha(s2[2], 0.85); }),
         tipColor: SOURCES.map(function (s2) { return t.color(s2[2]); }) }] },
         options: { plugins: { legend: { position: 'bottom' } } } };
-    }, { height: 240, label: 'Share of all floor life lost, by source',
+    }, { expand: true, height: 240, label: 'Share of all floor life lost, by source',
          format: function (v) { return ui.formatNumber(v / m.totals.total_pct * 100, 1) + ' % of all'; } });
 
     var top = m.rows.slice().sort(function (a, b) { return b.total_pct - a.total_pct; }).slice(0, 8);
@@ -266,7 +266,7 @@ window.ABF.views.analytics = (function () {
         options: { plugins: { legend: { display: false } }, scales: {
           x: { grid: { display: false }, title: { display: true, text: 'freezer exits in the range' } },
           y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'rolls' } } } } };
-    }, { height: 220, label: 'Rolls by number of freezer exits', format: function (v) { return v + ' rolls'; } });
+    }, { expand: true, height: 220, label: 'Rolls by number of freezer exits', format: function (v) { return v + ' rolls'; } });
     var max = s.max || 1;
     var list = ui.el('ol', { class: 'an-top' }, m.top.map(function (r) {
       return ui.el('li', {}, ui.el('a', { href: pairHref(r.pair_id) }, [
@@ -301,7 +301,7 @@ window.ABF.views.analytics = (function () {
         options: { plugins: { legend: { display: false } }, scales: {
           x: { grid: { display: false }, title: { display: true, text: 'floor life left when the run started' } },
           y: { beginAtZero: true, ticks: { precision: 0 } } } } };
-    }, { height: 220, label: 'Floor life left at each use', format: function (v) { return v + ' uses'; } });
+    }, { expand: true, height: 220, label: 'Floor life left at each use', format: function (v) { return v + ' uses'; } });
     return panel({
       title: 'Floor life left at use', icon: 'gauge',
       kpi: s.uses + ' uses  ·  median ' + ui.formatNumber(s.median_pct, 1) + ' %  ·  ' + s.below_warning +
@@ -328,7 +328,7 @@ window.ABF.views.analytics = (function () {
         datasets: [{ label: 'Metres', data: m.by_month.map(function (x) { return x.wasted_m; }),
                      backgroundColor: ui.chartGradient(t, 'expired', 0.9, 0.4), tipColor: t.color('expired') }] },
         options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: 'm' } } } } };
-    }, { height: 200, label: 'Metres lost to expiry per month', format: function (v) { return ui.formatMetres(v); } });
+    }, { expand: true, height: 200, label: 'Metres lost to expiry per month', format: function (v) { return ui.formatMetres(v); } });
     return panel({
       title: 'Metres lost to expiry', icon: 'alert',
       kpi: ui.formatMetres(s.wasted_m) + ' lost  ·  ' + s.rolls + ' rolls ran out of life  ·  worst grade: ' +
@@ -367,7 +367,7 @@ window.ABF.views.analytics = (function () {
         }) },
         options: { scales: { x: { stacked: true, grid: { display: false }, title: { display: true, text: 'week starting (Monday)' } },
                              y: { stacked: true, beginAtZero: true, title: { display: true, text: 'roll-metres' } } } } };
-    }, { height: 250, label: 'Roll-metres used per week by project', format: function (v) { return ui.formatMetres(v); },
+    }, { expand: true, height: 250, label: 'Roll-metres used per week by project', format: function (v) { return ui.formatMetres(v); },
          onPick: function () { location.hash = '#/lots'; } });
     var table = ui.el('div', { class: 'table-wrap' }, ui.el('table', { class: 'grid an-table' }, [
       ui.el('thead', {}, ui.el('tr', {}, ['Lot', 'Project', 'Runs', 'Panels', 'Roll-m', 'Panels / m', 'Setup overhead'].map(function (h, i) {
@@ -410,7 +410,7 @@ window.ABF.views.analytics = (function () {
           pointBackgroundColor: t.color('accent'), tipColor: t.color('accent'), yAxisID: 'y2' }] },
         options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: '%' } },
                              y2: { position: 'right', beginAtZero: true, grid: { display: false }, title: { display: true, text: 'panels / m' } } } } };
-    }, { height: 230, label: 'Weekly setup overhead and panels per metre' });
+    }, { expand: true, height: 230, label: 'Weekly setup overhead and panels per metre' });
     return panel({
       title: 'Panels per metre and setup overhead', icon: 'gauge',
       kpi: ui.formatNumber(m.summary.panels_per_m, 2) + ' panels / m  ·  setup overhead ' + ui.formatNumber(m.summary.setup_overhead_pct, 1) + ' %',
@@ -478,7 +478,7 @@ window.ABF.views.analytics = (function () {
           borderColor: t.alpha('warning', 0.8), borderDash: [6, 4], pointRadius: 0, tipColor: t.color('warning') }] },
         options: { scales: { x: { type: 'linear', ticks: { callback: function (v) { return ui.formatDate(v).slice(0, 5); } } },
                              y: { title: { display: true, text: 'm' } } } } };
-    }, { height: 230, label: 'Measured minus expected length over time', format: function (v) { return (v.y >= 0 ? '+' : '') + ui.formatNumber(v.y, 2) + ' m'; } });
+    }, { expand: true, height: 230, label: 'Measured minus expected length over time', format: function (v) { return (v.y >= 0 ? '+' : '') + ui.formatNumber(v.y, 2) + ' m'; } });
     return panel({
       title: 'Calculator vs expected length', icon: 'ruler',
       kpi: 'bias ' + (s.mean_m >= 0 ? '+' : '') + ui.formatNumber(s.mean_m, 2) + ' m  ·  σ ' + ui.formatNumber(s.sd_m, 2) + ' m  ·  n = ' + s.n,
@@ -509,7 +509,7 @@ window.ABF.views.analytics = (function () {
         backgroundColor: ui.chartGradient(t, 'accent', 0.9, 0.4), tipColor: t.color('accent') }] },
         options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, title: { display: true, text: 'hours from freezer exit to first run' } },
                                                                     y: { beginAtZero: true, ticks: { precision: 0 } } } } };
-    }, { height: 220, label: 'Hours from freezer exit to first use', format: function (v) { return v + ' exits'; } });
+    }, { expand: true, height: 220, label: 'Hours from freezer exit to first use', format: function (v) { return v + ' exits'; } });
     return panel({
       title: 'Thaw to use', icon: 'clock',
       kpi: 'median ' + ui.formatDurationH(s.median_h) + '  ·  ' + s.exits_used + ' exits used  ·  ' + s.exits_not_used_yet + ' not used yet',
@@ -540,7 +540,7 @@ window.ABF.views.analytics = (function () {
         tipColor: m.histogram.map(function (b) { return t.color(b.from >= s.max_h ? 'danger' : 'room'); }) }] },
         options: { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, title: { display: true, text: 'hours in the room per thaw cycle' } },
                                                                     y: { beginAtZero: true, ticks: { precision: 0 } } } } };
-    }, { height: 220, label: 'Room hours per thaw cycle', format: function (v) { return v + ' cycles'; } });
+    }, { expand: true, height: 220, label: 'Room hours per thaw cycle', format: function (v) { return v + ' cycles'; } });
     return panel({
       title: 'Room hours per thaw', icon: 'thermometer',
       kpi: 'median ' + ui.formatNumber(s.median_h, 1) + ' h  ·  ' + s.over + ' of ' + s.cycles + ' cycles over ' + s.max_h + ' h',
@@ -577,7 +577,7 @@ window.ABF.views.analytics = (function () {
                      backgroundColor: ui.chartGradient(t, c, 0.25, 0), fill: 'origin', pointRadius: 0, tipColor: t.color(c) };
           }) },
           options: { scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } }, y: { beginAtZero: true, max: 100, title: { display: true, text: '% of slots' } } } } };
-      }, { height: 200, label: 'Slot occupancy per day', drawIn: false, format: function (v) { return ui.formatNumber(v, 0) + ' %'; } }).node);
+      }, { expand: true, height: 200, label: 'Slot occupancy per day', drawIn: false, format: function (v) { return ui.formatNumber(v, 0) + ' %'; } }).node);
     }
     // days occupied per slot, drawn as the storage map it is
     locs.forEach(function (l) {

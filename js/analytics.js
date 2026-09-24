@@ -125,5 +125,32 @@ window.ABF.analytics = (function () {
 
   function readiness() { return AN.dataReadiness(store.data()); }
 
-  return { defaultFilter: defaultFilter, metric: metric, readiness: readiness, METRICS: Object.keys(METRICS) };
+  /* --- Edge Offset trend: its own filter, same memo rules ------------- */
+
+  function defaultEdgeFilter() {
+    return { days: 0, stage: 'output', side: '', project_id: '', buildup_id: '', lot_id: '', include_archived: true };
+  }
+
+  var edgeMemo = { data: null, seq: -1, key: null, result: null };
+
+  /** Edge Offset results for a UI filter; recomputed only when it or the data changes. */
+  function edgeOffset(uiFilter) {
+    var data = store.data();
+    var seq = store.status().changeSeq;
+    var key = JSON.stringify(uiFilter);
+    if (edgeMemo.data === data && edgeMemo.seq === seq && edgeMemo.key === key) return edgeMemo.result;
+    var now = Date.now();
+    var result = AN.edgeOffset({ lots: data.substrate_lots, values: data.pet2edge_values, runs: data.usage_runs,
+                                 pairs: data.roll_pairs, settings: store.settingsObject() }, {
+      from_ts: uiFilter.days ? now - uiFilter.days * DAY_MS : null, to_ts: null,
+      stage: uiFilter.stage || 'output', side: uiFilter.side || null,
+      project_id: uiFilter.project_id || null, buildup_id: uiFilter.buildup_id || null,
+      lot_id: uiFilter.lot_id || null, include_archived: uiFilter.include_archived !== false
+    });
+    edgeMemo = { data: data, seq: seq, key: key, result: result };
+    return result;
+  }
+
+  return { defaultFilter: defaultFilter, metric: metric, readiness: readiness, METRICS: Object.keys(METRICS),
+           defaultEdgeFilter: defaultEdgeFilter, edgeOffset: edgeOffset };
 })();

@@ -283,6 +283,7 @@ window.ABF.views.dashboard = (function () {
           y: { stacked: true, grid: { display: false } } } }
       };
     }, { height: Math.max(180, 56 + names.length * 34), label: 'Remaining metres by grade and status',
+         expand: { title: 'Stock by grade', icon: 'lots' },
          format: function (v) { return ui.formatMetres(v); },
          onPick: function () { location.hash = '#/pairs'; } }).node);
     return p.node;
@@ -334,10 +335,12 @@ window.ABF.views.dashboard = (function () {
                    backgroundColor: ui.chartGradient(t, c, 0.95, 0.45),
                    hoverBackgroundColor: t.color(c), tipColor: t.color(c) };
         }) },
-        options: { scales: { x: { stacked: true, grid: { display: false } },
+        options: { scales: { x: { stacked: true, grid: { display: false },
+                                  ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 10 } },
                              y: { stacked: true, beginAtZero: true, title: { display: true, text: 'm per week' } } } }
       };
     }, { height: 240, label: 'Metres used per week by project',
+         expand: { title: 'Usage, last 12 weeks', icon: 'chart' },
          format: function (v) { return ui.formatMetres(v); },
          onPick: function () { location.hash = '#/lots'; } }).node);
     return p.node;
@@ -360,9 +363,9 @@ window.ABF.views.dashboard = (function () {
     }).filter(Boolean).slice(-12);
 
     var fails = points.filter(function (pt) { return !pt.pass; }).length;
-    var p = chartPanel('PET2EDGE trend', 'pet2edge', points.length
+    var p = chartPanel('Edge Offset trend', 'pet2edge', points.length
       ? points.length + ' lots  ·  ' + (fails ? fails + ' failed' : 'all passed') : 'no data');
-    p.head.appendChild(ui.el('a', { class: 'btn btn-sm', href: '#/pet2edge', text: 'Open' }));
+    p.head.appendChild(ui.el('a', { class: 'btn btn-sm', href: '#/pet2edge/trend', text: 'Open trend' }));
 
     if (points.length < 2) {
       p.body.appendChild(ui.emptyState({ icon: 'pet2edge', title: 'Not enough centering data',
@@ -370,13 +373,16 @@ window.ABF.views.dashboard = (function () {
               (points.length ? '1 so far.' : 'None yet.') }));
       return p.node;
     }
+    var short = ui.shortLotLabels(data.substrate_lots, function (id) {
+      var b = store.byId('buildups', id); return b ? b.code : '';
+    });
     p.body.appendChild(ui.chart(function (t) {
       function dots(key, ok) {
         return points.map(function (pt) { return pt.pass ? t.color(ok) : t.color('danger'); });
       }
       return {
         type: 'line',
-        data: { labels: points.map(function (pt) { return pt.lot.name; }), datasets: [
+        data: { labels: points.map(function (pt) { return short[pt.lot.id]; }), datasets: [
           { label: 'X shift', data: points.map(function (pt) { return pt.x; }),
             borderColor: t.color('accent'), backgroundColor: ui.chartGradient(t, 'accent', 0.25, 0),
             fill: 'origin', pointBackgroundColor: dots('x', 'accent'), pointBorderColor: dots('x', 'accent'),
@@ -386,11 +392,11 @@ window.ABF.views.dashboard = (function () {
             pointBorderColor: dots('y', 'fridge'), tipColor: t.color('fridge') }
         ] },
         options: { scales: {
-          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true,
-               callback: function (v) { var s = this.getLabelForValue(v); return s.length > 8 ? '…' + s.slice(-6) : s; } } },
+          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 10 } },
           y: { title: { display: true, text: 'mm' } } } }
       };
-    }, { height: 240, label: 'PET2EDGE X and Y shift of the latest lots',
+    }, { height: 240, label: 'Edge Offset X and Y shift of the latest lots',
+         expand: { title: 'Edge Offset trend (Lot Output, Front)', icon: 'pet2edge' },
          format: function (v) { return signed(v) + ' mm'; },
          onPick: function (i) { location.hash = '#/pet2edge/' + encodeURIComponent(points[i].lot.id); } }).node);
     return p.node;

@@ -1128,6 +1128,65 @@
   eq('readiness: no lot has a project yet', ready.lots_with_project + ' of ' + ready.lots, '0 of 14');
   eq('time-based metrics are empty by default on this data', AN.lifeAtUse(fxBundles, { now_ts: fxNow }).rows.length, 0);
 
+  group('Edge Offset trend (film centering across lots)');
+  function p2eVals(lot, stage, side, vals, ts) {
+    var out = [];
+    Object.keys(vals).forEach(function (c) {
+      out.push({ lot_id: lot, stage: stage, side: side, corner: c, edge: 'tb', value_mm: vals[c].tb, ts: ts });
+      out.push({ lot_id: lot, stage: stage, side: side, corner: c, edge: 'lr', value_mm: vals[c].lr, ts: ts });
+    });
+    return out;
+  }
+  // lot A: film sits 0.5 mm right (L +0.5, R -0.5 on every corner) -> X = +0.5
+  var eoA = { TL: { tb: 13, lr: 11.5 }, TR: { tb: 13, lr: 10.5 }, BL: { tb: 13, lr: 11.5 }, BR: { tb: 13, lr: 10.5 } };
+  // lot B: 3 mm low at the top -> fails at 2 mm, Y = +1.5
+  var eoB = { TL: { tb: 16, lr: 11 }, TR: { tb: 16, lr: 11 }, BL: { tb: 13, lr: 11 }, BR: { tb: 13, lr: 11 } };
+  var eoIn = {
+    settings: SETTINGS, runs: [], pairs: [],
+    lots: [{ id: 'A', buildup_id: 'bu1', project_id: 'p1' }, { id: 'B', buildup_id: 'bu2', project_id: null },
+           { id: 'C', archived: true }],
+    values: [].concat(
+      p2eVals('A', 'output', 'front', eoA, '2026-05-01T10:00:00Z'),
+      p2eVals('A', 'dummy', 'front', eoA, '2026-04-30T10:00:00Z'),
+      p2eVals('B', 'output', 'front', eoB, '2026-06-01T10:00:00Z'),
+      p2eVals('B', 'dummy', 'front', eoA, '2026-05-31T10:00:00Z'),
+      p2eVals('C', 'output', 'front', eoA, '2026-06-02T10:00:00Z'),
+      // an older value of the same corner must lose to the newer one
+      [{ lot_id: 'A', stage: 'output', side: 'front', corner: 'TL', edge: 'tb', value_mm: 99, ts: '2026-01-01T00:00:00Z' }],
+      // a voided value never counts
+      [{ lot_id: 'A', stage: 'output', side: 'front', corner: 'TR', edge: 'tb', value_mm: 99, ts: '2026-12-01T00:00:00Z', voided: true }])
+  };
+  var eo = AN.edgeOffset(eoIn, { stage: 'output', side: 'front' });
+  eq('one row per complete lot side, archived left out', eo.rows.map(function (r) { return r.lot_id; }).join(','), 'A,B');
+  near('lot A: X shift +0.5 mm', eo.rows[0].x_mm, 0.5, 9);
+  eq('lot A passes (latest value wins, voided ignored)', eo.rows[0].pass, true);
+  near('lot B: Y shift +1.5 mm', eo.rows[1].y_mm, 1.5, 9);
+  eq('lot B fails on 2 corners', eo.rows[1].pass + '/' + eo.rows[1].fails, 'false/2');
+  near('lot B worst deviation +3 mm', eo.rows[1].worst_dev_mm, 3, 9);
+  near('pass rate 50 %', eo.summary.pass_pct, 50, 9);
+  near('edge T: mean deviation +1.5 mm over 4 corners', eo.edges.T.mean_mm, 1.5, 9);
+  eq('edge L: 4 deviations', eo.edges.L.n, 4);
+  eq('pass by build-up, worst first', eo.by_buildup.map(function (b) { return b.id + ':' + b.pass_pct; }).join(' '), 'bu2:0 bu1:100');
+  eq('lot without a project groups as "none"', eo.by_project.map(function (b) { return b.id; }).sort().join(','), 'none,p1');
+  eq('dummy vs output: 2 lots, agree on 1', eo.summary.pairs + '/' + eo.summary.agree_pct, '2/50');
+  eq('filter by build-up', AN.edgeOffset(eoIn, { buildup_id: 'bu1' }).rows.length, 1);
+  eq('filter by project "none"', AN.edgeOffset(eoIn, { project_id: 'none' }).rows[0].lot_id, 'B');
+  eq('date range keeps May only', AN.edgeOffset(eoIn, { from_ts: '2026-05-01T00:00:00Z', to_ts: '2026-05-31T00:00:00Z' }).rows.length, 1);
+  eq('dummy stage', AN.edgeOffset(eoIn, { stage: 'dummy' }).summary.pass_pct, 100);
+  eq('include archived', AN.edgeOffset(eoIn, { include_archived: true }).rows.length, 3);
+  eq('both sides when side is empty: back is not measured', AN.edgeOffset(eoIn, {}).rows.length, 2);
+  var eoWide = AN.edgeOffset({ settings: Object.assign({}, SETTINGS, { pet_derive_lr_from_width: true }),
+    lots: [{ id: 'A' }], values: p2eVals('A', 'output', 'front', eoA, '2026-05-01T10:00:00Z'),
+    pairs: [{ id: 'P', film_width_mm: 490 }], runs: [{ lot_id: 'A', pair_id: 'P' }] }, {});
+  near('L/R target follows the film width (510-490)/2 = 10 mm', eoWide.edges.L.mean_mm, 1.5, 9);
+
+  var eoFx = AN.edgeOffset({ lots: fx.substrate_lots, values: fx.pet2edge_values, runs: fx.usage_runs,
+                             pairs: fx.roll_pairs, settings: SETTINGS }, { stage: 'output', side: 'front', include_archived: true });
+  eq('real backup: measured lots found', eoFx.rows.length > 0, true);
+  var eoReal = eoFx.rows.filter(function (r) { return Math.abs(r.x_mm - (-0.3825)) < 1e-6; });
+  eq('real backup: lot 607000019448 BU3 front X matches the measuring page', eoReal.length, 1);
+  near('...and its skew', eoReal[0] ? eoReal[0].skew_mrad : NaN, -0.541922, 4);
+
   /* ---------------- render ---------------- */
   var out = document.getElementById('out');
   groups.forEach(function (g) {

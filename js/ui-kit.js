@@ -569,14 +569,17 @@
       var limit = 50;
       return { type: 'line', data: { labels: lots, datasets: [
         { label: 'X shift', data: dx, borderColor: t.color('accent'), backgroundColor: ui.chartGradient(t, 'accent', .28, 0),
-          fill: 'origin', pointBackgroundColor: dx.map(function (v) { return Math.abs(v) > limit ? t.color('danger') : t.color('accent'); }) },
-        { label: 'Y shift', data: dy, borderColor: t.color('room'), pointBackgroundColor: t.color('room') },
+          fill: 'origin', pointBackgroundColor: dx.map(function (v) { return Math.abs(v) > limit ? t.color('danger') : t.color('accent'); }),
+          tipColor: t.color('accent') },
+        { label: 'Y shift', data: dy, borderColor: t.color('room'), pointBackgroundColor: t.color('room'), tipColor: t.color('room') },
         { label: '+ limit', data: lots.map(function () { return limit; }), borderColor: t.alpha('ok', .6), borderDash: [5, 5],
           borderWidth: 1, pointRadius: 0, pointHoverRadius: 0, tension: 0 },
         { label: '- limit', data: lots.map(function () { return -limit; }), borderColor: t.alpha('ok', .6), borderDash: [5, 5],
           borderWidth: 1, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: '-1', backgroundColor: t.alpha('ok', .06) }
-      ] }, options: { scales: { y: { title: { display: true, text: 'µm' } }, x: { grid: { display: false } } } } };
-    }, { height: 260, label: 'PET2EDGE shift trend', onPick: pick(function (i) { return 'lot ' + lots[i]; }),
+      ] }, options: { plugins: { legend: { labels: { filter: function (it) { return it.text.indexOf('limit') === -1; } } } },
+                      scales: { y: { title: { display: true, text: 'µm' } },
+                                x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 10 } } } } };
+    }, { height: 260, label: 'Edge Offset shift trend', expand: true, onPick: pick(function (i) { return 'lot ' + lots[i]; }),
          format: function (v) { return ui.formatNumber(v, 1) + ' µm'; } });
 
     var donut = ui.chart(function (t) {
@@ -597,7 +600,7 @@
       el('div', { class: 'kit-grid', style: { gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))' } }, [
         box('Stock by grade', 'lots', stock, 'Bars in status colour. Click a bar.'),
         box('Usage per week', 'chart', usage, 'Stacked by project, gradient fill.'),
-        box('PET2EDGE trend', 'pet2edge', trend, 'Draws in point by point; out-of-limit points in red.'),
+        box('Edge Offset trend', 'pet2edge', trend, 'Draws in point by point; out-of-limit points in red.'),
         box('Life lost by source', 'hourglass', donut, 'Condition colours.')
       ])
     ]);
@@ -661,7 +664,7 @@
         'The roll seen end-on: wound radius = remaining length (area-true), film = status colour. Hover spins it.'),
       section('Life readout', readoutsDemo(), 'Text only updates each second; nothing re-renders.'),
       section('Charts (Chart.js, shared theme)', charts(),
-        'One theme config in ui.js: token colours, gradients, draw-in, panel-style tooltip, click to open.'),
+        'One theme config in js/ui/charts.js: token colours, gradients, draw-in, panel-style tooltip, click to open, full screen.'),
       section('Heatmap', heatDemo(), 'Weekday x hour. Strength is the opacity of a colour layer; hover or focus a cell for the card.'),
       section('Data table', table(), 'Sticky header, hover row, selected row (accent bar). Click a row to select.'),
       section('Tabs', tabsDemo()),

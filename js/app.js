@@ -22,7 +22,7 @@ window.ABF.app = (function () {
   var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's' };
   var NAV_LABEL = {
     dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
-    pet2edge: 'PET2EDGE', analytics: 'Analytics', settings: 'Settings'
+    pet2edge: 'Edge Offset', analytics: 'Analytics', settings: 'Settings'
   };
 
   var app = {
@@ -41,6 +41,7 @@ window.ABF.app = (function () {
   function boot() {
     applyTheme(readTheme(null));
     applyMotion(readMotion(null));
+    applyNav(readNav(null));
     wireGlobalEvents();
     paintStaticChrome();
 
@@ -131,6 +132,7 @@ window.ABF.app = (function () {
         store.setCurrentUser(remembered);
         applyTheme(readTheme(remembered));   // their theme, not the default one
         applyMotion(readMotion(remembered));
+        applyNav(readNav(remembered));
         return openShell();
       } catch (e) { /* user was removed or deactivated - ask again */ }
     }
@@ -159,6 +161,7 @@ window.ABF.app = (function () {
       store.setCurrentUser(userId);
       applyTheme(readTheme(userId));
       applyMotion(readMotion(userId));
+      applyNav(readNav(userId));
       openShell();
     } catch (e) {
       ui.toastError(e.message, e);
@@ -291,6 +294,34 @@ window.ABF.app = (function () {
     app.reduceMotion = !!reduce;
     if (reduce) document.documentElement.setAttribute('data-motion', 'reduce');
     else document.documentElement.removeAttribute('data-motion');
+  }
+
+  /* Side menu: full or collapsed to icons (per user), so pages get the width. */
+  function navKey(userId) { return 'abf.nav.' + (userId || 'default'); }
+
+  function readNav(userId) {
+    try { return localStorage.getItem(navKey(userId)) === 'collapsed'; }
+    catch (e) { return false; }
+  }
+
+  function applyNav(collapsed) {
+    if (collapsed) document.documentElement.setAttribute('data-nav', 'collapsed');
+    else document.documentElement.removeAttribute('data-nav');
+    var btn = document.getElementById('navCollapse');
+    if (!btn) return;
+    var label = collapsed ? 'Expand the menu' : 'Collapse the menu';
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    btn.setAttribute('aria-label', label);
+    btn.title = label + '  ([)';
+    ui.mount(btn, [ui.icon(collapsed ? 'chevron_right' : 'chevron_left', 16),
+                   ui.el('span', { class: 'nav-label', text: 'Collapse' })]);
+  }
+
+  function toggleNav() {
+    var collapsed = document.documentElement.getAttribute('data-nav') !== 'collapsed';
+    applyNav(collapsed);
+    try { localStorage.setItem(navKey(store.status().currentUserId), collapsed ? 'collapsed' : 'full'); }
+    catch (e) { /* private mode */ }
   }
 
   function setReduceMotion(reduce) {
@@ -489,7 +520,7 @@ window.ABF.app = (function () {
         if (hay.indexOf(q) === -1) return;
         out.push({ kind: 'Lot', label: lot.name, sub: lot.description || 'Substrate lot',
                    href: '#/lots/' + encodeURIComponent(lot.id) });
-        out.push({ kind: 'PET2EDGE', label: lot.name, sub: 'Film centering for this lot',
+        out.push({ kind: 'Edge Offset', label: lot.name, sub: 'Film centering for this lot',
                    href: '#/pet2edge/' + encodeURIComponent(lot.id) });
       });
 
@@ -692,8 +723,8 @@ window.ABF.app = (function () {
 
   var KEYS = [
     ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
-               ['g e', 'PET2EDGE'], ['g a', 'Analytics'], ['g s', 'Settings']]],
-    ['Anywhere', [['/', 'Search pairs, lots and PET2EDGE'], ['?', 'This list'],
+               ['g e', 'Edge Offset'], ['g a', 'Analytics'], ['g s', 'Settings']]],
+    ['Anywhere', [['/', 'Search pairs, lots and Edge Offset'], ['?', 'This list'], ['[', 'Collapse or expand the side menu'],
                   ['Esc', 'Close a dialog or menu, clear the search']]],
     ['On a pair', [['m', 'Move the pair']]],
     ['In lists and tabs', [['Tab', 'Next control'], ['← →', 'Switch tab or option'], ['Enter', 'Open']]]
@@ -726,6 +757,7 @@ window.ABF.app = (function () {
     }
     if (ev.key === 'g') { gPending = Date.now(); return; }
     if (ev.key === '?') { ev.preventDefault(); showKeys(); return; }
+    if (ev.key === '[') { ev.preventDefault(); toggleNav(); return; }
     if (ev.key === 'm' && app.route === 'pairs' && app.subpath) {
       var move = document.querySelector('.pair-detail-head [data-shortcut="move"]');
       if (move) { ev.preventDefault(); move.click(); }
@@ -742,6 +774,7 @@ window.ABF.app = (function () {
     'pick-user': showUserPicker,
     'user-menu': openUserMenu,
     'show-keys': showKeys,
+    'nav-collapse': toggleNav,
     'reload-data': reloadData,
     'save-state': function () {
       var s = store.status();

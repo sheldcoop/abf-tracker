@@ -604,7 +604,7 @@ window.ABF.views.pairs = (function () {
       row.appendChild(ui.el('button', {
         class: 'btn lot-chips-add', type: 'button',
         onclick: function () { window.ABF.views.lots.showRunDialog(null, pair); }
-      }, [ui.icon('plus', 14), 'Add usage run']));
+      }, [ui.icon('plus', 14), 'Link lot']));
     }
     return row;
   }
@@ -1148,7 +1148,7 @@ window.ABF.views.pairs = (function () {
       ui.icon('lots', 16), ui.el('h2', { text: 'Usage runs' }),
       ui.el('div', { class: 'spacer' }),
       ui.el('button', { class: 'btn-primary', type: 'button',
-        onclick: function () { lots.showRunDialog(null, pair); } }, [ui.icon('plus', 15), 'Add usage run'])
+        onclick: function () { lots.showRunDialog(null, pair); } }, [ui.icon('plus', 15), 'Link lot'])
     ]));
 
     if (!runs.length) {
