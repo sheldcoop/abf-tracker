@@ -1,7 +1,7 @@
 /**
  * ABF Tracker v2 - ui/hourglass.js
  *
- * The hourglass, the life readout next to it, and the legacy countdown.
+ * The hourglass and the life readout next to it.
  * Adds to ABF.ui (see ui/core.js for the load order).
  *
  * Rule: user text never reaches innerHTML. Use el()/text() or esc().
@@ -12,7 +12,6 @@
   var CONDITION_LABEL = ui.CONDITION_LABEL;
   var append = ui.append;
   var clear = ui.clear;
-  var countdownParts = ui.countdownParts;
   var displayStatus = ui.displayStatus;
   var el = ui.el;
   var formatNumber = ui.formatNumber;
@@ -21,39 +20,6 @@
   var reducedMotion = ui.reducedMotion;
   var uid = ui.uid;
   var watchOffscreen = ui.watchOffscreen;
-
-  /**
-   * A live countdown: days, hours, minutes, seconds in separate cells so the
-   * numbers do not jump as they change width. Call update(hours) each second.
-   */
-  function countdown(hours) {
-    var cells = {};
-    function cell(key, label) {
-      cells[key] = el('span', { class: 'cd-value tnum', text: '00' });
-      return el('span', { class: 'cd-unit' }, [
-        cells[key], el('span', { class: 'cd-label', text: label })
-      ]);
-    }
-    var node = el('div', { class: 'countdown', role: 'timer', 'aria-live': 'off' }, [
-      cell('days', 'days'), el('span', { class: 'cd-sep', text: ':' }),
-      cell('hours', 'hrs'), el('span', { class: 'cd-sep', text: ':' }),
-      cell('minutes', 'min'), el('span', { class: 'cd-sep', text: ':' }),
-      cell('seconds', 'sec')
-    ]);
-
-    function update(nextHours) {
-      var p = countdownParts(nextHours);
-      cells.days.textContent = String(p.days);
-      cells.hours.textContent = pad2(p.hours);
-      cells.minutes.textContent = pad2(p.minutes);
-      cells.seconds.textContent = pad2(p.seconds);
-      node.classList.toggle('spent', p.total_seconds === 0);
-      node.setAttribute('aria-label', p.days + ' days ' + p.hours + ' hours ' +
-                        p.minutes + ' minutes ' + p.seconds + ' seconds left');
-    }
-    update(hours);
-    return { node: node, update: update };
-  }
 
   /* ------------------------------------------------------------------ *
    * Hourglass
@@ -296,7 +262,6 @@
     return { node: node, update: update };
   }
 
-  ui.countdown = countdown;
   ui.hourglass = hourglass;
   ui.lifeReadout = lifeReadout;
 })(window.ABF.ui);

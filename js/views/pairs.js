@@ -471,15 +471,21 @@ window.ABF.views.pairs = (function () {
       }, [ui.icon('restore', 14), 'Restore']));
     }
 
+    var summary = window.ABF.summaries.forPair(pair.id);
     var head = ui.el('div', { class: 'pair-detail-head' }, [
-      ui.el('h1', { text: store.pairLotLabel(pair) }),
+      ui.el('h1', { class: 'pair-title' }, [
+        ui.el('span', { class: 'sr-only', text: store.pairLotLabel(pair) }),
+        ui.el('span', { 'aria-hidden': 'true' }, ui.pairPlate(summary, { size: 'lg' }))
+      ]),
       ui.el('span', { class: 'pair-id-chip', text: pair.id,
                       title: 'The pair ID used in the audit trail' }),
       ui.statusChip(pairStatus(pair, rolls, profile)),
       pair.archived ? ui.el('span', { class: 'archived-badge', text: 'ARCHIVED' }) : null,
-      isSplit(rolls) ? ui.el('span', { class: 'split-badge', text: 'SPLIT' }) : null,
-      ui.el('div', { class: 'spacer' })
-    ].concat(headActions));
+      isSplit(rolls) ? ui.el('span', { class: 'split-badge pop', title: 'The two rolls are in different conditions' },
+                             [ui.icon('split', 12), 'SPLIT']) : null,
+      ui.el('div', { class: 'spacer' }),
+      ui.el('div', { class: 'head-actions' }, headActions)
+    ]);
     main.appendChild(head);
     main.appendChild(buildLinkedLots(pair, data));
 
@@ -496,17 +502,23 @@ window.ABF.views.pairs = (function () {
       rollTickNodes.push(rc);
     });
     main.appendChild(rollCols);
+    main.appendChild(buildTimeline(pair, rolls, profile));
 
     /* tabs */
-    var tabBody = ui.el('div');
+    var tabBody = ui.el('div', { class: 'tab-body' });
     var tabBar = ui.tabs([
       { key: 'history', label: 'Condition History', icon: 'clock' },
       { key: 'usage', label: 'Usage & Length', icon: 'lots' },
       { key: 'changes', label: 'Changes', icon: 'edit' }
-    ], function (key) { renderTab(tabBody, key, pair, rolls, data); });
+    ], function (key) {
+      renderTab(tabBody, key, pair, rolls, data);
+      tabBody.classList.remove('fade-in'); void tabBody.offsetWidth; tabBody.classList.add('fade-in');
+    });
     main.appendChild(tabBar.node);
     main.appendChild(tabBody);
     renderTab(tabBody, 'history', pair, rolls, data);
+
+    ui.stagger(main);
 
     /* store tick references for the 1 s ticker */
     tickEls = { statusCard: statusCard, rollCards: rollTickNodes, rail: rail,
@@ -588,7 +600,8 @@ window.ABF.views.pairs = (function () {
         pair: pair, profile: s.profile, rolls: s.roll_records,
         condition: s.condition, split: s.split,
         timeH: s.time_left_h, metres: s.length_m,
-        status: s.status, expired: s.expired, blocked_by_length: s.blocked_by_length
+        status: s.status, expired: s.expired, blocked_by_length: s.blocked_by_length,
+        summary: s
       };
     }
 
@@ -636,24 +649,25 @@ window.ABF.views.pairs = (function () {
           var timeEl = ui.el('span', { class: 'rail-time num', text: ui.formatDurationH(r.timeH) });
           tickRows.push({ el: timeEl, row: r });
 
+          // the pair as what it is: two rolls, each with its own lot tag
           groupsHost.appendChild(ui.el('a', {
             class: 'rail-row' + (r.pair.id === currentPair.id ? ' active' : ''),
             href: '#/pairs/' + encodeURIComponent(r.pair.id),
-            'aria-current': r.pair.id === currentPair.id ? 'true' : null
+            'aria-current': r.pair.id === currentPair.id ? 'true' : null,
+            'aria-label': store.pairLotLabel(r.pair) + ', ' + ui.STATUS_LABEL[ui.displayStatus(r.summary)]
           }, [
-            ui.el('span', { class: 'rail-dot ' + r.status,
-                            title: ui.STATUS_LABEL[r.status] }),
             ui.el('span', { class: 'rail-main' }, [
-              ui.el('span', { class: 'rail-lot', text: store.pairLotLabel(r.pair) }),
-              ui.el('span', { class: 'rail-grade', text: store.gradeLabel(r.pair) }),
-              ui.el('span', { class: 'rail-id', text: r.pair.id })
+              ui.pairPlate(r.summary, { size: 'mini' }),
+              ui.el('span', { class: 'rail-grade' }, [
+                ui.led(r.summary), store.gradeLabel(r.pair) + '  ·  ' + r.pair.id
+              ])
             ]),
             ui.el('span', { class: 'rail-figures' }, [
               timeEl,
-              ui.el('span', { class: 'rail-metres num', text: ui.formatNumber(r.metres, 1) + ' m' })
-            ]),
-            r.split ? ui.el('span', { class: 'rail-split', title: 'Rolls are in different conditions',
-                                      text: 'SPLIT' }) : null
+              ui.el('span', { class: 'rail-metres num', text: ui.formatNumber(r.metres, 1) + ' m' }),
+              r.split ? ui.el('span', { class: 'rail-split', title: 'Rolls are in different conditions',
+                                        text: 'SPLIT' }) : null
+            ])
           ]));
         });
       });
@@ -673,19 +687,10 @@ window.ABF.views.pairs = (function () {
       /** The rail ticks with the detail, as the old sidebar did. */
       tick: function () {
         // Cheap for a lab-sized list; skip it if the file ever gets huge.
-        if (tickRows.length > 200) return;
+        var now = Date.now();
         tickRows.forEach(function (t) {
-          var r = t.row;
-          if (!r.profile || !r.condition) return;
-          var worst = Infinity;
-          r.rolls.forEach(function (roll) {
-            var periods = store.periodsOfRoll(roll.id);
-            var cond = domain.currentCondition(periods);
-            if (!cond) return;
-            var h = domain.timeLeftAtConditionH(periods, r.profile, cond, Date.now());
-            if (h < worst) worst = h;
-          });
-          if (isFinite(worst)) t.el.textContent = ui.formatDurationH(worst);
+          if (!t.row.profile || !t.row.condition) return;
+          t.el.textContent = ui.formatDurationH(window.ABF.summaries.liveTimeLeftH(t.row.summary, now));
         });
       }
     };
@@ -705,72 +710,69 @@ window.ABF.views.pairs = (function () {
     return conds[0] !== conds[1];
   }
 
-  /* --- status card (SVG ring + headline + meta) --- */
+  /* --- status hero: big hourglass + live readout + condition --- */
+
+  // Condition of each pair the last time its page was drawn, so a move out
+  // of the freezer can flip the hourglass (and drop the thaw penalty sand).
+  var lastCondition = {};
+
   function buildStatusCard(pair, rolls, profile, settings, now) {
-    if (!profile) {
-      var noProf = ui.el('div', { class: 'status-card' }, ui.el('div', { text: 'No lifetime profile assigned to this grade.' }));
-      return { node: noProf, update: function () {} };
+    var s = window.ABF.summaries.forPair(pair.id);
+    if (!profile || !s || !s.worst_roll_id) {
+      return { node: ui.panel({ title: 'Floor life', icon: 'hourglass', body: ui.emptyState({
+        icon: 'alert', title: 'No lifetime profile',
+        text: 'This grade has no lifetime profile and there is no default. Set one in Settings.' }) }).node,
+        update: function () {} };
     }
 
-    /* pick the worst roll for the headline */
-    var data = store.data();
-    var worstRoll = rolls[0];
-    var worstPct = 100;
-    rolls.forEach(function (roll) {
-      var pct = domain.floorLifePct(store.periodsOfRoll(roll.id), profile, now);
-      if (pct < worstPct) { worstPct = pct; worstRoll = roll; }
-    });
+    var worst = s.rolls.filter(function (r) { return r.roll_id === s.worst_roll_id; })[0];
+    var worstRoll = rolls.filter(function (r) { return r.id === s.worst_roll_id; })[0];
+    var cond = worst.condition;
+    var openP = domain.openPeriod(store.periodsOfRoll(s.worst_roll_id));
+    var liveNow = window.ABF.summaries.liveRoll(s, s.worst_roll_id, now);
 
-    var periods = store.periodsOfRoll(worstRoll.id);
-    var cond = domain.currentCondition(periods);
-    var timeH = cond ? domain.timeLeftAtConditionH(periods, profile, cond, now) : 0;
-    var roomH = domain.roomEquivalentHLeft(periods, profile, now);
-    var openP = domain.openPeriod(periods);
+    var glass = ui.hourglass(liveNow.pct, s, { condition: cond, size: 'hero' });
+    var readout = ui.lifeReadout({ hours: liveNow.time_left_h, pct: liveNow.pct, condition: cond,
+                                   roomEqH: liveNow.room_eq_h, status: s });
 
-    var statusNow = pairStatus(pair, rolls, profile);
-    var pctText = ui.el('span', { class: 'pct-text', text: Math.round(worstPct) + '%' });
-
-    // The hourglass carries the percentage; the countdown carries the time.
-    var glass = ui.hourglass(worstPct, statusNow, { condition: cond });
-    var ring = ui.el('div', { class: 'status-ring' }, [glass.node, pctText]);
-
-    var clock = ui.countdown(timeH);
-    var headlineEl = ui.el('div', { class: 'status-headline' }, [
-      clock.node,
-      ui.el('div', { class: 'status-headline-note', text:
-        cond ? 'left in the ' + (ui.CONDITION_LABEL[cond] || cond) : 'no current condition' })
+    var meta = ui.el('div', { class: 'hero-meta' }, [
+      ui.el('div', { class: 'hero-cond' }, [
+        cond ? ui.conditionBadge(cond, 'lg') : ui.el('span', { class: 'hint', text: 'no current condition' }),
+        openP ? ui.el('span', { class: 'hero-since num', text: 'since ' + ui.formatTs(openP.start_ts) }) : null
+      ]),
+      ui.el('dl', { class: 'hero-facts' }, [
+        ui.el('dt', { text: 'Headline roll' }),
+        ui.el('dd', {}, [
+          ui.el('span', { class: 'mono', text: (worstRoll && worstRoll.supplier_lot_no) || '-' }),
+          ui.el('span', { class: 'hint', text: '  ' + ({ T: 'top', B: 'bottom', S: 'single' }[worst.position] || '') +
+                                               (s.rolls.length > 1 ? ', the one with less life' : '') })
+        ]),
+        ui.el('dt', { text: 'Grade' }), ui.el('dd', { text: store.gradeLabel(pair) }),
+        ui.el('dt', { text: 'Profile' }), ui.el('dd', { text: profile.name })
+      ]),
+      buildEstimateLine(rolls, profile, now)
     ]);
-    var subEl = ui.el('div', { class: 'status-sub' }, [
-      'Room-equivalent: ', ui.el('span', { class: 'tnum', text: ui.formatDurationH(roomH) })
-    ]);
-    var condEl = ui.el('div', { class: 'status-condition' }, [
-      ui.conditionBadge(cond),
-      openP ? ui.el('span', { class: 'tnum', text: 'since ' + ui.formatTs(openP.start_ts) }) : null
-    ]);
-    var gradeEl = ui.el('div', { class: 'status-sub', text:
-      'Grade: ' + store.gradeLabel(pair) + '  ·  Profile: ' + profile.name });
 
-    // Spec §4: any profile that is NOT official is shown small, as an
-    // engineering estimate. It never drives the status.
-    var estimateEl = buildEstimateLine(rolls, profile, now);
+    var p = ui.panel({ title: 'Floor life', icon: 'hourglass', status: s, glow: true, cls: 'status-hero',
+      body: ui.el('div', { class: 'hero-grid' }, [ui.el('div', { class: 'hero-glass' }, glass.node), readout.node, meta]) });
 
-    var node = ui.el('div', { class: 'status-card' },
-      [ring, ui.el('div', { class: 'status-meta' }, [headlineEl, subEl, condEl, gradeEl, estimateEl])]);
+    // leaving the freezer since the last visit: flip the glass, drop the penalty
+    var before = lastCondition[pair.id];
+    lastCondition[pair.id] = cond;
+    if (before === 'freezer' && cond && cond !== 'freezer') {
+      setTimeout(function () {
+        glass.flip();
+        if (openP && openP.thaw_penalty) setTimeout(glass.thaw, 700);
+      }, 250);
+    }
 
     function update() {
-      var n = Date.now();
-      var pct2 = domain.floorLifePct(store.periodsOfRoll(worstRoll.id), profile, n);
-      var cond2 = domain.currentCondition(store.periodsOfRoll(worstRoll.id));
-      var t2 = cond2 ? domain.timeLeftAtConditionH(store.periodsOfRoll(worstRoll.id), profile, cond2, n) : 0;
-      var r2 = domain.roomEquivalentHLeft(store.periodsOfRoll(worstRoll.id), profile, n);
-      pctText.textContent = Math.round(pct2) + '%';
-      clock.update(t2);
-      glass.update(pct2);
-      subEl.textContent = '';
-      ui.append(subEl, ['Room-equivalent: ', ui.el('span', { class: 'tnum', text: ui.formatDurationH(r2) })]);
+      var l = window.ABF.summaries.liveRoll(s, s.worst_roll_id, Date.now());
+      glass.update(l.pct);
+      readout.update({ hours: l.time_left_h, pct: l.pct, roomEqH: l.room_eq_h });
     }
 
-    return { node: node, update: update };
+    return { node: p.node, update: update };
   }
 
   /**
@@ -807,87 +809,144 @@ window.ABF.views.pairs = (function () {
     ]);
   }
 
-  function buildRingSvg(pct, status) {
-    var r = 42, cx = 48, cy = 48, circ = 2 * Math.PI * r;
-    var offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
-    var colors = { ok: 'var(--ok)', warning: 'var(--warning)', critical: 'var(--critical)',
-                   expired: 'var(--expired)', blocked: 'var(--blocked)', neutral: 'var(--fg-faint)' };
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 96 96');
-    svg.setAttribute('width', '96');
-    svg.setAttribute('height', '96');
-    svg.innerHTML =
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="7"/>' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + (colors[status] || colors.neutral) + '" stroke-width="7"' +
-      ' stroke-dasharray="' + circ + '" stroke-dashoffset="' + offset + '"' +
-      ' stroke-linecap="round" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
-    return svg;
-  }
-
-  /* --- roll card --- */
+  /* --- roll card: its own hourglass, readout, and the roll itself --- */
   function buildRollCard(roll, pair, profile, settings, data, now) {
-    var posLabel = { T: 'Top', B: 'Bottom', S: 'Single' };
-    var periods = store.periodsOfRoll(roll.id);
-    var pct = profile ? domain.floorLifePct(periods, profile, now) : null;
-    var cond = domain.currentCondition(periods);
-    var timeH = (profile && cond) ? domain.timeLeftAtConditionH(periods, profile, cond, now) : 0;
-    var len = domain.remainingLengthM({
-      initial_length_m: roll.initial_length_m,
-      measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-      runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-      position: roll.position, settings: settings
+    var posLabel = { T: 'Top roll', B: 'Bottom roll', S: 'Single roll' };
+    var s = window.ABF.summaries.forPair(pair.id);
+    var r = s.rolls.filter(function (x) { return x.roll_id === roll.id; })[0];
+    var cond = r.condition;
+    var l = window.ABF.summaries.liveRoll(s, roll.id, now);
+
+    var glass = profile ? ui.hourglass(l.pct, r.status, { condition: cond, size: 'card' }) : null;
+    var readout = profile ? ui.lifeReadout({ hours: l.time_left_h, pct: l.pct, condition: cond,
+                                             roomEqH: l.room_eq_h, status: r.status, size: 'sm' }) : null;
+
+    var initial = roll.initial_length_m;
+    var lenFrac = initial > 0 ? r.remaining_m / initial * 100 : 0;
+    var filmRoll = ui.filmRoll({ position: roll.position, remaining_m: r.remaining_m, initial_m: initial,
+                                 status: r.status, condition: cond, size: 'card' });
+    if (!ui.reducedMotion()) filmRoll.node.classList.add('enter');
+    var lenBar = ui.lifeBar(lenFrac, r.is_negative ? 'expired' : r.status.low_length ? 'warning' : 'accent',
+                            { label: 'Remaining length', size: 'lg' });
+
+    var moveBtn = !pair.archived ? ui.button('Move', { size: 'sm', icon: 'move',
+      onClick: function () { showMoveDialog(pair, roll.id); } }) : null;
+
+    var p = ui.panel({
+      title: posLabel[roll.position] || roll.position, icon: 'pairs', status: r.status, cls: 'roll-card',
+      actions: [cond ? ui.conditionBadge(cond) : null, moveBtn],
+      body: [
+        profile ? ui.el('div', { class: 'rc-life' }, [glass.node, readout.node])
+                : ui.el('p', { class: 'hint', text: 'No lifetime profile.' }),
+        ui.el('div', { class: 'rc-length' }, [
+          filmRoll.node,
+          ui.el('div', { class: 'rc-length-facts' }, [
+            ui.el('div', { class: 'rc-lot' }, [
+              ui.el('span', { class: 'fact-k', text: 'Supplier lot' }),
+              ui.el('span', { class: 'rc-lot-no mono', text: roll.supplier_lot_no || '-' })
+            ]),
+            ui.el('div', { class: 'rc-len-line' }, [
+              ui.el('span', { class: 'rc-len-now num' + (r.is_negative ? ' negative' : ''),
+                              text: ui.formatNumber(r.remaining_m, 1) }),
+              ui.el('span', { class: 'rc-len-of num', text: ' m  of ' + ui.formatMetres(initial) })
+            ]),
+            lenBar.node,
+            r.is_negative ? ui.el('div', { class: 'rc-len-warn' }, [ui.icon('alert', 12),
+              'Usage exceeds the length. Measure the roll.']) : null
+          ])
+        ])
+      ]
     });
-
-    var pctEl = ui.el('span', { class: 'roll-stat-value', text: pct !== null ? ui.formatPct(pct) : '-' });
-    var timeEl = ui.el('span', { class: 'roll-stat-value', text: ui.formatDurationH(timeH) });
-
-    var moveBtn = !pair.archived ? ui.el('button', {
-      class: 'btn', type: 'button', style: { padding: '4px 8px', fontSize: '12px' },
-      onclick: function (ev) { ev.stopPropagation(); showMoveDialog(pair, roll.id); }
-    }, [ui.icon('move', 12), 'Move']) : null;
-
-    var node = ui.el('div', { class: 'roll-card' }, [
-      ui.el('div', { class: 'roll-card-head' }, [
-        ui.el('span', { class: 'roll-label', text: posLabel[roll.position] || roll.position }),
-        ui.el('div', { class: 'spacer' }),
-        cond ? ui.conditionBadge(cond) : null,
-        moveBtn
-      ]),
-      ui.el('div', { class: 'roll-stat' }, [
-        ui.el('span', { class: 'roll-stat-label', text: 'Supplier lot' }),
-        ui.el('span', { class: 'roll-stat-value', text: roll.supplier_lot_no || '-' })
-      ]),
-      ui.el('div', { class: 'roll-stat' }, [
-        ui.el('span', { class: 'roll-stat-label', text: 'Floor life' }), pctEl
-      ]),
-      ui.el('div', { class: 'roll-stat' }, [
-        ui.el('span', { class: 'roll-stat-label', text: 'Time left' }), timeEl
-      ]),
-      ui.el('div', { class: 'roll-stat' }, [
-        ui.el('span', { class: 'roll-stat-label', text: 'Remaining length' }),
-        ui.el('span', {
-          class: 'roll-stat-value' + (len.is_negative ? ' negative' : ''),
-          text: ui.formatMetres(len.remaining_m) + (len.is_negative ? ' ⚠' : '')
-        })
-      ]),
-      ui.el('div', { class: 'roll-stat' }, [
-        ui.el('span', { class: 'roll-stat-label', text: 'Initial length' }),
-        ui.el('span', { class: 'roll-stat-value', text: ui.formatMetres(roll.initial_length_m) })
-      ])
-    ]);
 
     function update() {
       if (!profile) return;
-      var n = Date.now();
-      var p2 = store.periodsOfRoll(roll.id);
-      var pct2 = domain.floorLifePct(p2, profile, n);
-      var c2 = domain.currentCondition(p2);
-      var t2 = (c2) ? domain.timeLeftAtConditionH(p2, profile, c2, n) : 0;
-      pctEl.textContent = ui.formatPct(pct2);
-      timeEl.textContent = ui.formatDurationH(t2);
+      var l2 = window.ABF.summaries.liveRoll(s, roll.id, Date.now());
+      glass.update(l2.pct);
+      readout.update({ hours: l2.time_left_h, pct: l2.pct, roomEqH: l2.room_eq_h });
     }
 
-    return { node: node, update: update, roll_id: roll.id };
+    return { node: p.node, update: update, roll_id: roll.id };
+  }
+
+  /* --- condition timeline: both rolls on one time axis --- */
+  function buildTimeline(pair, rolls, profile) {
+    var now = Date.now();
+    var rows = rolls.map(function (roll) {
+      return { roll: roll, periods: store.periodsOfRoll(roll.id).slice().sort(function (a, b) {
+        return domain.toMs(a.start_ts) - domain.toMs(b.start_ts); }) };
+    });
+    var starts = [];
+    rows.forEach(function (row) { row.periods.forEach(function (pp) { starts.push(domain.toMs(pp.start_ts)); }); });
+    var p = ui.panel({ title: 'Condition timeline', icon: 'clock', cls: 'timeline-panel' });
+    if (!starts.length) {
+      p.body.appendChild(ui.el('p', { class: 'hint', text: 'No condition periods yet.' }));
+      return p.node;
+    }
+    var t0 = Math.min.apply(null, starts), span = Math.max(1, now - t0);
+    function x(ts) { return Math.max(0, Math.min(100, (ts - t0) / span * 100)); }
+
+    var index = [];
+    var lanes = rows.map(function (row) {
+      var lane = ui.el('div', { class: 'tl-lane' });
+      row.periods.forEach(function (pp, i) {
+        var s = domain.toMs(pp.start_ts), e = pp.end_ts ? domain.toMs(pp.end_ts) : now;
+        var left = x(s), width = Math.max(0.4, x(e) - left);
+        index.push({ period: pp, roll: row.roll });
+        lane.appendChild(ui.el('span', {
+          class: 'tl-seg ' + (pp.voided ? 'voided' : pp.condition) + (pp.end_ts ? '' : ' open'),
+          tabindex: '0', dataset: { i: String(index.length - 1) },
+          style: { left: left + '%', width: width + '%', animationDelay: (i * 50) + 'ms' },
+          'aria-label': ui.CONDITION_LABEL[pp.condition] + ' from ' + ui.formatTs(pp.start_ts) +
+                        (pp.end_ts ? ' to ' + ui.formatTs(pp.end_ts) : ', open')
+        }));
+        if (pp.thaw_penalty && !pp.voided) {
+          lane.appendChild(ui.el('span', { class: 'tl-thaw', style: { left: left + '%' },
+            title: pp.thaw_penalty + ' thaw penalty' + (pp.thaw_penalty > 1 ? ' counts' : '') },
+            pp.thaw_penalty > 1 ? ui.el('b', { text: String(pp.thaw_penalty) }) : null));
+        }
+      });
+      return ui.el('div', { class: 'tl-row' }, [
+        ui.el('span', { class: 'tl-label mono', text: row.roll.position }), lane
+      ]);
+    });
+
+    // date ticks along the shared axis
+    var ticks = ui.el('div', { class: 'tl-axis' });
+    for (var k = 0; k <= 4; k++) {
+      var ts = t0 + span * k / 4;
+      ticks.appendChild(ui.el('span', { class: 'tl-tick num', style: { left: (k * 25) + '%' },
+        text: k === 4 ? 'now' : ui.formatDate(ts).slice(0, 5) }));
+    }
+
+    var legend = ui.el('div', { class: 'tl-legend' }, ['freezer', 'fridge', 'room'].map(function (c) {
+      return ui.el('span', { class: 'tl-key ' + c, text: ui.CONDITION_LABEL[c] });
+    }).concat([ui.el('span', { class: 'tl-key thaw', text: 'Thaw penalty' })]));
+
+    var chart = ui.el('div', { class: 'tl-chart' }, lanes.concat([ticks]));
+    p.body.appendChild(chart);
+    p.body.appendChild(legend);
+
+    ui.bindTips(chart, '.tl-seg', function (t) {
+      var it = index[+t.dataset.i];
+      if (!it) return null;
+      var pp = it.period;
+      var dur = domain.hoursBetween(pp.start_ts, pp.end_ts || new Date().toISOString());
+      var rows2 = [
+        ui.el('div', { class: 'tip-title' }, [ui.conditionBadge(pp.condition),
+          ({ T: 'Top', B: 'Bottom', S: 'Single' }[it.roll.position] || '') + ' roll']),
+        ui.tipRow('From', ui.formatTs(pp.start_ts)),
+        ui.tipRow('To', pp.end_ts ? ui.formatTs(pp.end_ts) : 'now'),
+        ui.tipRow('Duration', ui.formatDurationH(dur))
+      ];
+      if (profile && !pp.voided) {
+        var imp = domain.periodImpactRoomH(pp, profile, Date.now());
+        rows2.push(ui.tipRow('Life used', ui.formatNumber(imp.total_h, 1) + ' h room-eq'));
+      }
+      if (pp.thaw_penalty) rows2.push(ui.tipRow('Thaw penalty', pp.thaw_penalty + ' ×'));
+      if (pp.voided) rows2.push(ui.el('div', { class: 'tip-hint', text: 'Voided: ' + (pp.void_reason || '') }));
+      return rows2;
+    });
+    return p.node;
   }
 
   /* ================================================================== *
@@ -908,26 +967,6 @@ window.ABF.views.pairs = (function () {
       var posLabel = { T: 'Top', B: 'Bottom', S: 'Single' };
       var periods = store.periodsOfRoll(roll.id);
       container.appendChild(ui.el('h3', { text: posLabel[roll.position] + ' roll (' + roll.id + ')', style: { marginBottom: '8px', marginTop: rolls.indexOf(roll) ? '20px' : '0' } }));
-
-      /* timeline bar */
-      var now = Date.now();
-      var allPeriods = periods.slice().sort(function (a, b) { return new Date(a.start_ts) - new Date(b.start_ts); });
-      if (allPeriods.length) {
-        var earliest = domain.toMs(allPeriods[0].start_ts);
-        var latest = now;
-        allPeriods.forEach(function (p) { if (p.end_ts) { var e = domain.toMs(p.end_ts); if (e > latest) latest = e; } });
-        var span = Math.max(1, latest - earliest);
-        var bar = ui.el('div', { class: 'timeline-bar' });
-        allPeriods.forEach(function (p) {
-          var s = domain.toMs(p.start_ts) || earliest;
-          var e = p.end_ts ? (domain.toMs(p.end_ts) || latest) : now;
-          var pct = Math.max(0.5, ((e - s) / span) * 100);
-          var cls = 'timeline-seg ' + (p.voided ? 'voided' : (p.condition || ''));
-          var title = (p.voided ? '[VOIDED] ' : '') + ui.CONDITION_LABEL[p.condition] + ': ' + ui.formatTs(p.start_ts) + ' → ' + (p.end_ts ? ui.formatTs(p.end_ts) : 'now');
-          bar.appendChild(ui.el('div', { class: cls, title: title, style: { width: pct + '%' } }));
-        });
-        container.appendChild(bar);
-      }
 
       /* period table */
       var table = ui.el('table', { class: 'grid' });
@@ -967,7 +1006,7 @@ window.ABF.views.pairs = (function () {
       table.appendChild(tbody);
       var totalRow = impactTotalRow(periods, profile);
       if (totalRow) table.appendChild(ui.el('tfoot', {}, totalRow));
-      container.appendChild(ui.el('div', { class: 'card', style: { padding: '0' } }, table));
+      container.appendChild(ui.el('div', { class: 'table-wrap' }, table));
     });
   }
 
@@ -1041,7 +1080,7 @@ window.ABF.views.pairs = (function () {
         flags.push(ui.el('span', { class: 'chip warning', text: 'low length' }));
       }
 
-      return ui.el('div', { class: 'roll-length' }, [
+      return ui.el('div', { class: 'rc-length' }, [
         ui.el('div', { class: 'fact-label', text: positionLabel(roll.position) + '  ·  ' + roll.supplier_lot_no }),
         ui.el('div', { class: 'roll-length-value num', text: ui.formatMetres(len.remaining_m) }),
         ui.el('div', { class: 'hint num', text:

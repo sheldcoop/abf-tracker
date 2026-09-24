@@ -108,6 +108,25 @@ window.ABF.summaries = (function () {
   }
 
   /**
+   * One roll's figures moved forward to `now`: {time_left_h, pct, room_eq_h}.
+   * Floor life drops by elapsed / max_h of the roll's condition; room-equivalent
+   * hours drop by elapsed × room_max_h / condition max_h.
+   */
+  function liveRoll(summary, rollId, now) {
+    var r = summary.rolls.filter(function (x) { return x.roll_id === rollId; })[0];
+    if (!r) return null;
+    var p = summary.profile;
+    var dt = elapsedH(summary, now);
+    var max = p && r.condition ? p[r.condition + '_max_h'] : 0;
+    if (!(max > 0)) return { time_left_h: r.time_left_h || 0, pct: r.pct, room_eq_h: r.room_eq_h || 0 };
+    return {
+      time_left_h: Math.max(0, (r.time_left_h || 0) - dt),
+      pct: Math.max(0, r.pct - dt / max * 100),
+      room_eq_h: Math.max(0, (r.room_eq_h || 0) - dt * p.room_max_h / max)
+    };
+  }
+
+  /**
    * Counts for the banner and badges. `blocked` holds every blocked pair;
    * `expired` is the part of it that ran out of floor life.
    */
@@ -125,7 +144,7 @@ window.ABF.summaries = (function () {
 
   return {
     all: all, active: active, forPair: forPair, invalidate: invalidate,
-    liveTimeLeftH: liveTimeLeftH, livePct: livePct, counts: counts,
+    liveTimeLeftH: liveTimeLeftH, livePct: livePct, liveRoll: liveRoll, counts: counts,
     _build: build
   };
 })();

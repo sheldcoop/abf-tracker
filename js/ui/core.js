@@ -5,7 +5,7 @@
  * status (displayStatus, chip, LED, condition badge), page header.
  *
  * ABF.ui is built from five plain scripts, loaded in this order:
- *   core.js, components.js, hourglass.js, overlays.js, charts.js
+ *   core.js, components.js, hourglass.js, roll.js, overlays.js, charts.js
  * Each later file adds its components to ABF.ui. No modules, so it
  * still runs from file://. ui-kit.html shows every component.
  *

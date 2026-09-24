@@ -362,6 +362,37 @@
     return el('div', { class: 'kit-grid' }, [a.node, b.node, c.node]);
   }
 
+
+  /* --- Film roll, lot tags, pair plate ------------------------------- */
+
+  function rollsDemo() {
+    var rows = [[50, 50, 'ok', 'fridge', 'Full'], [30, 50, 'ok', 'room', '60 % left'],
+                [12, 50, 'warning', 'room', '24 % left'], [5, 50, 'critical', 'room', '10 % left'],
+                [44, 50, 'ok', 'freezer', 'Freezer: frost'], [20, 50, 'expired', 'room', 'Expired'],
+                [2, 50, 'blocked', 'fridge', 'Blocked (short)'], [0, 50, 'ok', 'fridge', 'Used up']];
+    var glyphs = el('div', { class: 'kit-row', style: { gap: '20px', alignItems: 'flex-end' } }, rows.map(function (r, i) {
+      return el('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px' } }, [
+        ui.filmRoll({ position: i % 2 ? 'B' : 'T', remaining_m: r[0], initial_m: r[1], status: r[2],
+                      condition: r[3], size: 'card' }).node,
+        el('span', { class: 'kit-label', text: r[4] })
+      ]);
+    }));
+    var fake = { split: true, roll_records: [
+        { id: 'a', position: 'T', supplier_lot_no: 'C6524-330-A49', initial_length_m: 50 },
+        { id: 'b', position: 'B', supplier_lot_no: 'C6524-330-A45', initial_length_m: 50 }],
+      rolls: [{ roll_id: 'a', remaining_m: 44, condition: 'room', status: 'critical' },
+              { roll_id: 'b', remaining_m: 12, condition: 'fridge', status: 'ok' }] };
+    return el('div', {}, [
+      glyphs,
+      el('div', { class: 'kit-grid', style: { marginTop: '16px' } }, [
+        labelled('Pair plate, large (pair page title)', ui.pairPlate(fake, { size: 'lg' })),
+        labelled('Pair plate, mini (rail), split rolls', ui.pairPlate(fake, { size: 'mini' })),
+        labelled('Lot tag', ui.lotTag({ position: 'T', lot: '5331-403-A04', remaining_m: 13, initial_m: 25,
+                                        status: 'warning', condition: 'fridge' }))
+      ])
+    ]);
+  }
+
   /* --- Table -------------------------------------------------------- */
 
   function table() {
@@ -612,6 +643,8 @@
         labelled('Status × condition (room runs, fridge trickles, freezer frozen)', hourglassMatrix()),
         labelled('Mini (32 px, static) and urgent-list rows', hourglassMinis())
       ])),
+      section('Film roll, lot tags, pair plate', rollsDemo(),
+        'The roll seen end-on: wound radius = remaining length (area-true), film = status colour. Hover spins it.'),
       section('Life readout', readoutsDemo(), 'Text only updates each second; nothing re-renders.'),
       section('Charts (Chart.js, shared theme)', charts(),
         'One theme config in ui.js: token colours, gradients, draw-in, panel-style tooltip, click to open.'),
