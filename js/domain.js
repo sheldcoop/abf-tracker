@@ -522,6 +522,695 @@ window.ABF.domain = (function () {
     return (panel_width_mm - film_width_mm) / 2;
   }
 
+  /* ------------------------------------------------------------------ *
+   * Analytics (M11)
+   *
+   * Pure functions over plain data, no store, no DOM, no clock: "now" is
+   * always passed in. Most work on roll bundles:
+   *
+   *   { roll, pair, profile, periods, runs, measurements }
+   *     periods      - this roll's condition periods
+   *     runs         - usage runs of this roll's PAIR
+   *     measurements - this roll's length measurements
+   *
+   * and a filter:
+   *
+   *   { now_ts, from_ts, to_ts, grade_id, project_id,
+   *     include_archived (default true), include_legacy (default false),
+   *     warning_pct, max_room_h_per_thaw, settings }
+   *
+   * include_legacy applies to USAGE RUNS: imported runs carry the lot's
+   * creation date, not a real time, so time-based metrics skip them by
+   * default. Imported condition periods are real moves and always count.
+   * All calendar buckets (hour, weekday, day, week, month) are Europe/Vienna.
+   * ------------------------------------------------------------------ */
+
+  var HOUR_MS = 3600000;
+  var viennaFmt = null;
+
+  /** Calendar parts of a timestamp in Europe/Vienna. weekday: 0 = Monday. */
+  function viennaParts(ts) {
+    var ms = toMs(ts);
+    if (ms === null) return null;
+    if (!viennaFmt) {
+      viennaFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', hourCycle: 'h23', weekday: 'short'
+      });
+    }
+    var o = {};
+    viennaFmt.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+    return {
+      year: +o.year, month: +o.month, day: +o.day, hour: (+o.hour) % 24,
+      weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(o.weekday),
+      date: o.year + '-' + o.month + '-' + o.day
+    };
+  }
+
+  /** 'YYYY-MM-DD' of the Monday (Vienna) of the week holding ts. */
+  function viennaWeekKey(ts) {
+    var p = viennaParts(ts);
+    if (!p) return null;
+    return new Date(Date.UTC(p.year, p.month - 1, p.day - p.weekday)).toISOString().slice(0, 10);
+  }
+
+  /** 'YYYY-MM' (Vienna). */
+  function viennaMonthKey(ts) {
+    var p = viennaParts(ts);
+    return p ? p.date.slice(0, 7) : null;
+  }
+
+  /** Every 'YYYY-MM-DD' from a to b inclusive (calendar dates). */
+  function dateKeysBetween(a, b) {
+    var out = [];
+    var d = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+    var end = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+    for (var guard = 0; d <= end && guard < 4000; guard++, d += 86400000) {
+      out.push(new Date(d).toISOString().slice(0, 10));
+    }
+    return out;
+  }
+
+  /* --- small statistics -------------------------------------------- */
+
+  function median(xs) {
+    if (!xs.length) return null;
+    var s = xs.slice().sort(function (a, b) { return a - b; });
+    var m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function mean(xs) {
+    return xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : null;
+  }
+  /** Sample standard deviation (n - 1). */
+  function stdev(xs) {
+    if (xs.length < 2) return null;
+    var m = mean(xs);
+    return Math.sqrt(xs.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / (xs.length - 1));
+  }
+  /**
+   * Histogram over ascending edges: bins [e0, e1), [e1, e2) ... and a last
+   * open bin [eN, +inf). Values below e0 go into the first bin.
+   */
+  function histogram(values, edges) {
+    var bins = edges.map(function (e, i) {
+      return { from: e, to: i + 1 < edges.length ? edges[i + 1] : null, count: 0 };
+    });
+    values.forEach(function (v) {
+      if (!isFiniteNumber(v)) return;
+      var i = bins.length - 1;
+      while (i > 0 && v < bins[i].from) i--;
+      bins[i].count++;
+    });
+    return bins;
+  }
+
+  /* --- shared selection -------------------------------------------- */
+
+  function cleanPeriods(periods) {
+    return (periods || []).filter(function (p) { return p && !p.voided; })
+      .slice().sort(function (a, b) { return toMs(a.start_ts) - toMs(b.start_ts); });
+  }
+
+  function inRange(ts, f) {
+    var t = toMs(ts);
+    if (t === null) return false;
+    if (f.from_ts !== undefined && f.from_ts !== null && t < toMs(f.from_ts)) return false;
+    if (f.to_ts !== undefined && f.to_ts !== null && t > toMs(f.to_ts)) return false;
+    return true;
+  }
+
+  function includeArchived(f) { return f.include_archived !== false; }
+
+  /** Bundles that pass the pair filters and have a profile to measure with. */
+  function selectBundles(bundles, f) {
+    return (bundles || []).filter(function (b) {
+      if (!b || !b.roll || !b.pair || !b.profile) return false;
+      if (b.pair.archived && !includeArchived(f)) return false;
+      if (f.grade_id && b.pair.grade_id !== f.grade_id) return false;
+      return true;
+    });
+  }
+
+  function runCounts(run, f) {
+    if (!run || run.voided) return false;
+    if (run.kind === 'legacy' && !f.include_legacy) return false;
+    return true;
+  }
+
+  /** A roll takes part in a period-based metric when any period overlaps the range. */
+  function activeInRange(periods, f) {
+    var from = f.from_ts ? toMs(f.from_ts) : -Infinity;
+    var to = f.to_ts ? toMs(f.to_ts) : Infinity;
+    var now = toMs(f.now_ts);
+    return cleanPeriods(periods).some(function (p) {
+      var s = toMs(p.start_ts), e = p.end_ts ? toMs(p.end_ts) : now;
+      return s <= to && e >= from;
+    });
+  }
+
+  /** Roll-metres of a run: a run on both rolls uses its length on each. */
+  function runRollMetres(run) {
+    var m = isFiniteNumber(run.length_used_m) ? run.length_used_m : lengthUsedForRunM(run);
+    return (!run.rolls_affected || run.rolls_affected === 'both') ? 2 * m : m;
+  }
+
+  /* --- floor life at a past moment --------------------------------- */
+
+  /**
+   * The periods as they stood at ts: later periods dropped, the one running
+   * at ts cut there. consumedFraction() alone would count a closed period in
+   * full even when asked about a moment inside it.
+   */
+  function periodsAt(periods, ts) {
+    var t = toMs(ts);
+    return cleanPeriods(periods).filter(function (p) { return toMs(p.start_ts) <= t; })
+      .map(function (p) {
+        var end = p.end_ts ? toMs(p.end_ts) : null;
+        if (end !== null && end <= t) return p;
+        var c = {};
+        Object.keys(p).forEach(function (k) { c[k] = p[k]; });
+        c.end_ts = new Date(t).toISOString();
+        return c;
+      });
+  }
+
+  /** Floor life in % at any past moment. At now it equals floorLifePct(). */
+  function floorLifeAt(periods, profile, ts) {
+    var f = consumedFraction(periodsAt(periods, ts), profile, ts).fraction;
+    return Math.max(0, 1 - f) * 100;
+  }
+
+  /**
+   * The moment the consumed fraction reached 1, found inside the period in
+   * which it happened (storage adds linearly, a thaw penalty adds at the move).
+   * null when the roll has not expired by now_ts.
+   */
+  function expiryTs(periods, profile, now_ts) {
+    var now = toMs(now_ts);
+    var f = 0;
+    var list = cleanPeriods(periods);
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var start = toMs(p.start_ts);
+      if (start > now) break;
+      if (p.thaw_penalty) {
+        f += p.thaw_penalty * (profile.thaw_penalty_room_h || 0) / maxHoursFor(profile, 'room');
+        if (f >= 1) return new Date(start).toISOString();
+      }
+      var end = Math.min(p.end_ts ? toMs(p.end_ts) : now, now);
+      var rate = 1 / maxHoursFor(profile, p.condition);           // fraction per hour
+      var hours = Math.max(0, (end - start) / HOUR_MS);
+      if (f + hours * rate >= 1) {
+        return new Date(start + ((1 - f) / rate) * HOUR_MS).toISOString();
+      }
+      f += hours * rate;
+    }
+    return null;
+  }
+
+  /** Every exit from the freezer: a freezer period followed by a non-freezer one. */
+  function freezerExits(periods) {
+    var list = cleanPeriods(periods);
+    var out = [];
+    for (var i = 1; i < list.length; i++) {
+      if (list[i - 1].condition === 'freezer' && list[i].condition !== 'freezer') {
+        out.push({ ts: list[i].start_ts, period: list[i], index: i });
+      }
+    }
+    return out;
+  }
+
+  /* ================================================================== *
+   * Tab 1 - Floor life
+   * ================================================================== */
+
+  /**
+   * 1. Where each roll's floor life went: room / fridge / freezer / thaw,
+   *    as % of the full life (the same terms as the floor-life formula, so
+   *    the parts add up to the roll's consumed %).
+   */
+  function lifeLostBySource(bundles, f) {
+    var rows = [];
+    selectBundles(bundles, f).forEach(function (b) {
+      if (!activeInRange(b.periods, f)) return;
+      var p = b.profile;
+      var c = consumedFraction(b.periods, p, f.now_ts);
+      rows.push({
+        roll_id: b.roll.id, pair_id: b.pair.id, grade_id: b.pair.grade_id, position: b.roll.position,
+        room_pct: c.hours_by_condition.room / p.room_max_h * 100,
+        fridge_pct: c.hours_by_condition.fridge / p.fridge_max_h * 100,
+        freezer_pct: c.hours_by_condition.freezer / p.freezer_max_h * 100,
+        thaw_pct: c.penalty_fraction * 100,
+        total_pct: c.fraction * 100
+      });
+    });
+    var parts = ['room_pct', 'fridge_pct', 'freezer_pct', 'thaw_pct', 'total_pct'];
+    var byGrade = {};
+    rows.forEach(function (r) {
+      var g = byGrade[r.grade_id] = byGrade[r.grade_id] || { grade_id: r.grade_id, rolls: 0 };
+      g.rolls++;
+      parts.forEach(function (k) { g[k] = (g[k] || 0) + r[k]; });
+    });
+    var grades = Object.keys(byGrade).map(function (k) {
+      var g = byGrade[k];
+      parts.forEach(function (p) { g[p] = g[p] / g.rolls; });   // average per roll
+      return g;
+    });
+    var totals = {};
+    parts.forEach(function (k) { totals[k] = rows.reduce(function (s, r) { return s + r[k]; }, 0); });
+    var sources = ['room_pct', 'fridge_pct', 'freezer_pct', 'thaw_pct'];
+    var biggest = sources.slice().sort(function (a, b) { return totals[b] - totals[a]; })[0];
+    return {
+      rows: rows, by_grade: grades, totals: totals,
+      summary: { rolls: rows.length, avg_consumed_pct: rows.length ? totals.total_pct / rows.length : null,
+                 biggest_source: rows.length ? biggest.replace('_pct', '') : null,
+                 thaw_share_pct: totals.total_pct ? totals.thaw_pct / totals.total_pct * 100 : null }
+    };
+  }
+
+  /** 2. Freezer exits per roll (in the date range). */
+  function thawCycles(bundles, f) {
+    var rows = [];
+    selectBundles(bundles, f).forEach(function (b) {
+      var exits = freezerExits(b.periods).filter(function (e) { return inRange(e.ts, f); });
+      rows.push({ roll_id: b.roll.id, pair_id: b.pair.id, grade_id: b.pair.grade_id,
+                  position: b.roll.position, exits: exits.length,
+                  penalties: exits.reduce(function (s, e) { return s + (e.period.thaw_penalty || 0); }, 0) });
+    });
+    var counts = rows.map(function (r) { return r.exits; });
+    return {
+      rows: rows,
+      histogram: histogram(counts, [0, 1, 2, 3, 5, 10]),
+      top: rows.slice().sort(function (a, b) { return b.exits - a.exits; }).filter(function (r) { return r.exits > 0; }).slice(0, 10),
+      summary: { rolls: rows.length, exits: counts.reduce(function (s, n) { return s + n; }, 0),
+                 mean_per_roll: mean(counts), max: counts.length ? Math.max.apply(null, counts) : null }
+    };
+  }
+
+  /** 3. Floor life % of every affected roll at the moment of each usage run. */
+  function lifeAtUse(bundles, f) {
+    var warn = isFiniteNumber(f.warning_pct) ? f.warning_pct : 25;
+    var rows = [];
+    selectBundles(bundles, f).forEach(function (b) {
+      (b.runs || []).forEach(function (run) {
+        if (!runCounts(run, f) || !inRange(run.run_ts, f)) return;
+        if (!runAffectsRoll(run, b.roll.position)) return;
+        var pct = floorLifeAt(b.periods, b.profile, run.run_ts);
+        rows.push({ run_id: run.id, roll_id: b.roll.id, pair_id: b.pair.id, lot_id: run.lot_id,
+                    grade_id: b.pair.grade_id, run_ts: run.run_ts, pct: pct, below_warning: pct <= warn });
+      });
+    });
+    var pcts = rows.map(function (r) { return r.pct; });
+    return {
+      rows: rows,
+      histogram: histogram(pcts, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]),
+      summary: { uses: rows.length, median_pct: median(pcts),
+                 below_warning: rows.filter(function (r) { return r.below_warning; }).length, warning_pct: warn }
+    };
+  }
+
+  /**
+   * 4. Metres that expired unused: for each roll whose floor life reached 0,
+   *    its remaining length at that moment. Length counts every non-voided
+   *    run up to then, legacy ones included (the length must add up).
+   */
+  function expiredWaste(bundles, f) {
+    var rows = [];
+    selectBundles(bundles, f).forEach(function (b) {
+      var ts = expiryTs(b.periods, b.profile, f.now_ts);
+      if (!ts || !inRange(ts, f)) return;
+      var t = toMs(ts);
+      var len = remainingLengthM({
+        initial_length_m: b.roll.initial_length_m,
+        measurements: (b.measurements || []).filter(function (m) { return toMs(m.ts) <= t; }),
+        runs: (b.runs || []).filter(function (r) { return !r.voided && toMs(r.run_ts) <= t; }),
+        position: b.roll.position, settings: f.settings || {}
+      });
+      rows.push({ roll_id: b.roll.id, pair_id: b.pair.id, grade_id: b.pair.grade_id,
+                  expired_ts: ts, month: viennaMonthKey(ts), wasted_m: len.remaining_m });
+    });
+    function sumBy(key) {
+      var o = {};
+      rows.forEach(function (r) { o[r[key]] = (o[r[key]] || 0) + r.wasted_m; });
+      return Object.keys(o).sort().map(function (k) { var x = { wasted_m: o[k] }; x[key] = k; return x; });
+    }
+    return {
+      rows: rows, by_grade: sumBy('grade_id'), by_month: sumBy('month'),
+      summary: { rolls: rows.length, wasted_m: rows.reduce(function (s, r) { return s + r.wasted_m; }, 0) }
+    };
+  }
+
+  /* ================================================================== *
+   * Tab 2 - Material
+   * ================================================================== */
+
+  /**
+   * 1-3. Metres per project / lot / week, panels per metre and setup
+   *      overhead. Roll-metres count a run on both rolls twice.
+   *   data: {runs, lots, pairs}
+   */
+  function materialUse(data, f) {
+    var lotById = {}, pairById = {};
+    (data.lots || []).forEach(function (l) { lotById[l.id] = l; });
+    (data.pairs || []).forEach(function (p) { pairById[p.id] = p; });
+
+    var runs = (data.runs || []).filter(function (r) {
+      if (!runCounts(r, f) || !inRange(r.run_ts, f)) return false;
+      var pair = pairById[r.pair_id];
+      if (pair && pair.archived && !includeArchived(f)) return false;
+      if (f.grade_id && (!pair || pair.grade_id !== f.grade_id)) return false;
+      var lot = lotById[r.lot_id];
+      if (f.project_id && (!lot || lot.project_id !== f.project_id)) return false;
+      return true;
+    });
+
+    function blank(extra) {
+      var o = { runs: 0, panels: 0, setups: 0, length_m: 0, roll_m: 0, setup_m: 0 };
+      Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+      return o;
+    }
+    function add(acc, r) {
+      var len = isFiniteNumber(r.length_used_m) ? r.length_used_m : lengthUsedForRunM(r);
+      acc.runs++;
+      acc.panels += r.panels || 0;
+      acc.setups += r.setups || 0;
+      acc.length_m += len;
+      acc.roll_m += runRollMetres(r);
+      acc.setup_m += (r.setups || 0) * (isFiniteNumber(r.m_per_setup) ? r.m_per_setup : 1.0);
+    }
+    function finish(acc) {
+      acc.panels_per_m = acc.length_m > 0 ? acc.panels / acc.length_m : null;
+      acc.setup_overhead_pct = acc.length_m > 0 ? acc.setup_m / acc.length_m * 100 : null;
+      return acc;
+    }
+
+    var byLot = {}, byProject = {}, byWeek = {};
+    runs.forEach(function (r) {
+      var lot = lotById[r.lot_id];
+      var project = (lot && lot.project_id) || 'none';
+      add(byLot[r.lot_id] = byLot[r.lot_id] || blank({ lot_id: r.lot_id, project_id: project }), r);
+      add(byProject[project] = byProject[project] || blank({ project_id: project }), r);
+      var wk = viennaWeekKey(r.run_ts);
+      var w = byWeek[wk] = byWeek[wk] || blank({ week: wk, by_project: {} });
+      add(w, r);
+      w.by_project[project] = (w.by_project[project] || 0) + runRollMetres(r);
+    });
+
+    // the 12 weeks ending with the week of to_ts (or now)
+    var last = viennaWeekKey(f.to_ts || f.now_ts);
+    var weeks = [];
+    for (var i = 11; i >= 0; i--) {
+      var d = new Date(Date.UTC(+last.slice(0, 4), +last.slice(5, 7) - 1, +last.slice(8, 10) - 7 * i));
+      var key = d.toISOString().slice(0, 10);
+      weeks.push(finish(byWeek[key] || blank({ week: key, by_project: {} })));
+    }
+    var total = blank({});
+    runs.forEach(function (r) { add(total, r); });
+    return {
+      by_lot: Object.keys(byLot).map(function (k) { return finish(byLot[k]); })
+        .sort(function (a, b) { return b.roll_m - a.roll_m; }),
+      by_project: Object.keys(byProject).map(function (k) { return finish(byProject[k]); }),
+      weeks: weeks,
+      summary: finish(total)
+    };
+  }
+
+  /**
+   * 4. Stock run-out per grade, and metres at risk.
+   *   stock: [{grade_id, remaining_m, blocked, time_left_h}] - one per active roll
+   *   runs + pairs give the average weekly use over the 8 weeks before now.
+   * At risk: rolls are used first-expiring-first at that rate; when a roll
+   * runs out of life, use moves to the next. What is left on a roll when its
+   * life runs out is at risk.
+   */
+  function stockForecast(data, f) {
+    var now = toMs(f.now_ts);
+    var from = now - 8 * 7 * 24 * HOUR_MS;
+    var pairById = {};
+    (data.pairs || []).forEach(function (p) { pairById[p.id] = p; });
+    var weekly = {};
+    (data.runs || []).forEach(function (r) {
+      if (!runCounts(r, f)) return;
+      var t = toMs(r.run_ts);
+      if (t === null || t < from || t > now) return;
+      var pair = pairById[r.pair_id];
+      if (!pair) return;
+      weekly[pair.grade_id] = (weekly[pair.grade_id] || 0) + runRollMetres(r) / 8;
+    });
+    var grades = {};
+    (data.stock || []).forEach(function (s) {
+      if (f.grade_id && s.grade_id !== f.grade_id) return;
+      (grades[s.grade_id] = grades[s.grade_id] || []).push(s);
+    });
+    var rows = Object.keys(grades).map(function (g) {
+      var usable = grades[g].filter(function (s) { return !s.blocked && s.remaining_m > 0; });
+      var usable_m = usable.reduce(function (sum, s) { return sum + s.remaining_m; }, 0);
+      var rate = weekly[g] || 0;                                        // roll-metres per week
+      var at_risk = null;
+      if (rate > 0) {
+        at_risk = 0;
+        var t = 0;                                                      // weeks from now
+        usable.slice().sort(function (a, b) { return a.time_left_h - b.time_left_h; }).forEach(function (s) {
+          var expiry = s.time_left_h / 168;
+          var used = expiry <= t ? 0 : Math.min(s.remaining_m, (expiry - t) * rate);
+          t += used / rate;
+          at_risk += s.remaining_m - used;
+        });
+      }
+      return { grade_id: g, rolls: usable.length, usable_m: usable_m, weekly_m: rate,
+               weeks_left: rate > 0 ? usable_m / rate : null, at_risk_m: at_risk };
+    });
+    return {
+      rows: rows,
+      summary: { usable_m: rows.reduce(function (s, r) { return s + r.usable_m; }, 0),
+                 at_risk_m: rows.some(function (r) { return r.at_risk_m !== null; })
+                   ? rows.reduce(function (s, r) { return s + (r.at_risk_m || 0); }, 0) : null,
+                 has_usage: rows.some(function (r) { return r.weekly_m > 0; }) }
+    };
+  }
+
+  /** 5. Roll-length calculator vs the expected length, per measurement. */
+  function calculatorBias(measurements, f) {
+    var rows = (measurements || []).filter(function (m) {
+      return m && !m.voided && m.kind !== 'legacy_correction' &&
+             isFiniteNumber(m.measured_length_m) && isFiniteNumber(m.expected_length_m) && inRange(m.ts, f);
+    }).map(function (m) {
+      return { id: m.id, roll_id: m.roll_id, ts: m.ts, measured_m: m.measured_length_m,
+               expected_m: m.expected_length_m, delta_m: m.measured_length_m - m.expected_length_m };
+    });
+    var d = rows.map(function (r) { return r.delta_m; });
+    return { rows: rows, summary: { n: rows.length, mean_m: mean(d), sd_m: stdev(d) } };
+  }
+
+  /* ================================================================== *
+   * Tab 3 - Logistics
+   * ================================================================== */
+
+  /**
+   * 1. Hours from each freezer exit of a pair to the first usage run on that
+   *    pair after it. Both rolls leaving together count as one exit.
+   */
+  function thawToUse(bundles, f) {
+    var byPair = {};
+    selectBundles(bundles, f).forEach(function (b) {
+      var e = byPair[b.pair.id] = byPair[b.pair.id] || { pair: b.pair, exits: {}, runs: b.runs || [] };
+      freezerExits(b.periods).forEach(function (x) {
+        if (!inRange(x.ts, f)) return;
+        e.exits[Math.round(toMs(x.ts) / 60000)] = x.ts;                  // same minute = same exit
+      });
+    });
+    var rows = [], unused = 0;
+    Object.keys(byPair).forEach(function (id) {
+      var e = byPair[id];
+      var runs = e.runs.filter(function (r) { return runCounts(r, f); })
+        .sort(function (a, b) { return toMs(a.run_ts) - toMs(b.run_ts); });
+      Object.keys(e.exits).forEach(function (k) {
+        var t = toMs(e.exits[k]);
+        var next = runs.filter(function (r) { return toMs(r.run_ts) > t; })[0];
+        if (!next) { unused++; return; }
+        rows.push({ pair_id: id, grade_id: e.pair.grade_id, exit_ts: e.exits[k], run_ts: next.run_ts,
+                    hours: (toMs(next.run_ts) - t) / HOUR_MS });
+      });
+    });
+    var hs = rows.map(function (r) { return r.hours; });
+    return { rows: rows, histogram: histogram(hs, [0, 4, 8, 24, 48, 168]),
+             summary: { exits_used: rows.length, exits_not_used_yet: unused, median_h: median(hs) } };
+  }
+
+  /**
+   * 2. Room hours between a freezer exit and the next freezer entry (or now),
+   *    per roll and exit, against the "max room hours per thaw" setting.
+   */
+  function roomHoursPerThaw(bundles, f) {
+    var max = isFiniteNumber(f.max_room_h_per_thaw) ? f.max_room_h_per_thaw : 24;
+    var now = toMs(f.now_ts);
+    var rows = [];
+    selectBundles(bundles, f).forEach(function (b) {
+      var list = cleanPeriods(b.periods);
+      freezerExits(b.periods).forEach(function (x) {
+        if (!inRange(x.ts, f)) return;
+        var room = 0;
+        for (var i = x.index; i < list.length && list[i].condition !== 'freezer'; i++) {
+          if (list[i].condition !== 'room') continue;
+          var s = toMs(list[i].start_ts), e = list[i].end_ts ? toMs(list[i].end_ts) : now;
+          room += Math.max(0, (Math.min(e, now) - s) / HOUR_MS);
+        }
+        rows.push({ roll_id: b.roll.id, pair_id: b.pair.id, grade_id: b.pair.grade_id,
+                    exit_ts: x.ts, room_h: room, over: room > max });
+      });
+    });
+    var hs = rows.map(function (r) { return r.room_h; });
+    return { rows: rows, histogram: histogram(hs, [0, 4, 8, 12, 24, 48, 72]),
+             summary: { cycles: rows.length, median_h: median(hs), max_h: max,
+                        over: rows.filter(function (r) { return r.over; }).length } };
+  }
+
+  /**
+   * 3. Slot occupancy: now per location, and over time, rebuilt from the
+   *    audit log's slot_no / location_id changes on roll_pair (replayed
+   *    backwards from today's state). A slot counts as occupied on a
+   *    (Vienna) day when a pair sat in it at any time that day.
+   *   data: {pairs, locations, audit}
+   */
+  function slotOccupancy(data, f) {
+    var now = toMs(f.now_ts);
+    var locations = (data.locations || []).filter(function (l) { return l.active !== false; });
+    var current = locations.map(function (l) {
+      var total = (l.rows || 0) * (l.cols || 0);
+      var used = (data.pairs || []).filter(function (p) {
+        return !p.archived && p.location_id === l.id && p.slot_no;
+      }).length;
+      return { location_id: l.id, total: total, used: used, pct: total ? used / total * 100 : null };
+    });
+
+    // changes per pair, newest first
+    var changes = {};
+    (data.audit || []).forEach(function (a) {
+      if (a.entity !== 'roll_pair' || (a.field !== 'slot_no' && a.field !== 'location_id')) return;
+      (changes[a.entity_id] = changes[a.entity_id] || []).push(a);
+    });
+    var intervals = [];
+    (data.pairs || []).forEach(function (p) {
+      var state = { location_id: p.location_id || null, slot_no: p.slot_no || null };
+      var end = now;
+      var list = (changes[p.id] || []).slice().sort(function (a, b) { return toMs(b.ts) - toMs(a.ts); });
+      var i = 0;
+      while (i < list.length) {
+        var t = toMs(list[i].ts);
+        if (state.slot_no && state.location_id) intervals.push({ pair_id: p.id, location_id: state.location_id,
+                                                                  slot_no: state.slot_no, from: t, to: end });
+        // undo every change at this moment
+        while (i < list.length && toMs(list[i].ts) === t) {
+          state[list[i].field] = list[i].old_value === undefined ? null : list[i].old_value;
+          i++;
+        }
+        end = t;
+      }
+      var born = toMs(p.created_ts);
+      if (state.slot_no && state.location_id && born !== null && born < end) {
+        intervals.push({ pair_id: p.id, location_id: state.location_id, slot_no: state.slot_no, from: born, to: end });
+      }
+    });
+
+    var fromKey = viennaParts(f.from_ts || now - 90 * 24 * HOUR_MS).date;
+    var toKey = viennaParts(f.to_ts || now).date;
+    var days = dateKeysBetween(fromKey, toKey);
+    var occupied = {};                                                  // "loc#slot" -> {date: true}
+    intervals.forEach(function (iv) {
+      var a = viennaParts(iv.from).date, b = viennaParts(iv.to).date;
+      if (b < fromKey || a > toKey) return;
+      var k = iv.location_id + '#' + iv.slot_no;
+      occupied[k] = occupied[k] || {};
+      dateKeysBetween(a < fromKey ? fromKey : a, b > toKey ? toKey : b).forEach(function (d) { occupied[k][d] = true; });
+    });
+    var slots = [];
+    locations.forEach(function (l) {
+      for (var n = 1; n <= (l.rows || 0) * (l.cols || 0); n++) {
+        var set = occupied[l.id + '#' + n] || {};
+        slots.push({ location_id: l.id, slot_no: n, days_occupied: Object.keys(set).length, days: set });
+      }
+    });
+    var daily = days.map(function (d) {
+      var o = { date: d };
+      locations.forEach(function (l) {
+        var used = slots.filter(function (s) { return s.location_id === l.id && s.days[d]; }).length;
+        var total = (l.rows || 0) * (l.cols || 0);
+        o[l.id] = total ? used / total * 100 : null;
+      });
+      return o;
+    });
+    return { current: current, slots: slots, daily: daily, days: days.length,
+             summary: { slot_changes: Object.keys(changes).reduce(function (s, k) { return s + changes[k].length; }, 0) } };
+  }
+
+  /**
+   * 4. Activity by weekday x hour (Vienna): condition moves (a period that
+   *    follows another one of the same roll) and usage runs; normal kind only.
+   *   data: {periods, runs}
+   */
+  function activityHeatmap(data, f) {
+    function grid() { var g = []; for (var d = 0; d < 7; d++) { g.push(new Array(24).fill(0)); } return g; }
+    var moves = grid(), runs = grid();
+    var byRoll = {};
+    (data.periods || []).forEach(function (p) {
+      if (!p || p.voided) return;
+      (byRoll[p.roll_id] = byRoll[p.roll_id] || []).push(p);
+    });
+    var nMoves = 0, nRuns = 0;
+    Object.keys(byRoll).forEach(function (id) {
+      cleanPeriods(byRoll[id]).forEach(function (p, i) {
+        if (i === 0 || p.kind === 'legacy' || !inRange(p.start_ts, f)) return;
+        var v = viennaParts(p.start_ts);
+        moves[v.weekday][v.hour]++;
+        nMoves++;
+      });
+    });
+    (data.runs || []).forEach(function (r) {
+      if (!r || r.voided || r.kind === 'legacy' || !inRange(r.run_ts, f)) return;
+      var v = viennaParts(r.run_ts);
+      runs[v.weekday][v.hour]++;
+      nRuns++;
+    });
+    var total = grid();
+    for (var d = 0; d < 7; d++) for (var h = 0; h < 24; h++) total[d][h] = moves[d][h] + runs[d][h];
+    return { moves: moves, runs: runs, total: total, summary: { moves: nMoves, runs: nRuns } };
+  }
+
+  /* ================================================================== *
+   * Data readiness - what the charts have to work with
+   * ================================================================== */
+
+  function dataReadiness(data) {
+    var runs = (data.usage_runs || []).filter(function (r) { return !r.voided; });
+    var lots = (data.substrate_lots || []).filter(function (l) { return !l.archived; });
+    return {
+      runs_normal: runs.filter(function (r) { return r.kind !== 'legacy'; }).length,
+      runs_legacy: runs.filter(function (r) { return r.kind === 'legacy'; }).length,
+      measurements: (data.length_measurements || []).filter(function (m) {
+        return !m.voided && m.kind !== 'legacy_correction' &&
+               isFiniteNumber(m.measured_length_m) && isFiniteNumber(m.expected_length_m);
+      }).length,
+      lots: lots.length,
+      lots_with_project: lots.filter(function (l) { return l.project_id; }).length,
+      periods_normal: (data.condition_periods || []).filter(function (p) { return !p.voided && p.kind !== 'legacy'; }).length,
+      periods_legacy: (data.condition_periods || []).filter(function (p) { return !p.voided && p.kind === 'legacy'; }).length,
+      slot_changes: (data.audit_log || []).filter(function (a) {
+        return a.entity === 'roll_pair' && a.field === 'slot_no';
+      }).length
+    };
+  }
+
+  var analytics = {
+    viennaParts: viennaParts, viennaWeekKey: viennaWeekKey, viennaMonthKey: viennaMonthKey,
+    median: median, mean: mean, stdev: stdev, histogram: histogram,
+    periodsAt: periodsAt, floorLifeAt: floorLifeAt, expiryTs: expiryTs, freezerExits: freezerExits,
+    lifeLostBySource: lifeLostBySource, thawCycles: thawCycles, lifeAtUse: lifeAtUse, expiredWaste: expiredWaste,
+    materialUse: materialUse, stockForecast: stockForecast, calculatorBias: calculatorBias,
+    thawToUse: thawToUse, roomHoursPerThaw: roomHoursPerThaw, slotOccupancy: slotOccupancy,
+    activityHeatmap: activityHeatmap, dataReadiness: dataReadiness
+  };
+
   return {
     CONDITIONS: CONDITIONS,
     STATUS_ORDER: STATUS_ORDER,
@@ -544,6 +1233,8 @@ window.ABF.domain = (function () {
     calcRollLengthM: calcRollLengthM,
     pet2edgeMetrics: pet2edgeMetrics,
     pet2edgeDelta: pet2edgeDelta,
-    deriveTargetLrMm: deriveTargetLrMm
+    deriveTargetLrMm: deriveTargetLrMm,
+    floorLifeAt: floorLifeAt,
+    analytics: analytics
   };
 })();

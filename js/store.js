@@ -127,6 +127,7 @@ window.ABF.store = (function () {
     calc_abf_um: 20,
     calc_pet_um: 52.33,
     slots_enabled: true,
+    max_room_h_per_thaw: 24,         // Analytics: a thaw cycle longer than this in the room is flagged
     browser_notifications: false,
     film_widths_mm: [488, 484],
     admin_pin_hash: null,
