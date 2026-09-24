@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABF Live Tracker & Calculator</title>
+    <style>
+        /*
+        Recent changes:
+        26.05.2026 - Marco - Changed CSS so PET2EDGE sqares are aligned properly
+        13.07.2026 - Marco - Fixed a bug with Linked Batches occupying a single storage slot
+        13.07.2026 - Marco - Paired Roll now visible on both rolls
+        13.07.2026 - Marco - Flex container in .main-content changed to display: block to allow scrolling to the Batch History
+        13.07.2026 - Marco - Added Total Room Temp & Fridge Time Counter
+        15.07.2026 - Marco - Added Ability to Switch Between Standard & Supplier Lifetime
+        16.07.2026 - Marco - Fixed paired roll history visibility: history now shows on both paired rolls, auto-sync transitions
+        
+        */
+        /* -----------------------------------------------------------
+           CSS Variables & Theming
+        ----------------------------------------------------------- */
+        :root {
+            /* Colors */
+            --primary: #004e92;
+            --primary-dark: #000428;
+            --accent: #f7971e;
+            --danger: #d32f2f;
+            --success: #388e3c;
+            --warning: #fbc02d;
+            --info: #0288d1;
+            
+            /* Environments */
+            --freezer: #0288d1;
+            --fridge: #00bcd4;
+            --room: #ff9800;
+            
+            /* Layout & UI */
+            --bg: #f4f7f9;
+            --sidebar-bg: #ffffff;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --border-color: #e0e0e0;
+            --border-radius: 8px;
+            --shadow-sm: 0 2px 5px rgba(0,0,0,0.1);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* -----------------------------------------------------------
+           Reset & Base Styles
+        ----------------------------------------------------------- */
+        html { height: 100%; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Inter, Arial, sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+        h1, h2, h3, h4 { margin-bottom: 0.5em; font-weight: 600; color: var(--primary-dark); }
+        p { margin-bottom: 1em; line-height: 1.5; color: var(--text-muted); }
+        ul { list-style-position: inside; }
+
+        /* -----------------------------------------------------------
+           Buttons
+        ----------------------------------------------------------- */
+        button { cursor: pointer; border: none; border-radius: 4px; font-weight: 600; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background: #003a6e; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover:not(:disabled) { background: #2e7d32; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover:not(:disabled) { background: #c62828; }
+        .btn-warning { background: var(--warning); color: #333; }
+        .btn-warning:hover:not(:disabled) { background: #f9a825; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
+        .btn-outline:hover:not(:disabled) { background: #f5f5f5; }
+        .btn-icon { padding: 6px; font-size: 1.1em; background: transparent; color: var(--text-muted); }
+        .btn-icon:hover { color: var(--primary); background: #e3f2fd; border-radius: 4px; }
+        .btn-toggle.active { background: rgba(255,255,255,0.18); }
+        
+        /* -----------------------------------------------------------
+           Top Navigation
+        ----------------------------------------------------------- */
+        .top-nav { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 10; box-shadow: var(--shadow-sm); flex-shrink: 0; }
+        .top-nav .brand { display: flex; flex-direction: column; }
+        .top-nav h1 { color: white; font-size: 1.25rem; margin: 0; }
+        .top-nav p { font-size: 0.8rem; opacity: 0.85; margin: 2px 0 0 0; color: #e0e0e0; }
+        .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .nav-actions button { font-size: 0.85rem; padding: 6px 12px; }
+
+        /* -----------------------------------------------------------
+           Layout Structure
+        ----------------------------------------------------------- */
+        .app-container { display: flex; flex: 1; overflow: hidden; height: 100%; }
+        
+        /* Sidebar */
+        .sidebar { width: 320px; background: var(--sidebar-bg); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; flex-shrink: 0; }
+        .sidebar-header { padding: 16px; border-bottom: 1px solid var(--border-color); background: #fafafa; }
+        .sidebar-tabs { display: flex; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; margin-top: 12px; }
+        .sidebar-tabs button { flex: 1; padding: 8px; background: #f5f5f5; color: var(--text-muted); font-size: 0.85rem; border-radius: 0; }
+        .sidebar-tabs button.active { background: var(--primary); color: white; border-color: var(--primary); }
+        
+        /* Material List */
+        .material-list { list-style: none; flex: 1; overflow-y: auto; margin: 0; padding: 0; }
+        .sidebar-search { padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
+        .sidebar-search input { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 20px; font-size: 0.85rem; background: #f8f9fa; transition: border-color 0.2s, box-shadow 0.2s; }
+        .sidebar-search input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px rgba(0,78,146,0.1); background: white; }
+        .state-divider { padding: 10px 16px; background: #f0f4f8; border-bottom: 1px solid var(--border-color); font-weight: 600; color: var(--text-muted); cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .state-divider:hover { background: #e1e8f0; }
+        .divider-arrow { transition: transform 0.2s ease; }
+        .divider-arrow.collapsed { transform: rotate(-90deg); }
+        .state-section { display: none; }
+        .state-section.expanded { display: block; }
+        .material-item { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.1s; }
+        .material-item:hover { background: #fafafa; }
+        .material-item.active { background: #e3f2fd; border-left: 4px solid var(--primary); padding-left: 12px; }
+        .mat-item-info { display: flex; flex-direction: column; gap: 4px; }
+        .mat-item-title { font-weight: 600; color: var(--text-main); }
+        .mat-item-sub { font-size: 0.8rem; color: var(--text-muted); }
+        .mat-item-stat { font-weight: bold; font-size: 0.95rem; text-align: right; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+        .mat-item-meters { font-size: 0.75rem; color: var(--primary); font-weight: 600; }
+
+        /* Main Content Area */
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; background: var(--bg); display: block; }
+        .content-header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 2px solid var(--border-color); margin-bottom: 24px; }
+        .content-header .title-group h2 { font-size: 1.8rem; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+        .content-header .meta-info { font-size: 0.9rem; color: var(--text-muted); display: flex; gap: 16px; }
+
+        /* -----------------------------------------------------------
+           Dashboard Cards
+        ----------------------------------------------------------- */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 24px; }
+        .card { background: var(--card-bg); padding: 24px; border-radius: var(--border-radius); box-shadow: var(--shadow-sm); border: 1px solid var(--border-color); }
+        .card-title { font-size: 0.95rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; font-weight: 600; }
+        
+        .stat-value { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+        .stat-sub { font-size: 0.85rem; color: var(--text-muted); margin-top: 8px; }
+        
+        .progress-track { width: 100%; background: #e0e0e0; border-radius: 10px; height: 12px; margin-top: 16px; overflow: hidden; }
+        .progress-fill { height: 100%; transition: width 0.4s ease, background-color 0.4s ease; }
+
+        /* -----------------------------------------------------------
+           State Control Box
+        ----------------------------------------------------------- */
+        .state-control { border: 2px solid var(--primary); background: #f8fbff; margin-bottom: 24px; }
+        .state-control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .state-badge { padding: 6px 12px; border-radius: 20px; color: white; font-weight: bold; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px; }
+        .live-timer-row { display: flex; justify-content: space-between; align-items: center; background: white; padding: 12px 16px; border-radius: 6px; border: 1px solid #e0e0e0; margin-bottom: 16px; }
+        .ticker-text { font-size: 1.1rem; color: var(--danger); font-weight: bold; font-variant-numeric: tabular-nums; }
+        @keyframes pulse-subtle { 0% {opacity: 1;} 50% {opacity: 0.7;} 100% {opacity: 1;} }
+        .pulsing { animation: pulse-subtle 2s infinite; }
+        .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+        /* -----------------------------------------------------------
+           Tables & Badges
+        ----------------------------------------------------------- */
+        .table-container { background: white; border-radius: var(--border-radius); box-shadow: var(--shadow-sm); overflow-x: auto; border: 1px solid var(--border-color); margin-bottom: 24px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 14px 16px; border-bottom: 1px solid #eee; }
+        th { background: #fafafa; color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+        tbody tr:hover { background: #fdfdfd; }
+        tbody tr:last-child td { border-bottom: none; }
+        
+        .badge { padding: 4px 8px; border-radius: 4px; color: white; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.5px; }
+
+        /* Lots Tag Section */
+        .lot-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .lot-tag { background: #f3e5f5; color: #7b1fa2; border: 1px solid #ce93d8; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s; }
+        .lot-tag:hover { background: #e1bee7; }
+        .lot-tag-remove { margin-left: 4px; opacity: 0.6; }
+        .lot-tag-remove:hover { opacity: 1; color: var(--danger); }
+
+        /* -----------------------------------------------------------
+           Modals & Forms
+        ----------------------------------------------------------- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal-container { background: white; border-radius: var(--border-radius); box-shadow: var(--shadow-md); width: 100%; max-width: 500px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-container.lg { max-width: 800px; }
+        .modal-container.xl { max-width: 1000px; }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #fafafa; }
+        .modal-header h2 { margin: 0; font-size: 1.25rem; }
+        .modal-close { background: transparent; border: none; font-size: 1.5rem; color: #999; cursor: pointer; padding: 0; line-height: 1; }
+        .modal-close:hover { color: var(--danger); }
+        .modal-body { padding: 24px; overflow-y: auto; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px; background: #fafafa; }
+
+        .form-group { margin-bottom: 20px; }
+        .form-row { display: flex; gap: 16px; margin-bottom: 20px; }
+        .form-row .form-group { margin-bottom: 0; flex: 1; }
+        .form-label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.85rem; color: var(--text-main); }
+        .form-control { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.95rem; transition: border-color 0.2s; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(0,78,146,0.1); }
+        .form-text { display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+        .checkbox-label input { width: 18px; height: 18px; cursor: pointer; }
+
+        /* -----------------------------------------------------------
+           PET2EDGE Visualizer
+        ----------------------------------------------------------- */
+
+        /* Increase top offset for the whole PET2EDGE area */
+        .pet2edge-wrapper { padding-top: 60px; }
+
+        /* Add extra space above each group of squares */
+        .pet2edge-group { margin-top: 50px; }
+
+        .pet2edge-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            align-items: center;
+            margin-top: 50px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+
+        /* Increase horizontal spacing and push squares further apart */
+        .pet2edge-group {
+            display: flex;
+            gap: 100px;                    /* bigger gap between squares */
+            justify-content: space-between;/* push items to the sides of the group */
+            width: 50%;
+            max-width: 900px;              /* constrain group so space-between has room to spread */
+            padding: 50px 50px 50px;               /* additional left/right breathing room */
+            box-sizing: border-box;
+            flex-wrap: wrap;               /* wrap on small screens */
+        }
+
+        .pet-square {
+            width: 180px;
+            height: 180px;
+            border: 2px solid var(--primary);
+            position: relative;
+            background: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            flex: 0 0 auto;                /* prevent flex items from shrinking/growing */
+        }
+
+        .pet-square-label {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: var(--primary-dark);
+        }
+
+        .pet-corner {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .pet-corner input {
+            width: 60px;
+            padding: 4px;
+            font-size: 0.85rem;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+
+        .pet-corner input:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        /* Responsive adjustments: reduce spacing / stack when viewport is narrow */
+        @media (max-width: 900px) {
+            .pet2edge-group {
+                gap: 40px;
+                justify-content: center;
+                padding: 0;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .pet2edge-group {
+                flex-direction: column;
+                align-items: center;
+                gap: 20px;
+            }
+        }
+        
+        /* Positioning Inputs relative to square corners */
+        .corner-tl { top: -40px; left: -70px; }
+        .corner-tl input:first-child { transform: translateX(65px); }
+        
+        .corner-tr { top: -40px; right: -70px; }
+        .corner-tr input:first-child { transform: translateX(-65px); }
+        
+        .corner-bl { bottom: -40px; left: -70px; }
+        .corner-bl input:last-child { transform: translateX(65px); }
+        
+        .corner-br { bottom: -40px; right: -70px; }
+        .corner-br input:last-child { transform: translateX(-65px); }
+
+        .pet-group-title { text-align: center; font-weight: bold; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
+
+        /* Alerts/Notices */
+        .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-size: 0.9rem; display: flex; align-items: flex-start; gap: 10px; }
+        .alert-info { background: #e3f2fd; color: #0d47a1; border-left: 4px solid #1976d2; }
+        .alert-warning { background: #fff8e1; color: #f57f17; border-left: 4px solid #fbc02d; }
+        .alert-success { background: #e8f5e9; color: #2e7d32; border-left: 4px solid #4caf50; }
+
+        /* Empty States */
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+        .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.5; }
+
+        /* Save indicator */
+        .save-indicator { font-size: 0.75rem; opacity: 0.7; color: #a5d6a7; display: flex; align-items: center; gap: 4px; }
+        .save-dot { width: 6px; height: 6px; border-radius: 50%; background: #a5d6a7; display: inline-block; }
+
+        /* Toast notification */
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #323232; color: white; padding: 12px 20px; border-radius: 8px; font-size: 0.9rem; z-index: 9999; opacity: 0; transform: translateY(20px); transition: all 0.3s ease; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .toast.show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <nav class="top-nav">
+        <div class="brand">
+            <h1>⏱️ ABF Live Tracker</h1>
+            <p>Real-Time Local Storage Material Tracking</p>
+            <div class="save-indicator" id="saveIndicator"><span class="save-dot"></span> <span id="saveTime">--</span></div>
+        </div>
+        <div class="nav-actions">
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.setView('lots')">📦 Substrate LOT View</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.openCalcModal()">🧮 Calculator</button>
+            <div style="width: 1px; background: rgba(255,255,255,0.3); margin: 0 8px;"></div>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.exportCSV(false)">📊 Export Active</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.exportCSV(true)">📦 Export Archived</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="document.getElementById('fileImportInput').click()">📥 Import</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.exportAllData()">💾 Backup All</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.runDataHealthCheck()">🧐 Health Check</button>
+            <div style="width: 1px; background: rgba(255,255,255,0.3); margin: 0 8px;"></div>
+            <button id="ratioModeToggle" class="btn-outline btn-toggle" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.toggleRatioMode()">Supplier Lifetime</button>
+            <button class="btn-outline" style="color:white; border-color:rgba(255,255,255,0.3);" onclick="App.openModal('manualModal')">📖 Manual</button>
+        </div>
+        <input type="file" id="fileImportInput" accept=".csv" style="display:none;" onchange="App.importAllData(event)">
+    </nav>
+
+    <!-- Main Layout -->
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <button class="btn-success" style="width:100%; padding: 12px; font-size: 1rem;" onclick="App.openAddBatchModal()">➕ Add New Batch</button>
+                <div class="sidebar-tabs">
+                    <button id="tab-active" class="active" onclick="App.setFilter(false)">Active</button>
+                    <button id="tab-archive" onclick="App.setFilter(true)">Archived</button>
+                </div>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebarSearch" placeholder="🔍 Search batches..." oninput="App.debouncedRenderSidebar()">
+            </div>
+            <ul class="material-list" id="sidebarList">
+                <!-- Injected via JS -->
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content" id="mainContent">
+            <!-- Injected via JS -->
+        </main>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <!-- ==========================================
+         MODALS
+    =========================================== -->
+
+    <!-- Add/Edit Batch Modal -->
+    <div class="modal-overlay" id="batchModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="batchModalTitle">Add New Batch</h2>
+                <button class="modal-close" onclick="App.closeModal('batchModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="batchFormId">
+                <div class="form-row">
+                    <div class="form-group" style="flex: 2;">
+                        <label class="form-label">Material Type (e.g. ABF-GXT62)</label>
+                        <input type="text" id="batchFormType" class="form-control" placeholder="Enter material type...">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label class="form-label">Film Width (mm)</label>
+                        <select id="batchFormWidth" class="form-control">
+                            <option value="">-- Select --</option>
+                            <option value="488">488 mm</option>
+                            <option value="484">484 mm</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row" id="batchFormLotRow">
+                    <div class="form-group">
+                        <label class="form-label" id="batchFormLotLabel">ABF LOT Number 1</label>
+                        <input type="text" id="batchFormLot" class="form-control" placeholder="Enter LOT 1...">
+                    </div>
+                    <div class="form-group" id="batchFormLot2Group">
+                        <label class="form-label">ABF LOT Number 2 (Optional)</label>
+                        <input type="text" id="batchFormLot2" class="form-control" placeholder="Enter LOT 2...">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Length (m)</label>
+                        <div style="display:flex; gap:8px; margin-bottom: 8px;">
+                            <button id="btn-len-25" class="btn-outline" type="button" onclick="App.setLengthSelection(25)">25 m</button>
+                            <button id="btn-len-50" class="btn-outline" type="button" onclick="App.setLengthSelection(50)">50 m</button>
+                            <button id="btn-len-custom" class="btn-outline" type="button" onclick="App.setLengthSelection('custom')">Custom</button>
+                        </div>
+                        <input type="number" id="batchFormLength" class="form-control" placeholder="Enter custom length..." step="0.1" style="display:none;">
+                    </div>
+                </div>
+                <div class="form-group" id="batchFormTimeGroup">
+                    <label class="form-label">Initial Start Time</label>
+                    <input type="datetime-local" id="batchFormTime" class="form-control">
+                    <span class="form-text">Adjust this if the material was added previously.</span>
+                </div>
+                <div class="form-group" id="batchFormLotSelectGroup">
+                    <label class="form-label">Link Initial Substrate LOT (Optional)</label>
+                    <select id="batchFormLotSelect" class="form-control">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('batchModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.saveBatch()">Save Batch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change State Modal -->
+    <div class="modal-overlay" id="transitionModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="transTitle">Change State</h2>
+                <button class="modal-close" onclick="App.closeModal('transitionModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 20px; font-size: 0.9rem;">Set the exact time the material entered this new state. Previous state duration will be locked up to this point.</p>
+                <input type="hidden" id="transTarget">
+                <div class="form-group">
+                    <label class="form-label">Time of Change</label>
+                    <input type="datetime-local" id="transTime" class="form-control">
+                </div>
+                <div class="form-group" style="background:#fff3e0; padding:12px; border-radius:6px; border:1px solid #ffe0b2;">
+                    <label class="checkbox-label" style="color:#d84315;">
+                        <input type="checkbox" id="transPenalty">
+                        <strong>Apply Thawing Penalty (-4H LPF)</strong>
+                    </label>
+                    <span class="form-text" style="margin-left: 26px;">Check this when moving to room temperature to account for thermal stress.</span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Optional Note</label>
+                    <input type="text" id="transNote" class="form-control" placeholder="e.g. Moved to cleanroom for processing...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('transitionModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.confirmTransition()">Confirm Change</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Live Time Modal -->
+    <div class="modal-overlay" id="editLiveTimeModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Edit Current Start Time</h2>
+                <button class="modal-close" onclick="App.closeModal('editLiveTimeModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 16px;">Adjust the timestamp when the material entered its <strong>current active state</strong>.</p>
+                <div class="form-group">
+                    <label class="form-label">Start Time</label>
+                    <input type="datetime-local" id="liveStartTimeInput" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('editLiveTimeModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.saveLiveStartTime()">Save Time</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit History Log Modal -->
+    <div class="modal-overlay" id="editLogModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Edit Log Entry</h2>
+                <button class="modal-close" onclick="App.closeModal('editLogModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editLogIdx">
+                <div id="editLogTimeGroup">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Start Time</label>
+                            <input type="datetime-local" id="editLogStart" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">End Time</label>
+                            <input type="datetime-local" id="editLogEnd" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Note / Description</label>
+                    <input type="text" id="editLogNote" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('editLogModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.saveEditLog()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Lot Modal -->
+    <div class="modal-overlay" id="lotModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="lotModalTitle">Substrate LOT Details</h2>
+                <button class="modal-close" onclick="App.closeModal('lotModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="lotFormId">
+                <div class="form-group">
+                    <label class="form-label">Substrate LOT Name</label>
+                    <input type="text" id="lotFormName" class="form-control" placeholder="e.g. LOT-2024-001">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <input type="text" id="lotFormDesc" class="form-control" placeholder="Enter description...">
+                </div>
+                <div class="form-group" id="lotFormDateGroup" style="display:none;">
+                    <label class="form-label">Created Date</label>
+                    <input type="datetime-local" id="lotFormDate" class="form-control">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Panels Used</label>
+                        <input type="number" id="lotFormPanels" class="form-control" placeholder="0" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Set Ups (Dummies)</label>
+                        <input type="number" id="lotFormSetups" class="form-control" placeholder="0" min="0">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('lotModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.saveLot()">Save Substrate LOT</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Link Modal (Batch <-> Lot) -->
+    <div class="modal-overlay" id="linkModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="linkModalTitle">Link Items</h2>
+                <button class="modal-close" onclick="App.closeModal('linkModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="linkModalDesc" style="margin-bottom: 16px; color: var(--text-muted);"></p>
+                <input type="hidden" id="linkSourceId">
+                <input type="hidden" id="linkMode"> <!-- 'batchToLots' or 'lotToBatches' -->
+                
+                <div class="form-group">
+                    <div class="form-control" style="max-height: 300px; overflow-y: auto; padding: 0;" id="linkCheckboxList">
+                        <!-- Checkboxes injected here -->
+                    </div>
+                </div>
+
+                <div id="quickLotCreation" style="display: none; margin-top: 24px; padding-top: 20px; border-top: 1px solid #eee;">
+                    <h4 style="margin-bottom: 12px; font-size: 0.95rem;">Or Create & Link New Substrate LOT</h4>
+                    <div class="form-row" style="margin-bottom: 8px;">
+                        <input type="text" id="quickLotName" class="form-control" placeholder="Substrate LOT Name" style="flex: 1;">
+                        <input type="text" id="quickLotDesc" class="form-control" placeholder="Description" style="flex: 1;">
+                    </div>
+                    <div class="form-row" style="margin-bottom: 0;">
+                        <input type="number" id="quickLotPanels" class="form-control" placeholder="Panels" style="flex: 1;" min="0">
+                        <input type="number" id="quickLotSetups" class="form-control" placeholder="Set Ups" style="flex: 1;" min="0">
+                        <button class="btn-primary" onclick="App.createAndLinkLot()">Create</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('linkModal')">Cancel</button>
+                <button class="btn-primary" onclick="App.saveLinks()">Save Links</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calculator Modal -->
+    <div class="modal-overlay" id="calcModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>🧮 Roll Length Calculator</h2>
+                <button class="modal-close" onclick="App.closeModal('calcModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom:20px;">Calculate remaining meters based on measured radial thickness.</p>
+                <div class="form-group">
+                    <label class="form-label">Select Active Batch (Optional)</label>
+                    <select id="calcBatchSelect" class="form-control" onchange="App.onCalcBatchChange()">
+                        <option value="">-- No batch selected --</option>
+                    </select>
+                    <span class="form-text">Result will automatically save to the selected batch's information.</span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Radial Thickness (mm)</label>
+                        <input type="number" id="calcThickness" class="form-control" placeholder="e.g. 2.5" step="0.1" oninput="App.autoCalc()">
+                        <span class="form-text">Measure from core edge to outer ring.</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Core Diameter ID (mm)</label>
+                        <input type="number" id="calcID" class="form-control" value="83.8" oninput="App.autoCalc()">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">ABF Thickness (?m)</label>
+                        <input type="number" id="calcABF" class="form-control" value="20" oninput="App.autoCalc()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">PET Thickness (?m)</label>
+                        <input type="number" id="calcPET" class="form-control" value="52.33" oninput="App.autoCalc()">
+                    </div>
+                </div>
+                <div style="background: #e3f2fd; padding: 20px; border-radius: 8px; text-align: center; margin-top: 10px; border: 1px solid #bbdefb;">
+                    <div style="font-size:0.9rem; color:#1565c0; margin-bottom: 4px; font-weight: 600;">Estimated Remaining Length</div>
+                    <div style="display: flex; align-items: baseline; justify-content: center; gap: 8px;">
+                        <span id="calcResult" style="font-size: 2.5rem; font-weight: bold; color: var(--primary);">0.00</span> 
+                        <span style="color: var(--primary); font-weight: bold; font-size: 1.2rem;">Meters</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" onclick="App.closeModal('calcModal')">Close</button>
+                <button class="btn-primary" onclick="App.runCalculator()">✅ Save to Batch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Manual Modal -->
+    <div class="modal-overlay" id="manualModal">
+        <div class="modal-container lg">
+            <div class="modal-header">
+                <h2>📖 User Manual & Guidelines</h2>
+                <button class="modal-close" onclick="App.closeModal('manualModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="font-size: 0.95rem; line-height: 1.6;">
+                <div class="alert alert-info">
+                    <strong>Data Security Notice:</strong> This tool runs 100% locally in your browser. No data is uploaded to external servers. Ensure you export backups regularly.
+                </div>
+                
+                <h3 style="margin-top: 20px;">1. Life Time (LPF) Logic</h3>
+                <p>The tracker uses real-time calculation based on the Arrhenius equation:</p>
+                <ul style="margin-left: 20px; margin-bottom: 16px;">
+                    <li><strong>🔥 Room Temp (23°C):</strong> 1:1 ratio. Max storage: 7 days (168 hours).</li>
+                    <li><strong>🧊 Cold Fridge (-2°C):</strong> 14.06:1 ratio. Max storage: ~98.4 days (2,362.8 hours). (14.06 hrs stored = 1 hr LPF consumed)</li>
+                    <li><strong>❄️ Deep Freezer (-20°C):</strong> 130.36:1 ratio. Max storage: 30 months (21,900 hours). (130.36 hrs stored = 1 hr LPF consumed)</li>
+                </ul>
+
+                <h3>2. Remaining Length Tracking</h3>
+                <p>Each batch tracks its remaining roll length (initial: 25m or 50m). Length is consumed two ways:</p>
+                <ul style="margin-left: 20px; margin-bottom: 16px;">
+                    <li><strong>Via Lot Linking:</strong> Each lot has a panel count and setup count. Linking a lot to a batch auto-deducts <strong>0.5m per panel + 1.0m per setup</strong>.</li>
+                    <li><strong>Via Calculator:</strong> Measure the roll's radial thickness to calculate the exact remaining length. Click "Save to Batch" to update the value.</li>
+                </ul>
+
+                <h3>3. Editable Timelines</h3>
+                <p>You can retroactively correct mistakes:</p>
+                <ul style="margin-left: 20px; margin-bottom: 16px;">
+                    <li><strong>New Entries/Transitions:</strong> You can select the precise historical time a state changed.</li>
+                    <li><strong>History Edits:</strong> Edit any completed log entry to fix start/end times.</li>
+                    <li><strong>Live Timer Edit:</strong> Adjust the start time of the current active phase.</li>
+                </ul>
+
+                <h3>4. Thermal Cycle Penalty (Thawing)</h3>
+                <p>When transferring ABF to room temperature, applying the <strong>Thawing Penalty</strong> automatically deducts <strong>4 Hours</strong> from remaining life to account for thermal stress and moisture absorption risks.</p>
+
+                <h3>5. Keyboard Shortcuts</h3>
+                <ul style="margin-left: 20px; margin-bottom: 16px;">
+                    <li><strong>Escape:</strong> Close any open modal dialog.</li>
+                </ul>
+
+                <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border-color); text-align: center;">
+                    <p style="color: var(--danger); font-weight: 600; margin-bottom: 8px;">Type DELETE to confirm, then click the button below.</p>
+                    <input type="text" id="clearConfirmInput" class="form-control" placeholder='Type "DELETE" to enable...' style="margin-bottom: 12px; text-align:center;">
+                    <button class="btn-danger" style="width: 100%; padding: 12px;" onclick="App.clearAllData()">🗑️ CLEAR ALL SYSTEM DATA (DANGER)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         JAVASCRIPT APPLICATION LOGIC
+    =========================================== -->
+    <script>
+        const App = (function() {
+            // --- Configuration & Constants ---
+            const MAX_LPF = 168.0;
+            const STORAGE_KEY = "abf_realtime_data_v5";
+            const LOTS_STORAGE_KEY = "abf_lots_data_v1";
+            
+            const STATE_MAP = {
+                'freezer': { label: '❄️ Deep Freezer (-20°C)', ratio: 130.357, color: 'var(--freezer)' },
+                'fridge': { label: '🧊 Cold Fridge (-2°C)', ratio: 14.064, color: 'var(--fridge)' },
+                'room': { label: '🔥 Room Temp (23°C)', ratio: 1, color: 'var(--room)' }
+            };
+
+            const SUPPLIER_STATE_MAP = {
+                'freezer': { label: '❄️ Deep Freezer (-20°C)', ratio: 25.714, color: 'var(--freezer)' },
+                'fridge': { label: '🧊 Cold Fridge (-2°C)', ratio: 2.009, color: 'var(--fridge)' },
+                'room': { label: '🔥 Room Temp (23°C)', ratio: 0.142857, color: 'var(--room)' }
+            };
+
+            // --- State ---
+            let data = {
+                materials: [],
+                lots: []
+            };
+            
+            let ui = {
+                view: 'batches', // 'batches', 'lots', 'lotDetail'
+                activeBatchId: null,
+                activeLotId: null,
+                showArchivedBatches: false,
+                showArchivedLots: false,
+                tickerInterval: null,
+                ratioMode: 'default',
+                lotReturnView: null // Remembers where to go back to from lot detail
+            };
+
+            let autoFilledLot2 = true;
+            let searchDebounceTimer = null;
+
+            // --- Initialization & Storage ---
+            function init() {
+                loadData();
+                renderSidebar();
+                renderMain();
+                
+                if (ui.tickerInterval) clearInterval(ui.tickerInterval);
+                ui.tickerInterval = setInterval(updateLiveTicker, 1000);
+                
+                // Keyboard shortcuts
+                document.addEventListener('keydown', e => {
+                    if (e.key === 'Escape') {
+                        document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+                    }
+                });
+
+                // Attach LOT input sync listeners
+                const lot1Input = document.getElementById('batchFormLot');
+                const lot2Input = document.getElementById('batchFormLot2');
+                if (lot1Input && lot2Input) {
+                    lot1Input.addEventListener('input', (e) => {
+                        // Only sync in Add mode (where batchFormId is empty)
+                        if (document.getElementById('batchFormId').value === '') {
+                            if (autoFilledLot2) {
+                                lot2Input.value = e.target.value;
+                            }
+                        }
+                    });
+                    lot2Input.addEventListener('input', () => {
+                        autoFilledLot2 = false;
+                    });
+                }
+
+                updateRatioModeButton();
+            }
+
+            function loadData() {
+                try {
+                    const savedMat = localStorage.getItem(STORAGE_KEY);
+                    if (savedMat) {
+                        data.materials = JSON.parse(savedMat);
+                        const validLotIds = new Set();
+                        // First pass: collect valid lot IDs
+                        const savedLots = localStorage.getItem(LOTS_STORAGE_KEY);
+                        if (savedLots) {
+                            const parsedLots = JSON.parse(savedLots);
+                            parsedLots.forEach(l => validLotIds.add(l.id));
+                        }
+                        data.materials.forEach(mat => {
+                            if (!mat.currentState) { mat.currentState = 'freezer'; mat.stateStartTime = new Date(mat.createdAt).getTime(); }
+                            mat.records = mat.records || [];
+                            // Ensure linkedLotIds is always a valid array of existing lot IDs
+                            if (Array.isArray(mat.linkedLotIds)) {
+                                // Filter out any lot IDs that no longer exist in the lots collection
+                                mat.linkedLotIds = mat.linkedLotIds.filter(lid => validLotIds.has(lid));
+                            } else {
+                                mat.linkedLotIds = [];
+                            }
+                            if (mat.remainingMeters === undefined) mat.remainingMeters = undefined;
+                            if (mat.pairedBatchId === undefined) mat.pairedBatchId = null;
+                            if (mat.rollPosition === undefined) mat.rollPosition = null;
+                            if (mat.storageSlot === undefined) mat.storageSlot = null;
+                            if (mat.initialLength === undefined) mat.initialLength = undefined;
+                            
+                            // Migrate records to new ratios and env labels
+                            mat.records.forEach(r => {
+                                if (!r.isPenalty && r.envKey) {
+                                    const ratio = STATE_MAP[r.envKey]?.ratio || 1;
+                                    r.consumed = r.realHours / ratio;
+                                    r.envLabel = STATE_MAP[r.envKey].label;
+                                }
+                            });
+                        });
+                        // Validate paired batch references
+                        const validMatIds = new Set(data.materials.map(m => m.id));
+                        data.materials.forEach(mat => {
+                            if (mat.pairedBatchId && !validMatIds.has(mat.pairedBatchId)) {
+                                mat.pairedBatchId = null;
+                                mat.rollPosition = null;
+                            }
+                        });
+                        // Ensure paired roles reference each other symmetrically
+                        data.materials.forEach(mat => {
+                            if (!mat.pairedBatchId) return;
+                            const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                            if (!paired) return;
+                            if (paired.pairedBatchId !== mat.id) {
+                                paired.pairedBatchId = mat.id;
+                            }
+                            if (!mat.rollPosition && paired.rollPosition) {
+                                mat.rollPosition = paired.rollPosition === 'top' ? 'bottom' : 'top';
+                            }
+                            if (!paired.rollPosition && mat.rollPosition) {
+                                paired.rollPosition = mat.rollPosition === 'top' ? 'bottom' : 'top';
+                            }
+                            if (mat.rollPosition && paired.rollPosition && mat.rollPosition === paired.rollPosition) {
+                                paired.rollPosition = mat.rollPosition === 'top' ? 'bottom' : 'top';
+                            }
+                        });
+                    }
+                    const savedLots = localStorage.getItem(LOTS_STORAGE_KEY);
+                    if (savedLots) {
+                        data.lots = JSON.parse(savedLots);
+                        data.lots.forEach(lot => {
+                            if(!lot.pet2edge) { lot.pet2edge = { front: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] }, back: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] } }; }
+                            lot.allowedDeviation = lot.allowedDeviation || '';
+                            lot.panels = lot.panels || 0;
+                            lot.setups = lot.setups || 0;
+                        });
+                    }
+                } catch (e) { console.error('Error loading data:', e); }
+            }
+
+            function saveData() {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data.materials));
+                localStorage.setItem(LOTS_STORAGE_KEY, JSON.stringify(data.lots));
+                const el = document.getElementById('saveTime');
+                if (el) el.textContent = 'Saved ' + new Date().toLocaleTimeString();
+            }
+
+            function showToast(msg) {
+                const t = document.getElementById('toast');
+                if (!t) return;
+                t.textContent = msg;
+                t.classList.add('show');
+                setTimeout(() => t.classList.remove('show'), 2500);
+            }
+
+            // --- Helpers ---
+            function getIsoLocal(ms) {
+                if (!ms) return "";
+                const d = new Date(ms);
+                if (isNaN(d.getTime())) return "";
+                return new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+            }
+
+            function getActiveStateMap() {
+                return ui.ratioMode === 'supplier' ? SUPPLIER_STATE_MAP : STATE_MAP;
+            }
+
+            function getLogConsumed(r) {
+                if (!r || r.isPenalty) return r?.consumed || 0;
+                const ratio = getActiveStateMap()[r.envKey]?.ratio || 1;
+                return (r.realHours || 0) / ratio;
+            }
+
+            // Get combined records from a batch and its paired batch (if exists)
+            function getCombinedRecords(mat) {
+                if (!mat) return [];
+                
+                const combined = [];
+                
+                // Add records from current batch
+                mat.records.forEach((rec, idx) => {
+                    combined.push({
+                        record: rec,
+                        batchId: mat.id,
+                        batchLot: mat.lot,
+                        recordIndex: idx,
+                        uniqueId: mat.id + ':' + idx
+                    });
+                });
+                
+                // Add records from paired batch (if exists)
+                if (mat.pairedBatchId) {
+                    const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                    if (paired) {
+                        paired.records.forEach((rec, idx) => {
+                            combined.push({
+                                record: rec,
+                                batchId: paired.id,
+                                batchLot: paired.lot,
+                                recordIndex: idx,
+                                uniqueId: paired.id + ':' + idx
+                            });
+                        });
+                    }
+                }
+                
+                // Sort by timestamp (newest first)
+                combined.sort((a, b) => (b.record.timestamp || 0) - (a.record.timestamp || 0));
+                
+                return combined;
+            }
+
+            function getLotUsage(lot) {
+                if (!lot) return 0;
+                return (lot.panels || 0) * 0.5 + (lot.setups || 0) * 1.0;
+            }
+
+            function updateRatioModeButton() {
+                const btn = document.getElementById('ratioModeToggle');
+                if (!btn) return;
+                const enabled = ui.ratioMode === 'supplier';
+                btn.classList.toggle('active', enabled);
+                btn.textContent = enabled ? 'Standard Lifetime' : 'Supplier Lifetime';
+                btn.style.background = enabled ? 'rgba(255,255,255,0.18)' : 'transparent';
+            }
+
+            function toggleRatioMode() {
+                ui.ratioMode = ui.ratioMode === 'supplier' ? 'default' : 'supplier';
+                updateRatioModeButton();
+                renderSidebar();
+                renderMain();
+                showToast(ui.ratioMode === 'supplier' ? 'Supplier Lifetime view enabled' : 'Standard Lifetime view enabled');
+            }
+            
+            function formatDateStr(isoStr) {
+                if (!isoStr) return '-';
+                const d = new Date(isoStr);
+                if (isNaN(d.getTime())) return '-';
+                return d.toLocaleDateString();
+            }
+
+            function generateId(prefix) {
+                return prefix + '_' + Date.now() + '_' + Math.floor(Math.random()*1000);
+            }
+
+            // --- Domain Math ---
+            function calculateStats(mat) {
+                if (!mat) return { consumed: 0, history: 0, live: 0, remaining: MAX_LPF, elapsedHrs: 0, percent: 100, status: 'success' };
+                
+                const activeMap = getActiveStateMap();
+                let history = mat.records.reduce((acc, r) => acc + getLogConsumed(r), 0);
+                
+                const now = Date.now();
+                const start = mat.stateStartTime || new Date(mat.createdAt).getTime();
+                const elapsedMs = Math.max(0, now - start);
+                const elapsedHrs = elapsedMs / (1000 * 60 * 60);
+                
+                const ratio = activeMap[mat.currentState]?.ratio || 1;
+                const live = elapsedHrs / ratio;
+                
+                const totalConsumed = history + live;
+                let remaining = Math.max(0, MAX_LPF - totalConsumed);
+                
+                let status = 'success';
+                if (remaining <= 0) status = 'danger';
+                else if (remaining <= 24) status = 'warning';
+
+                return {
+                    consumed: totalConsumed,
+                    history,
+                    live,
+                    remaining,
+                    elapsedHrs,
+                    percent: Math.max(0, Math.min(100, (remaining / MAX_LPF) * 100)),
+                    status
+                };
+            }
+
+            function getTimeInState(mat, stateKey) {
+                if (!mat || !mat.records) return 0;
+                let totalHours = 0;
+                mat.records.forEach(r => {
+                    if (r.envKey === stateKey && r.realHours) {
+                        totalHours += r.realHours;
+                    }
+                });
+                if (mat.currentState === stateKey) {
+                    const now = Date.now();
+                    const start = mat.stateStartTime || new Date(mat.createdAt).getTime();
+                    const elapsedMs = Math.max(0, now - start);
+                    totalHours += elapsedMs / (1000 * 60 * 60);
+                }
+                return totalHours;
+            }
+
+            // --- View Controllers ---
+            function setView(viewMode, targetId = null, returnView = null) {
+                ui.view = viewMode;
+                if (viewMode === 'batches') {
+                    if (targetId) ui.activeBatchId = targetId;
+                } else if (viewMode === 'lotDetail') {
+                    if (targetId) ui.activeLotId = targetId;
+                    ui.lotReturnView = returnView || 'lots';
+                }
+                
+                // Clear active selection in sidebar if moving away from batches
+                if (viewMode !== 'batches') {
+                    renderSidebar(); // Will remove active class
+                } else {
+                    renderSidebar(); // Will highlight active batch
+                }
+                
+                renderMain();
+            }
+
+            function setFilter(showArchived) {
+                ui.showArchivedBatches = showArchived;
+                document.getElementById('tab-active').classList.toggle('active', !showArchived);
+                document.getElementById('tab-archive').classList.toggle('active', showArchived);
+                renderSidebar();
+                if (ui.view === 'batches') renderMain();
+            }
+
+            // --- Rendering ---
+            function renderSidebar() {
+                const list = document.getElementById('sidebarList');
+                list.innerHTML = '';
+                
+                const searchEl = document.getElementById('sidebarSearch');
+                const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : '';
+                const states = ['room', 'fridge', 'freezer'];
+                let visibleMats = data.materials.filter(m => ui.showArchivedBatches ? !!m.isArchived : !m.isArchived);
+                
+                // Sort by createdAt descending to ensure paired rolls (which have identical createdAt timestamps) always appear adjacent in the UI
+                visibleMats.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+                
+                if (searchTerm) {
+                    visibleMats = visibleMats.filter(m => m.type.toLowerCase().includes(searchTerm) || m.lot.toLowerCase().includes(searchTerm));
+                }
+
+                states.forEach(state => {
+                    const info = STATE_MAP[state];
+                    const items = visibleMats.filter(m => (m.currentState || 'freezer') === state);
+                    const isCollapsed = localStorage.getItem(`collapse_${state}`) === '1';
+
+                    // Divider
+                    const divider = document.createElement('li');
+                    divider.className = 'state-divider';
+                    divider.innerHTML = `
+                        <span>${info.label}</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span class="divider-arrow ${isCollapsed ? 'collapsed' : ''}">▼</span>
+                            <span style="background:rgba(0,0,0,0.1); padding:2px 8px; border-radius:10px;">${items.length}</span>
+                        </div>
+                    `;
+                    divider.onclick = () => {
+                        localStorage.setItem(`collapse_${state}`, isCollapsed ? '0' : '1');
+                        renderSidebar();
+                    };
+                    list.appendChild(divider);
+
+                    // Section
+                    const section = document.createElement('li');
+                    section.className = `state-section ${isCollapsed ? '' : 'expanded'}`;
+                    
+                    if (items.length === 0) {
+                        section.innerHTML = `<div style="padding: 12px 16px; color: #999; font-size: 0.85rem; font-style: italic;">No items in this state.</div>`;
+                    } else {
+                        items.forEach(mat => {
+                            const stats = calculateStats(mat);
+                            const item = document.createElement('div');
+                            item.className = `material-item ${mat.id === ui.activeBatchId && ui.view === 'batches' ? 'active' : ''}`;
+                            item.onclick = () => setView('batches', mat.id);
+                            
+                            item.innerHTML = `
+                                <div class="mat-item-info">
+                                    <span class="mat-item-title">${mat.type}${mat.pairedBatchId ? ' 🔗' : ''}</span>
+                                    <span class="mat-item-sub">LOT: ${mat.lot}${mat.rollPosition ? ' (' + (mat.rollPosition === 'top' ? '⬆️Top' : '⬇️Bot') + ')' : ''}${mat.storageSlot ? ' · Slot ' + mat.storageSlot : ''}</span>
+                                </div>
+                                <div class="mat-item-stat">
+                                    <span style="color: var(--${stats.status})" id="side_rem_${mat.id}">${stats.remaining.toFixed(1)}H</span>
+                                    ${mat.remainingMeters !== undefined ? `<span class="mat-item-meters">${mat.remainingMeters.toFixed(1)}m</span>` : ''}
+                                </div>
+                            `;
+                            section.appendChild(item);
+                        });
+                    }
+                    list.appendChild(section);
+                });
+            }
+
+            function debouncedRenderSidebar() {
+                if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(renderSidebar, 250);
+            }
+
+            function renderMain() {
+                const main = document.getElementById('mainContent');
+                
+                if (ui.view === 'lots') {
+                    main.innerHTML = getLotsViewHtml();
+                } else if (ui.view === 'lotDetail') {
+                    main.innerHTML = getLotDetailHtml();
+                    updatePet2EdgeColors();
+                } else if (ui.view === 'batches') {
+                    if (!ui.activeBatchId) {
+                        main.innerHTML = `
+                            <div class="empty-state">
+                                <div class="empty-icon">📂</div>
+                                <h2>Select a Batch</h2>
+                                <p>Choose a material batch from the sidebar to view details, or add a new one.</p>
+                            </div>`;
+                        return;
+                    }
+                    const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                    if (!mat) {
+                        ui.activeBatchId = null;
+                        renderMain();
+                        return;
+                    }
+                    main.innerHTML = getBatchViewHtml(mat);
+                }
+            }
+
+            // --- HTML Generators for Main Content ---
+            function getBatchViewHtml(mat) {
+                const stats = calculateStats(mat);
+                const linkedLots = mat.linkedLotIds.map(id => data.lots.find(l => l.id === id)).filter(Boolean);
+                const activeMap = getActiveStateMap();
+                const stateInfo = activeMap[mat.currentState] || STATE_MAP[mat.currentState];
+                
+                let historyHtml = '';
+                
+                // Get combined records from this batch and paired batch (if exists)
+                const combinedRecords = getCombinedRecords(mat);
+                
+                if (combinedRecords.length === 0) {
+                    historyHtml = `<tr><td colspan="5" style="text-align:center; color:#999; padding: 24px;">No transitions recorded yet.</td></tr>`;
+                } else {
+                    combinedRecords.forEach((item, idx) => {
+                        const r = item.record;
+                        const isPaired = item.batchId !== mat.id;
+                        const timeStr = (r.startTime && r.endTime) 
+                            ? `<br><span style="font-size:0.8rem; color:#888;">${new Date(r.startTime).toLocaleString('en-GB').slice(0,16)} &rarr; ${new Date(r.endTime).toLocaleString('en-GB').slice(0,16)}</span>`
+                            : '';
+                        const pairedLabel = isPaired ? `<br><span style="font-size:0.8rem; color:#999; font-style:italic;">From ${item.batchLot}</span>` : '';
+                        
+                        historyHtml += `
+                            <tr>
+                                <td style="color:#888;">${combinedRecords.length - idx}</td>
+                                <td>
+                                    <span class="badge" style="background:${r.isPenalty ? 'var(--danger)' : '#757575'}">${r.envLabel}</span>
+                                    <br><span style="font-size:0.85rem; font-weight:600;">${r.note || ''}</span>
+                                    ${timeStr}${pairedLabel}
+                                </td>
+                                <td>${r.isPenalty ? '-' : (r.realHours || 0).toFixed(2) + ' H'}</td>
+                                <td style="color:var(--danger); font-weight:bold;">-${getLogConsumed(r).toFixed(2)} H</td>
+                                <td>
+                                    ${!mat.isArchived ? `
+                                        <button class="btn-icon" onclick="App.openEditLogModal('${item.uniqueId}')" title="Edit"><span style="font-size:16px;">✏️</span></button>
+                                        <button class="btn-icon" onclick="App.deleteLog('${item.uniqueId}')" title="Delete" style="color:var(--danger);"><span style="font-size:16px;">🗑️</span></button>
+                                    ` : '-'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                return `
+                    <div class="content-header">
+                        <div class="title-group">
+                            <h2>${mat.isArchived ? '📦 ' : ''}${mat.type}${mat.rollPosition ? (mat.rollPosition === 'top' ? ' ⬆️' : ' ⬇️') : ''}</h2>
+                            <div class="meta-info">
+                                <span><strong>ABF LOT:</strong> ${mat.lot}</span>
+                                <span><strong>Added:</strong> ${formatDateStr(mat.createdAt)}</span>
+                                ${mat.filmWidth ? `<span><strong>Width:</strong> ${mat.filmWidth}mm</span>` : ''}
+                                ${mat.rollPosition ? `<span><strong>Position:</strong> ${mat.rollPosition === 'top' ? '⬆️Top Roll' : '⬇️Bottom Roll'}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="header-actions" style="display:flex; gap:8px;">
+                            <button class="btn-outline" onclick="App.toggleArchiveBatch()">${mat.isArchived ? '♻️ Restore' : '📦 Archive'}</button>
+                            ${mat.isArchived ? `<button class="btn-danger" onclick="App.deleteBatch()">🗑️ Delete</button>` : ''}
+                            <button class="btn-outline" onclick="App.openEditBatchModal()">✏️ Edit Info</button>
+                        </div>
+                    </div>
+
+                    ${(() => {
+                        const paired = mat.pairedBatchId ? data.materials.find(m => m.id === mat.pairedBatchId) : null;
+                        if (!paired) return '';
+                        const pStats = calculateStats(paired);
+                        const pStateInfo = getActiveStateMap()[paired.currentState] || STATE_MAP[paired.currentState];
+                        return `
+                        <div class="card" style="border-color: #9c27b0; background: linear-gradient(135deg, #faf5ff, #f3e5f5); padding: 16px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div style="display:flex; align-items:center; gap:12px;">
+                                    <span style="font-size:1.5rem;">🔗</span>
+                                    <div>
+                                        <div style="font-weight:700; color:#6a1b9a; font-size:0.95rem;">Paired Roll: ${paired.lot} ${paired.rollPosition === 'top' ? '⬆️Top' : '⬇️Bottom'}</div>
+                                        <div style="font-size:0.85rem; color:#7b1fa2; display:flex; gap:16px; margin-top:4px;">
+                                            <span><strong>State:</strong> ${pStateInfo.label}</span>
+                                            <span style="color:var(--${pStats.status}); font-weight:bold;">${pStats.remaining.toFixed(1)}H left</span>
+                                            ${paired.remainingMeters !== undefined ? `<span style="color:var(--primary); font-weight:bold;">${paired.remainingMeters.toFixed(1)}m</span>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+                                    <button class="btn-outline" style="border-color:#9c27b0; color:#9c27b0;" onclick="App.setView('batches', '${paired.id}')">View Paired Roll →</button>
+                                    <div style="display:flex; gap:8px;">
+                                        <button class="btn-outline" style="border-color:#9c27b0; color:#9c27b0; font-size:0.75rem; padding:4px 8px;" onclick="event.stopPropagation(); App.swapPairedRollPosition()">🔄 Swap Position</button>
+                                        <button class="btn-outline" style="border-color:var(--danger); color:var(--danger); font-size:0.75rem; padding:4px 8px;" onclick="event.stopPropagation(); App.unpairRolls()">🔗 Break Link</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    })()}
+
+                    <div style="display:flex; gap:16px; align-items:stretch;">
+                        <div style="margin-top: -10px; flex:1;">
+                            <div style="display:flex; align-items:center; gap: 12px;">
+                                <h4 style="margin:0; font-size:0.95rem;">Linked Substrate LOTs:</h4>
+                                <div class="lot-tags">
+                                    ${linkedLots.length === 0 ? '<span style="color:#999; font-size:0.9rem;">None</span>' : ''}
+                                    ${linkedLots.map(l => {
+                                        const ded = getLotUsage(l);
+                                        return `
+                                        <div class="lot-tag" onclick="App.setView('lotDetail', '${l.id}', 'batches')">
+                                            ${l.name} <span style="opacity:0.7; font-size:0.75rem;">(${ded.toFixed(1)}m)</span>
+                                            ${!mat.isArchived ? `<span class="lot-tag-remove" onclick="event.stopPropagation(); App.removeLotLink('${l.id}')">&times;</span>` : ''}
+                                        </div>`;
+                                    }).join('')}
+                                </div>
+                                ${!mat.isArchived ? `<button class="btn-outline" style="padding: 4px 10px; font-size: 0.8rem; margin-left: auto;" onclick="App.openLinkModal('batchToLots')">🔗 Manage Links</button>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="card" style="min-width: 230px; padding: 14px;">
+                            <div style="font-size:0.85rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;">Fridge Storage Slot</div>
+                            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
+                                ${Array.from({length:16}, (_,i) => {
+                                    const slot = i + 1;
+                                    const isActive = mat.storageSlot === slot;
+                                    const occupant = data.materials.find(m => m.storageSlot === slot && m.id !== mat.id && !m.isArchived);
+                                    const occupied = !!occupant;
+                                    const disabled = occupied && !isActive;
+                                    return `<button style="width:100%; padding:6px 0; font-size:0.8rem; font-weight:${isActive ? '700' : '400'}; border-radius:4px; border:1px solid ${isActive ? 'var(--primary)' : occupied ? '#ffcc80' : '#ddd'}; background:${isActive ? 'var(--primary)' : occupied ? '#fff3e0' : 'white'}; color:${isActive ? 'white' : occupied ? '#e65100' : 'var(--text-muted)'}; cursor:${disabled ? 'not-allowed' : 'pointer'};" ${disabled ? 'disabled' : ''} onclick="App.updateStorageSlot(${slot})" title="${occupied ? 'Occupied by ABF LOT ' + occupant.lot : ''}">${slot}</button>`;
+                                }).join('')}
+                            </div>
+                            ${mat.storageSlot ? `<div style="text-align:center; margin-top:8px; font-size:0.8rem; color:var(--primary); font-weight:600;">Current: Slot ${mat.storageSlot}</div>` : `<div style="text-align:center; margin-top:8px; font-size:0.8rem; color:#999;">Not assigned</div>`}
+                        </div>
+                    </div>
+
+                    ${!mat.isArchived ? `
+                    <div class="state-control card">
+                        <div class="state-control-header">
+                            <h3 style="margin:0;">Current Live Status</h3>
+                            <div class="state-badge" style="background: ${stateInfo.color}">${stateInfo.label}</div>
+                        </div>
+                        <div class="live-timer-row">
+                            <div>
+                                <div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:4px;">Time in Current State</div>
+                                <div class="ticker-text" id="live_elapsed_${mat.id}">${stats.elapsedHrs.toFixed(4)} Hours</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:4px;">Started At</div>
+                                <div style="font-weight:600; font-size:0.95rem;">${new Date(mat.stateStartTime).toLocaleString('en-GB').slice(0,16)}</div>
+                            </div>
+                            <button class="btn-outline" onclick="App.openEditLiveTimeModal()">✏️ Adjust Time</button>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(0,0,0,0.1);">
+                            <div style="padding: 12px; background: rgba(255, 152, 0, 0.1); border-radius: 6px; border-left: 3px solid var(--room);">
+                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">Total Time @ Room Temp</div>
+                                <div style="font-weight:bold; font-size:1.1rem; color:var(--room);" id="live_time_room_${mat.id}">${getTimeInState(mat, 'room').toFixed(2)} Hours</div>
+                            </div>
+                            <div style="padding: 12px; background: rgba(0, 188, 212, 0.1); border-radius: 6px; border-left: 3px solid var(--fridge);">
+                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">Total Time @ Fridge</div>
+                                <div style="font-weight:bold; font-size:1.1rem; color:var(--fridge);" id="live_time_fridge_${mat.id}">${getTimeInState(mat, 'fridge').toFixed(2)} Hours</div>
+                            </div>
+                        </div>
+                        <div class="action-grid">
+                            <button class="btn-outline" style="border-color:var(--freezer); color:var(--freezer);" ${mat.currentState==='freezer'?'disabled':''} onclick="App.openTransitionModal('freezer')">➡️ Move to Freezer</button>
+                            <button class="btn-outline" style="border-color:var(--fridge); color:var(--fridge);" ${mat.currentState==='fridge'?'disabled':''} onclick="App.openTransitionModal('fridge')">➡️ Move to Fridge</button>
+                            <button class="btn-outline" style="border-color:var(--room); color:var(--room);" ${mat.currentState==='room'?'disabled':''} onclick="App.openTransitionModal('room')">➡️ Move to Room Temp</button>
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    <div class="dashboard-grid">
+                        <div class="card" style="border-color: var(--primary);">
+                            <div class="card-title" style="display:flex; justify-content:space-between; color: var(--primary);">
+                                <span style="margin-top:4px;">Remaining Length</span>
+                                <button class="btn-outline" style="padding: 2px 8px; font-size: 0.8rem; border-color:var(--primary); color:var(--primary);" onclick="App.openCalcModal()">🧮 Measure</button>
+                            </div>
+                            <div class="stat-value" style="color: var(--primary);">${mat.remainingMeters !== undefined ? mat.remainingMeters.toFixed(2) : '??'}<span style="font-size:1.5rem; font-weight:normal;">m</span></div>
+                            ${mat.remainingMeters !== undefined ? (() => {
+                                const initLen = mat.initialLength || (mat.remainingMeters > 30 ? 50 : 25);
+                                const pct = Math.max(0, Math.min(100, (mat.remainingMeters / initLen) * 100));
+                                const totalLotUsage = linkedLots.reduce((a,l) => a + getLotUsage(l), 0);
+                                return `<div class="progress-track" style="margin-top:12px;"><div class="progress-fill" style="width:${pct}%; background: ${pct < 20 ? 'var(--danger)' : pct < 50 ? 'var(--warning)' : 'var(--primary)'};"></div></div>
+                                <div class="stat-sub">Substrate LOT usage: ${totalLotUsage.toFixed(1)}m from ${linkedLots.length} Substrate LOT(s)</div>`;
+                            })() : '<div class="stat-sub">Use Calculator to measure, or set initial length via Edit Info.</div>'}
+                        </div>
+                        <div class="card">
+                            <div class="card-title">Total Consumed LPF</div>
+                            <div class="stat-value" style="color: var(--danger);" id="live_consumed_${mat.id}">${stats.consumed.toFixed(2)}H</div>
+                            <div class="stat-sub">History: ${stats.history.toFixed(2)}H + Live: <span id="live_livecons_${mat.id}">${stats.live.toFixed(3)}</span>H</div>
+                        </div>
+                        <div class="card">
+                            <div class="card-title">Remaining Life Time</div>
+                            <div class="stat-value" style="color: var(--${stats.status});" id="live_rem_${mat.id}">${stats.remaining.toFixed(2)}H</div>
+                            <div class="progress-track">
+                                <div class="progress-fill" id="live_bar_${mat.id}" style="width: ${stats.percent}%; background-color: var(--${stats.status});"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Transition Details</th>
+                                    <th>Duration</th>
+                                    <th>LPF Impact</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>${historyHtml}</tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            function getLotsViewHtml() {
+                const filteredLots = data.lots.filter(l => ui.showArchivedLots ? true : !l.isArchived);
+                
+                let rowsHtml = '';
+                if (filteredLots.length === 0) {
+                    rowsHtml = `<tr><td colspan="8" style="text-align:center; padding: 40px; color:#999;">No Substrate LOTs found. Create one to get started.</td></tr>`;
+                } else {
+                    filteredLots.forEach(lot => {
+                        const linkedMats = data.materials.filter(m => m.linkedLotIds.includes(lot.id));
+                        const linkedStr = linkedMats.map(m => m.type).join(', ') || '-';
+                        const usage = getLotUsage(lot).toFixed(1);
+                        
+                        rowsHtml += `
+                            <tr style="cursor: pointer; opacity: ${lot.isArchived ? 0.6 : 1};" onclick="App.setView('lotDetail', '${lot.id}', 'lots')">
+                                <td style="font-weight:600; color:var(--primary-dark);">${lot.name}</td>
+                                <td style="color:var(--text-muted);">${lot.description || '-'}</td>
+                                <td>${lot.panels || 0}</td>
+                                <td>${lot.setups || 0}</td>
+                                <td style="font-weight:600; color:var(--primary);">${usage}m</td>
+                                <td>${linkedStr}</td>
+                                <td>${formatDateStr(lot.createdAt)}</td>
+                                <td>
+                                    <span class="badge" style="background: ${lot.isArchived ? '#999' : 'var(--success)'}">${lot.isArchived ? 'Archived' : 'Active'}</span>
+                                </td>
+                                <td onclick="event.stopPropagation()">
+                                    <button class="btn-icon" onclick="App.openLinkModal('lotToBatches', '${lot.id}')" title="Link Batches"><span style="font-size:16px;">🔗</span></button>
+                                    <button class="btn-icon" onclick="App.openEditLotModal('${lot.id}')" title="Edit"><span style="font-size:16px;">✏️</span></button>
+                                    <button class="btn-icon" onclick="App.toggleArchiveLot('${lot.id}')" title="${lot.isArchived ? 'Restore' : 'Archive'}"><span style="font-size:16px;">${lot.isArchived ? '♻️' : '📦'}</span></button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                return `
+                    <div class="content-header" style="align-items: center;">
+                        <h2>📦 Lot Management</h2>
+                        <button class="btn-primary" onclick="App.openAddLotModal()">➕ Add New Substrate LOT</button>
+                    </div>
+                    
+                    <div style="display:flex; justify-content:flex-end; margin-bottom: 16px;">
+                        <label class="checkbox-label">
+                            <input type="checkbox" onchange="App.toggleLotFilter(this.checked)" ${ui.showArchivedLots ? 'checked' : ''}>
+                            <span style="font-size:0.9rem; color:var(--text-muted);">Show Archived</span>
+                        </label>
+                    </div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Substrate LOT Name</th>
+                                    <th>Description</th>
+                                    <th>Panels</th>
+                                    <th>Setups</th>
+                                    <th>Usage</th>
+                                    <th>Linked Batches</th>
+                                    <th>Created</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            function getLotDetailHtml() {
+                const lot = data.lots.find(l => l.id === ui.activeLotId);
+                if (!lot) return '<div class="empty-state">Lot not found</div>';
+                
+                const linkedMats = data.materials.filter(m => m.linkedLotIds.includes(lot.id));
+                const linkedList = linkedMats.map(m => `
+                    <div class="lot-tag" onclick="App.setView('batches', '${m.id}')" style="background: #e3f2fd; color: #1565c0; border-color: #90caf9;">
+                        ${m.type} (LOT: ${m.lot})
+                    </div>
+                `).join('') || '<span style="color:#999; font-size:0.9rem;">No linked batches</span>';
+
+                const totalUsage = getLotUsage(lot);
+
+                function buildSquare(side, label) {
+                    return `
+                        <div class="pet-square">
+                            <div class="pet-square-label">${label}</div>
+                            ${['tl','tr','bl','br'].map(corner => `
+                                <div class="pet-corner corner-${corner}">
+                                    <input type="text" data-side="${side}" data-corner="${corner}" data-index="0" data-number="1" value="${lot.pet2edge[side][corner][0] || ''}" onchange="App.savePet2Edge(this)">
+                                    <input type="text" data-side="${side}" data-corner="${corner}" data-index="1" data-number="2" value="${lot.pet2edge[side][corner][1] || ''}" onchange="App.savePet2Edge(this)">
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div style="margin-bottom: 16px;">
+                        <button class="btn-outline" style="padding: 6px 12px; font-size: 0.85rem;" onclick="App.setView('${ui.lotReturnView}')">&larr; Back</button>
+                    </div>
+                    
+                    <div class="card" style="margin-bottom: 24px;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                            <div>
+                                <h2 style="margin-bottom:8px;">${lot.name}</h2>
+                                <p style="margin-bottom:16px;">${lot.description || 'No description provided.'}</p>
+                                <div style="display:flex; gap: 20px; font-size: 0.9rem; color: var(--text-muted);">
+                                    <span><strong>Created:</strong> ${formatDateStr(lot.createdAt)}</span>
+                                    <span><strong>Status:</strong> ${lot.isArchived ? 'Archived' : 'Active'}</span>
+                                </div>
+                                <div style="display:flex; gap: 20px; font-size: 0.9rem; margin-top:8px;">
+                                    <span style="color:var(--primary);"><strong>Panels:</strong> ${lot.panels || 0}</span>
+                                    <span style="color:var(--primary);"><strong>Setups:</strong> ${lot.setups || 0}</span>
+                                    <span style="color:var(--primary); font-weight:700;"><strong>Total Usage:</strong> ${totalUsage.toFixed(1)}m</span>
+                                </div>
+                            </div>
+                            <button class="btn-outline" onclick="App.openEditLotModal('${lot.id}')">✏️ Edit</button>
+                        </div>
+                        
+                        <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                            <h4 style="margin-bottom:12px;">Linked Batches:</h4>
+                            <div class="lot-tags">
+                                ${linkedList}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+                            <h3 style="margin:0;">PET2EDGE Measurements</h3>
+                            <div class="form-group" style="margin:0; display:flex; align-items:center; gap:10px;">
+                                <label class="form-label" style="margin:0;">Allowed Deviation:</label>
+                                <input type="text" class="form-control" style="width: 100px; padding: 6px;" value="${lot.allowedDeviation}" onchange="App.saveDeviation(this.value)">
+                            </div>
+                        </div>
+                        
+                        <div class="pet2edge-wrapper">
+                            <div style="width:100%;">
+                                <div class="pet-group-title">Dummy Panel</div>
+                                <div class="pet2edge-group">
+                                    ${buildSquare('front', 'Front')}
+                                    ${buildSquare('back', 'Back')}
+                                </div>
+                            </div>
+                            <div style="width:100%; margin-top: 30px;">
+                                <div class="pet-group-title">Lot Output</div>
+                                <div class="pet2edge-group">
+                                    ${buildSquare('front', 'Front (2)')}
+                                    ${buildSquare('back', 'Back (2)')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function updateLiveTicker() {
+                if (!ui.activeBatchId) return;
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat || mat.isArchived) return;
+
+                const stats = calculateStats(mat);
+                
+                // Update Sidebar (always, regardless of view)
+                const sideRem = document.getElementById(`side_rem_${mat.id}`);
+                if (sideRem) {
+                    sideRem.textContent = stats.remaining.toFixed(1) + 'H';
+                    sideRem.style.color = `var(--${stats.status})`;
+                }
+
+                // Update Main content (only in batch view to avoid errors)
+                if (ui.view === 'batches') {
+                    const elElapsed = document.getElementById(`live_elapsed_${mat.id}`);
+                    const elCons = document.getElementById(`live_consumed_${mat.id}`);
+                    const elLiveCons = document.getElementById(`live_livecons_${mat.id}`);
+                    const elRem = document.getElementById(`live_rem_${mat.id}`);
+                    const elBar = document.getElementById(`live_bar_${mat.id}`);
+
+                    if (elElapsed) elElapsed.textContent = stats.elapsedHrs.toFixed(4) + ' Hours';
+                    if (elCons) elCons.textContent = stats.consumed.toFixed(3) + 'H';
+                    if (elLiveCons) elLiveCons.textContent = stats.live.toFixed(3);
+                    if (elRem) {
+                        elRem.textContent = stats.remaining.toFixed(2) + 'H';
+                        elRem.style.color = `var(--${stats.status})`;
+                    }
+                    if (elBar) {
+                        elBar.style.width = `${stats.percent}%`;
+                        elBar.style.backgroundColor = `var(--${stats.status})`;
+                    }
+                }
+            }
+
+            function updatePet2EdgeColors() {
+                const lot = data.lots.find(l => l.id === ui.activeLotId);
+                if (!lot) return;
+
+                const dev = parseFloat(lot.allowedDeviation);
+                const margin = isNaN(dev) ? 0 : dev;
+                const fixedBase = [1, 3, 6, 8];
+                const dynamicBase = [2, 4, 5, 7];
+                
+                // Find a linked batch to get film width
+                let filmWidth = null;
+                const linkedBatch = data.materials.find(m => m.linkedLotIds.includes(lot.id));
+                if (linkedBatch && typeof linkedBatch.filmWidth === 'number') {
+                    filmWidth = linkedBatch.filmWidth;
+                }
+                const dynBase = (filmWidth !== null) ? Math.round((510 - filmWidth) / 2) : null;
+
+                document.querySelectorAll('.pet-corner input').forEach(inp => {
+                    const num = parseInt(inp.dataset.number, 10);
+                    const val = parseFloat(inp.value);
+                    const isEmpty = inp.value.trim() === '';
+                    
+                    if (fixedBase.includes(num)) {
+                        if (isEmpty) {
+                            inp.style.backgroundColor = '';
+                            inp.style.borderColor = '#ccc';
+                        } else {
+                            inp.style.backgroundColor = (!isNaN(val) && Math.abs(val - 13) <= margin) ? '#e8f5e9' : '#ffebee';
+                            inp.style.borderColor = (!isNaN(val) && Math.abs(val - 13) <= margin) ? '#81c784' : '#e57373';
+                        }
+                    } else if (dynamicBase.includes(num)) {
+                        if (isEmpty || dynBase === null) {
+                            inp.style.backgroundColor = '';
+                            inp.style.borderColor = '#ccc';
+                        } else {
+                            inp.style.backgroundColor = (!isNaN(val) && Math.abs(val - dynBase) <= margin) ? '#e8f5e9' : '#ffebee';
+                            inp.style.borderColor = (!isNaN(val) && Math.abs(val - dynBase) <= margin) ? '#81c784' : '#e57373';
+                        }
+                    } else {
+                        inp.style.backgroundColor = '';
+                        inp.style.borderColor = '#ccc';
+                    }
+                });
+            }
+
+            // --- Modal Controls ---
+            function openModal(id) {
+                document.getElementById(id).classList.add('active');
+            }
+            function closeModal(id) {
+                document.getElementById(id).classList.remove('active');
+            }
+
+            // --- CRUD: Batches ---
+            function setLengthSelection(val) {
+                const btn25 = document.getElementById('btn-len-25');
+                const btn50 = document.getElementById('btn-len-50');
+                const btnCustom = document.getElementById('btn-len-custom');
+                const input = document.getElementById('batchFormLength');
+                
+                btn25.classList.remove('btn-primary');
+                btn25.classList.add('btn-outline');
+                btn50.classList.remove('btn-primary');
+                btn50.classList.add('btn-outline');
+                btnCustom.classList.remove('btn-primary');
+                btnCustom.classList.add('btn-outline');
+                
+                if (val === 25) {
+                    btn25.classList.add('btn-primary');
+                    btn25.classList.remove('btn-outline');
+                    input.value = 25;
+                    input.style.display = 'none';
+                } else if (val === 50) {
+                    btn50.classList.add('btn-primary');
+                    btn50.classList.remove('btn-outline');
+                    input.value = 50;
+                    input.style.display = 'none';
+                } else {
+                    btnCustom.classList.add('btn-primary');
+                    btnCustom.classList.remove('btn-outline');
+                    input.style.display = 'block';
+                }
+            }
+
+            function openAddBatchModal() {
+                document.getElementById('batchModalTitle').textContent = 'Add New Batch';
+                document.getElementById('batchFormId').value = '';
+                document.getElementById('batchFormType').value = '';
+                document.getElementById('batchFormLot').value = '';
+                
+                if (document.getElementById('batchFormLot2Group')) {
+                    document.getElementById('batchFormLot2').value = '';
+                    document.getElementById('batchFormLot2Group').style.display = 'block';
+                    document.getElementById('batchFormLotLabel').textContent = 'ABF LOT Number 1';
+                }
+                
+                document.getElementById('batchFormWidth').value = '';
+                setLengthSelection(25);
+                document.getElementById('batchFormTime').value = getIsoLocal(Date.now());
+                document.getElementById('batchFormTimeGroup').style.display = 'block';
+                document.getElementById('batchFormLotSelectGroup').style.display = 'block';
+                
+                const select = document.getElementById('batchFormLotSelect');
+                select.innerHTML = '<option value="">-- None --</option>';
+                data.lots.filter(l => !l.isArchived).forEach(l => {
+                    select.innerHTML += `<option value="${l.id}">${l.name}</option>`;
+                });
+                
+                autoFilledLot2 = true;
+                openModal('batchModal');
+            }
+
+            function openEditBatchModal() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                
+                document.getElementById('batchModalTitle').textContent = 'Edit Batch Info';
+                document.getElementById('batchFormId').value = mat.id;
+                document.getElementById('batchFormType').value = mat.type;
+                document.getElementById('batchFormLot').value = mat.lot;
+                
+                if (document.getElementById('batchFormLot2Group')) {
+                    document.getElementById('batchFormLot2').value = '';
+                    document.getElementById('batchFormLot2Group').style.display = 'none';
+                    document.getElementById('batchFormLotLabel').textContent = 'LOT Number';
+                }
+                
+                document.getElementById('batchFormWidth').value = mat.filmWidth || '';
+                
+                const meters = mat.remainingMeters !== undefined ? mat.remainingMeters : 25;
+                if (meters === 25) {
+                    setLengthSelection(25);
+                } else if (meters === 50) {
+                    setLengthSelection(50);
+                } else {
+                    setLengthSelection('custom');
+                    document.getElementById('batchFormLength').value = meters;
+                }
+                
+                // Hide fields not editable after creation via this modal
+                document.getElementById('batchFormTimeGroup').style.display = 'none';
+                document.getElementById('batchFormLotSelectGroup').style.display = 'none';
+                
+                openModal('batchModal');
+            }
+
+            function saveBatch() {
+                const id = document.getElementById('batchFormId').value;
+                const type = document.getElementById('batchFormType').value.trim();
+                const lot1 = document.getElementById('batchFormLot').value.trim();
+                const lot2 = document.getElementById('batchFormLot2') ? document.getElementById('batchFormLot2').value.trim() : '';
+                const fwStr = document.getElementById('batchFormWidth').value;
+                const fw = fwStr ? parseInt(fwStr, 10) : null;
+                const lenStr = document.getElementById('batchFormLength').value;
+                const remLength = lenStr ? parseFloat(lenStr) : undefined;
+                
+                if (!type || !lot1) return alert("Type and ABF LOT Number 1 are required.");
+
+                if (id) {
+                    // Edit
+                    const mat = data.materials.find(m => m.id === id);
+                    if (mat) {
+                        mat.type = type; mat.lot = lot1; mat.filmWidth = fw; 
+                        if (remLength !== undefined) {
+                            // Preserve linkedLotIds through edits (safety net)
+                            if (!Array.isArray(mat.linkedLotIds)) {
+                                mat.linkedLotIds = [];
+                            }
+                            // If no initialLength was ever set, derive it from context
+                            if (mat.initialLength === undefined) {
+                                mat.initialLength = mat.remainingMeters !== undefined ? Math.max(mat.remainingMeters, remLength) : remLength;
+                            }
+                            // If user explicitly changes remaining length, update initialLength if it was a standard length
+                            // and the new value is higher (user is correcting the initial measurement)
+                            if (remLength > mat.initialLength) {
+                                mat.initialLength = remLength;
+                            }
+                            mat.remainingMeters = remLength;
+                        }
+                    }
+                } else {
+                    // Create
+                    const timeVal = document.getElementById('batchFormTime').value;
+                    const startMs = timeVal ? new Date(timeVal).getTime() : Date.now();
+                    const linkedLot = document.getElementById('batchFormLotSelect').value;
+                    
+                    const id1 = generateId('mat');
+                    const id2 = lot2 ? generateId('mat') : null;
+                    
+                    const newMat1 = {
+                        id: id1,
+                        type, lot: lot1, filmWidth: fw, remainingMeters: remLength, initialLength: remLength,
+                        isArchived: false,
+                        createdAt: new Date(startMs).toISOString(),
+                        currentState: 'freezer',
+                        stateStartTime: startMs,
+                        records: [],
+                        linkedLotIds: linkedLot ? [linkedLot] : [],
+                        pairedBatchId: id2,
+                        rollPosition: lot2 ? 'top' : null,
+                        storageSlot: null
+                    };
+                    if (linkedLot && newMat1.remainingMeters !== undefined) {
+                        const initLot = data.lots.find(l => l.id === linkedLot);
+                        if (initLot) {
+                            newMat1.remainingMeters = Math.max(0, newMat1.remainingMeters - getLotUsage(initLot));
+                        }
+                    }
+                    data.materials.unshift(newMat1);
+                    ui.activeBatchId = newMat1.id;
+                    
+                    if (lot2 && id2) {
+                        const newMat2 = {
+                            id: id2,
+                            type, lot: lot2, filmWidth: fw, remainingMeters: remLength, initialLength: remLength,
+                            isArchived: false,
+                            createdAt: new Date(startMs).toISOString(),
+                            currentState: 'freezer',
+                            stateStartTime: startMs,
+                            records: [],
+                            linkedLotIds: linkedLot ? [linkedLot] : [],
+                            pairedBatchId: id1,
+                            rollPosition: 'bottom',
+                            storageSlot: null
+                        };
+                        if (linkedLot && newMat2.remainingMeters !== undefined) {
+                            const initLot = data.lots.find(l => l.id === linkedLot);
+                            if (initLot) {
+                                newMat2.remainingMeters = Math.max(0, newMat2.remainingMeters - getLotUsage(initLot));
+                            }
+                        }
+                        data.materials.unshift(newMat2);
+                    }
+                    
+                    ui.view = 'batches';
+                    ui.showArchivedBatches = false;
+                    document.getElementById('tab-active').classList.add('active');
+                    document.getElementById('tab-archive').classList.remove('active');
+                }
+                
+                saveData();
+                closeModal('batchModal');
+                renderSidebar();
+                renderMain();
+            }
+
+            function toggleArchiveBatch() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (mat) {
+                    mat.isArchived = !mat.isArchived;
+                    if (mat.pairedBatchId) {
+                        const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                        if (paired && paired.isArchived !== mat.isArchived) {
+                            if (confirm(`Also ${mat.isArchived ? 'archive' : 'restore'} paired roll [${paired.lot}]?`)) {
+                                paired.isArchived = mat.isArchived;
+                            }
+                        }
+                    }
+                    saveData();
+                    renderSidebar();
+                    renderMain();
+                }
+            }
+
+            function deleteBatch() {
+                if (!confirm("Permanently delete this batch? This cannot be undone.")) return;
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (mat && mat.pairedBatchId) {
+                    const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                    if (paired) {
+                        paired.pairedBatchId = null;
+                        paired.rollPosition = null;
+                    }
+                }
+                data.materials = data.materials.filter(m => m.id !== ui.activeBatchId);
+                ui.activeBatchId = null;
+                saveData();
+                renderSidebar();
+                renderMain();
+            }
+
+            // --- Transitions & Logs ---
+            function openTransitionModal(target) {
+                document.getElementById('transTarget').value = target;
+                document.getElementById('transTitle').textContent = `Move to ${STATE_MAP[target].label}`;
+                document.getElementById('transTime').value = getIsoLocal(Date.now());
+                document.getElementById('transPenalty').checked = false;
+                document.getElementById('transNote').value = '';
+                openModal('transitionModal');
+            }
+
+            function confirmTransition() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                
+                const target = document.getElementById('transTarget').value;
+                const ms = new Date(document.getElementById('transTime').value).getTime();
+                const note = document.getElementById('transNote').value.trim();
+                const penalty = document.getElementById('transPenalty').checked;
+                
+                if (isNaN(ms)) return alert("Invalid time.");
+                
+                applyTransitionToMat(mat, target, ms, note, penalty);
+                
+                // Paired roll sync - automatically sync without asking
+                if (mat.pairedBatchId) {
+                    const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                    if (paired && !paired.isArchived && paired.currentState !== target) {
+                        // Automatically apply the same transition to paired roll
+                        applyTransitionToMat(paired, target, ms, note + ' (synced)', penalty);
+                    }
+                }
+                
+                saveData();
+                closeModal('transitionModal');
+                renderSidebar();
+                renderMain();
+            }
+
+            function applyTransitionToMat(mat, target, ms, note, penalty) {
+                const start = mat.stateStartTime || new Date(mat.createdAt).getTime();
+                if (ms > start) {
+                    const realHrs = (ms - start) / (1000*60*60);
+                    const activeMap = getActiveStateMap();
+                    const ratio = activeMap[mat.currentState]?.ratio || 1;
+                    mat.records.push({
+                        timestamp: Date.now(),
+                        envLabel: activeMap[mat.currentState]?.label || STATE_MAP[mat.currentState].label,
+                        envKey: mat.currentState,
+                        note: note,
+                        startTime: start,
+                        endTime: ms,
+                        realHours: realHrs,
+                        consumed: realHrs / ratio,
+                        isPenalty: false
+                    });
+                }
+                if (penalty) {
+                    mat.records.push({
+                        timestamp: Date.now(),
+                        envLabel: 'Thaw Penalty',
+                        envKey: null,
+                        note: 'Thawing penalty applied',
+                        startTime: null, endTime: null, realHours: 0, consumed: 4, isPenalty: true
+                    });
+                }
+                mat.currentState = target;
+                mat.stateStartTime = ms;
+            }
+
+            function openEditLiveTimeModal() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                document.getElementById('liveStartTimeInput').value = getIsoLocal(mat.stateStartTime);
+                openModal('editLiveTimeModal');
+            }
+
+            function saveLiveStartTime() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                const ms = new Date(document.getElementById('liveStartTimeInput').value).getTime();
+                if (isNaN(ms)) return alert("Invalid time.");
+                mat.stateStartTime = ms;
+                saveData();
+                renderSidebar();
+                renderMain();
+            }
+
+            // --- Removed Standalone Log Usage ---
+
+            function openEditLogModal(uniqueId) {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                
+                // Parse the uniqueId to get batchId and recordIndex
+                const [batchId, indexStr] = uniqueId.split(':');
+                const recordIndex = parseInt(indexStr, 10);
+                
+                // Find the actual batch (could be paired batch)
+                const targetBatch = data.materials.find(m => m.id === batchId);
+                if (!targetBatch || !targetBatch.records[recordIndex]) return;
+                
+                const rec = targetBatch.records[recordIndex];
+                if (!rec) return;
+                
+                document.getElementById('editLogIdx').value = uniqueId;
+                document.getElementById('editLogStart').value = rec.startTime ? getIsoLocal(rec.startTime) : '';
+                document.getElementById('editLogEnd').value = rec.endTime ? getIsoLocal(rec.endTime) : '';
+                document.getElementById('editLogNote').value = rec.note || '';
+                
+                document.getElementById('editLogTimeGroup').style.display = rec.isPenalty ? 'none' : 'block';
+                openModal('editLogModal');
+            }
+
+            function saveEditLog() {
+                const uniqueId = document.getElementById('editLogIdx').value;
+                const [batchId, indexStr] = uniqueId.split(':');
+                const recordIndex = parseInt(indexStr, 10);
+                
+                const targetBatch = data.materials.find(m => m.id === batchId);
+                if (!targetBatch || !targetBatch.records[recordIndex]) return;
+                
+                const rec = targetBatch.records[recordIndex];
+                if (!rec) return;
+                
+                rec.note = document.getElementById('editLogNote').value.trim();
+                
+                if (!rec.isPenalty) {
+                    const startMs = new Date(document.getElementById('editLogStart').value).getTime();
+                    const endMs = new Date(document.getElementById('editLogEnd').value).getTime();
+                    if (startMs && endMs && endMs > startMs) {
+                        rec.startTime = startMs;
+                        rec.endTime = endMs;
+                        rec.realHours = (endMs - startMs) / (1000*60*60);
+                        const activeMap = getActiveStateMap();
+                        const ratio = activeMap[rec.envKey]?.ratio || 1;
+                        rec.consumed = rec.realHours / ratio;
+                    } else {
+                        return alert('Invalid time range.');
+                    }
+                }
+                
+                saveData();
+                closeModal('editLogModal');
+                renderMain();
+            }
+
+            function deleteLog(uniqueId) {
+                if (!confirm("Delete this history record?")) return;
+                
+                const [batchId, indexStr] = uniqueId.split(':');
+                const recordIndex = parseInt(indexStr, 10);
+                
+                const targetBatch = data.materials.find(m => m.id === batchId);
+                if (targetBatch) {
+                    targetBatch.records.splice(recordIndex, 1);
+                    saveData();
+                    renderMain();
+                }
+            }
+
+            // --- CRUD: Lots ---
+            function openAddLotModal() {
+                document.getElementById('lotModalTitle').textContent = 'Add New Lot';
+                document.getElementById('lotFormId').value = '';
+                document.getElementById('lotFormName').value = '';
+                document.getElementById('lotFormDesc').value = '';
+                document.getElementById('lotFormDateGroup').style.display = 'none';
+                document.getElementById('lotFormPanels').value = '';
+                document.getElementById('lotFormSetups').value = '';
+                openModal('lotModal');
+            }
+
+            function openEditLotModal(id) {
+                const lot = data.lots.find(l => l.id === id);
+                if (!lot) return;
+                document.getElementById('lotModalTitle').textContent = 'Edit Lot Info';
+                document.getElementById('lotFormId').value = lot.id;
+                document.getElementById('lotFormName').value = lot.name;
+                document.getElementById('lotFormDesc').value = lot.description || '';
+                document.getElementById('lotFormPanels').value = lot.panels || '';
+                document.getElementById('lotFormSetups').value = lot.setups || '';
+                document.getElementById('lotFormDate').value = getIsoLocal(new Date(lot.createdAt).getTime());
+                document.getElementById('lotFormDateGroup').style.display = 'block';
+                openModal('lotModal');
+            }
+
+            function saveLot() {
+                const id = document.getElementById('lotFormId').value;
+                const name = document.getElementById('lotFormName').value.trim();
+                const desc = document.getElementById('lotFormDesc').value.trim();
+                const panels = parseFloat(document.getElementById('lotFormPanels').value) || 0;
+                const setups = parseFloat(document.getElementById('lotFormSetups').value) || 0;
+                
+                if (!name) return alert("Substrate LOT Name is required.");
+
+                if (id) {
+                    const lot = data.lots.find(l => l.id === id);
+                    if (lot) {
+                        const oldDeduction = getLotUsage(lot);
+                        lot.name = name;
+                        lot.description = desc;
+                        lot.panels = panels;
+                        lot.setups = setups;
+                        const newDeduction = getLotUsage(lot);
+                        const diff = newDeduction - oldDeduction;
+                        
+                        if (diff !== 0) {
+                            data.materials.forEach(m => {
+                                if (m.linkedLotIds.includes(id) && m.remainingMeters !== undefined) {
+                                    m.remainingMeters = Math.max(0, m.remainingMeters - diff);
+                                }
+                            });
+                        }
+                        
+                        const d = new Date(document.getElementById('lotFormDate').value).getTime();
+                        if (!isNaN(d)) lot.createdAt = new Date(d).toISOString();
+                    }
+                } else {
+                    const newLot = {
+                        id: generateId('lot'),
+                        name, description: desc, panels, setups,
+                        createdAt: new Date().toISOString(),
+                        isArchived: false,
+                        pet2edge: { front: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] }, back: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] } },
+                        allowedDeviation: ''
+                    };
+                    data.lots.unshift(newLot);
+                }
+                
+                saveData();
+                closeModal('lotModal');
+                renderMain(); // Will render lots or lotDetail depending on current view
+            }
+
+            function toggleArchiveLot(id) {
+                const lot = data.lots.find(l => l.id === id);
+                if (lot) {
+                    lot.isArchived = !lot.isArchived;
+                    saveData();
+                    renderMain();
+                }
+            }
+            
+            function toggleLotFilter(show) {
+                ui.showArchivedLots = show;
+                renderMain();
+            }
+
+            function saveDeviation(val) {
+                const lot = data.lots.find(l => l.id === ui.activeLotId);
+                if (lot) {
+                    lot.allowedDeviation = val;
+                    saveData();
+                    updatePet2EdgeColors();
+                }
+            }
+
+            function savePet2Edge(input) {
+                const lot = data.lots.find(l => l.id === ui.activeLotId);
+                if (lot) {
+                    const { side, corner, index } = input.dataset;
+                    lot.pet2edge[side][corner][parseInt(index, 10)] = input.value;
+                    saveData();
+                    updatePet2EdgeColors();
+                }
+            }
+
+            // --- Linking System ---
+            function openLinkModal(mode, sourceId = null) {
+                const container = document.getElementById('linkCheckboxList');
+                container.innerHTML = '';
+                document.getElementById('linkMode').value = mode;
+                
+                if (mode === 'batchToLots') {
+                    const batchId = sourceId || ui.activeBatchId;
+                    const batch = data.materials.find(m => m.id === batchId);
+                    if (!batch) return;
+                    
+                    document.getElementById('linkModalTitle').textContent = 'Link Substrate LOTs to Batch';
+                    document.getElementById('linkModalDesc').textContent = `Select Substrate LOTs to link with ${batch.type} (${batch.lot}):`;
+                    document.getElementById('linkSourceId').value = batchId;
+                    document.getElementById('quickLotCreation').style.display = 'block';
+
+                    data.lots.filter(l => !l.isArchived).forEach(lot => {
+                        const isChecked = batch.linkedLotIds.includes(lot.id);
+                        container.innerHTML += `
+                            <label class="checkbox-label" style="padding: 10px; border-bottom: 1px solid #f0f0f0; display:flex; gap:12px;">
+                                <input type="checkbox" value="${lot.id}" ${isChecked ? 'checked' : ''}>
+                                <div>
+                                    <div style="font-weight:600; color:var(--text-main);">${lot.name}</div>
+                                    <div style="font-size:0.8rem; color:var(--text-muted);">${lot.description || ''}</div>
+                                </div>
+                            </label>
+                        `;
+                    });
+                } else if (mode === 'lotToBatches') {
+                    const lotId = sourceId || ui.activeLotId;
+                    const lot = data.lots.find(l => l.id === lotId);
+                    if (!lot) return;
+                    
+                    document.getElementById('linkModalTitle').textContent = 'Link Batches to Substrate LOT';
+                    document.getElementById('linkModalDesc').textContent = `Select batches to link with ${lot.name}:`;
+                    document.getElementById('linkSourceId').value = lotId;
+                    document.getElementById('quickLotCreation').style.display = 'none';
+
+                    data.materials.filter(m => !m.isArchived).forEach(mat => {
+                        const isChecked = mat.linkedLotIds.includes(lotId);
+                        container.innerHTML += `
+                            <label class="checkbox-label" style="padding: 10px; border-bottom: 1px solid #f0f0f0; display:flex; gap:12px;">
+                                <input type="checkbox" value="${mat.id}" ${isChecked ? 'checked' : ''}>
+                                <div>
+                                    <div style="font-weight:600; color:var(--text-main);">${mat.type}</div>
+                                    <div style="font-size:0.8rem; color:var(--text-muted);">LOT: ${mat.lot}</div>
+                                </div>
+                            </label>
+                        `;
+                    });
+                }
+                openModal('linkModal');
+            }
+
+            function saveLinks() {
+                const mode = document.getElementById('linkMode').value;
+                const sourceId = document.getElementById('linkSourceId').value;
+                const checkboxes = document.querySelectorAll('#linkCheckboxList input[type="checkbox"]');
+                const newLinked = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+                
+                if (mode === 'batchToLots') {
+                    const batch = data.materials.find(m => m.id === sourceId);
+                    if (!batch) return;
+                    
+                    const addedLots = newLinked.filter(id => !batch.linkedLotIds.includes(id));
+                    const removedLots = batch.linkedLotIds.filter(id => !newLinked.includes(id));
+                    
+                    addedLots.forEach(lotId => {
+                        const lot = data.lots.find(l => l.id === lotId);
+                        if (lot && batch.remainingMeters !== undefined) {
+                            batch.remainingMeters = Math.max(0, batch.remainingMeters - getLotUsage(lot));
+                        }
+                    });
+                    
+                    removedLots.forEach(lotId => {
+                        const lot = data.lots.find(l => l.id === lotId);
+                        if (lot && batch.remainingMeters !== undefined) {
+                            batch.remainingMeters += getLotUsage(lot);
+                            if (batch.initialLength !== undefined) {
+                                batch.remainingMeters = Math.min(batch.remainingMeters, batch.initialLength);
+                            }
+                        }
+                    });
+                    
+                    batch.linkedLotIds = newLinked;
+                    
+                    if (batch.pairedBatchId) {
+                        const paired = data.materials.find(m => m.id === batch.pairedBatchId);
+                        if (paired && confirm(`Also apply these lot links (and length deductions) to paired roll [${paired.lot}]?`)) {
+                            addedLots.forEach(lotId => {
+                                const lot = data.lots.find(l => l.id === lotId);
+                                if (lot && !paired.linkedLotIds.includes(lotId)) {
+                                    paired.linkedLotIds.push(lotId);
+                                    if (paired.remainingMeters !== undefined) {
+                                        paired.remainingMeters = Math.max(0, paired.remainingMeters - getLotUsage(lot));
+                                    }
+                                }
+                            });
+                            removedLots.forEach(lotId => {
+                                const lot = data.lots.find(l => l.id === lotId);
+                                if (lot && paired.linkedLotIds.includes(lotId)) {
+                                    paired.linkedLotIds = paired.linkedLotIds.filter(id => id !== lotId);
+                                    if (paired.remainingMeters !== undefined) {
+                                        paired.remainingMeters += getLotUsage(lot);
+                                        if (paired.initialLength !== undefined) {
+                                            paired.remainingMeters = Math.min(paired.remainingMeters, paired.initialLength);
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    
+                } else if (mode === 'lotToBatches') {
+                    const lot = data.lots.find(l => l.id === sourceId);
+                    if (!lot) return;
+                    const lotDeduction = getLotUsage(lot);
+                    
+                    data.materials.forEach(mat => {
+                        const wasLinked = mat.linkedLotIds.includes(sourceId);
+                        const isLinkedNow = newLinked.includes(mat.id);
+                        
+                        if (!wasLinked && isLinkedNow) {
+                            mat.linkedLotIds.push(sourceId);
+                            if (mat.remainingMeters !== undefined) mat.remainingMeters = Math.max(0, mat.remainingMeters - lotDeduction);
+                        } else if (wasLinked && !isLinkedNow) {
+                            mat.linkedLotIds = mat.linkedLotIds.filter(id => id !== sourceId);
+                            if (mat.remainingMeters !== undefined) mat.remainingMeters += lotDeduction;
+                        }
+                    });
+                }
+                
+                saveData();
+                closeModal('linkModal');
+                renderSidebar();
+                renderMain();
+            }
+
+            function removeLotLink(lotId) {
+                const batch = data.materials.find(m => m.id === ui.activeBatchId);
+                const lot = data.lots.find(l => l.id === lotId);
+                if (batch && lot) {
+                    batch.linkedLotIds = batch.linkedLotIds.filter(id => id !== lotId);
+                    if (batch.remainingMeters !== undefined) {
+                        batch.remainingMeters += getLotUsage(lot);
+                        // Cap at initial length to prevent over-restoration
+                        if (batch.initialLength !== undefined) {
+                            batch.remainingMeters = Math.min(batch.remainingMeters, batch.initialLength);
+                        }
+                    }
+                    
+                    if (batch.pairedBatchId) {
+                        const paired = data.materials.find(m => m.id === batch.pairedBatchId);
+                        if (paired && paired.linkedLotIds.includes(lotId)) {
+                            if (confirm(`Also remove this lot link from paired roll [${paired.lot}]?`)) {
+                                paired.linkedLotIds = paired.linkedLotIds.filter(id => id !== lotId);
+                                if (paired.remainingMeters !== undefined) {
+                                    paired.remainingMeters += getLotUsage(lot);
+                                    if (paired.initialLength !== undefined) {
+                                        paired.remainingMeters = Math.min(paired.remainingMeters, paired.initialLength);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    saveData();
+                    renderSidebar();
+                    renderMain();
+                }
+            }
+
+            function unpairRolls() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat || !mat.pairedBatchId) return;
+                
+                const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                
+                if (confirm(`Are you sure you want to break the link between ${mat.lot} and ${paired ? paired.lot : 'its paired roll'}?\n\nThey will no longer synchronize state transitions, lot links, or length measurements.`)) {
+                    mat.pairedBatchId = null;
+                    mat.rollPosition = null;
+                    if (paired) {
+                        paired.pairedBatchId = null;
+                        paired.rollPosition = null;
+                    }
+                    saveData();
+                    renderSidebar();
+                    renderMain();
+                    showToast('🔗 Rolls unpaired successfully.');
+                }
+            }
+
+            function swapPairedRollPosition() {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat || !mat.pairedBatchId) return;
+                
+                const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                if (!paired) return;
+
+                if (!mat.rollPosition || !paired.rollPosition) {
+                    mat.rollPosition = 'top';
+                    paired.rollPosition = 'bottom';
+                } else {
+                    const temp = mat.rollPosition;
+                    mat.rollPosition = paired.rollPosition;
+                    paired.rollPosition = temp;
+                }
+                
+                saveData();
+                renderSidebar();
+                renderMain();
+            }
+
+            function createAndLinkLot() {
+                const name = document.getElementById('quickLotName').value.trim();
+                const desc = document.getElementById('quickLotDesc').value.trim();
+                const panels = parseFloat(document.getElementById('quickLotPanels').value) || 0;
+                const setups = parseFloat(document.getElementById('quickLotSetups').value) || 0;
+                if (!name) return alert("Substrate LOT Name required.");
+                
+                const newLot = {
+                    id: generateId('lot'),
+                    name, description: desc, panels, setups,
+                    createdAt: new Date().toISOString(),
+                    isArchived: false,
+                    pet2edge: { front: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] }, back: { tl: ['',''], tr: ['',''], bl: ['',''], br: ['',''] } },
+                    allowedDeviation: ''
+                };
+                data.lots.unshift(newLot);
+                
+                document.getElementById('quickLotName').value = '';
+                document.getElementById('quickLotDesc').value = '';
+                document.getElementById('quickLotPanels').value = '';
+                document.getElementById('quickLotSetups').value = '';
+                
+                // Re-open modal to refresh list with new checkbox checked
+                openLinkModal('batchToLots', document.getElementById('linkSourceId').value);
+                
+                // Find and check it
+                setTimeout(() => {
+                    const cb = document.querySelector(`#linkCheckboxList input[value="${newLot.id}"]`);
+                    if (cb) cb.checked = true;
+                }, 50);
+            }
+
+            // --- Calculator ---
+            function openCalcModal() {
+                const select = document.getElementById('calcBatchSelect');
+                select.innerHTML = '<option value="">-- No batch selected --</option>';
+                data.materials.filter(m => !m.isArchived).forEach(m => {
+                    select.innerHTML += `<option value="${m.id}">${m.type} (LOT: ${m.lot})</option>`;
+                });
+                
+                if (ui.view === 'batches' && ui.activeBatchId) {
+                    select.value = ui.activeBatchId;
+                    onCalcBatchChange();
+                } else {
+                    document.getElementById('calcABF').value = '20';
+                }
+                
+                document.getElementById('calcThickness').value = '';
+                document.getElementById('calcResult').textContent = '0.00';
+                openModal('calcModal');
+            }
+            
+            function onCalcBatchChange() {
+                const batchId = document.getElementById('calcBatchSelect').value;
+                if (batchId) {
+                    const mat = data.materials.find(m => m.id === batchId);
+                    if (mat) {
+                        // Pre-fill linked LOT info as context
+                        if (mat.linkedLotIds && mat.linkedLotIds.length > 0) {
+                            const lotNames = mat.linkedLotIds
+                                .map(id => data.lots.find(l => l.id === id))
+                                .filter(Boolean)
+                                .map(l => l.name)
+                                .join(', ');
+                            if (lotNames) {
+                                document.getElementById('calcResult').textContent = '';
+                            }
+                        }
+                    }
+                }
+                autoCalc();
+            }
+
+            function autoCalc() {
+                const thick = parseFloat(document.getElementById('calcThickness').value);
+                const coreID = parseFloat(document.getElementById('calcID').value);
+                const abfThick = parseFloat(document.getElementById('calcABF').value);
+                const petThick = parseFloat(document.getElementById('calcPET').value);
+                if (isNaN(thick) || isNaN(coreID) || isNaN(abfThick) || isNaN(petThick) || thick <= 0) {
+                    document.getElementById('calcResult').textContent = '0.00';
+                    return;
+                }
+                const coreRadius = coreID / 2;
+                const outerRadius = coreRadius + thick;
+                const totalThickWrap = (abfThick + petThick) / 1000;
+                const area = Math.PI * (outerRadius * outerRadius - coreRadius * coreRadius);
+                const lengthMeters = (area / totalThickWrap) / 1000;
+                document.getElementById('calcResult').textContent = lengthMeters.toFixed(2);
+            }
+
+            function runCalculator() {
+                const thick = parseFloat(document.getElementById('calcThickness').value);
+                const coreID = parseFloat(document.getElementById('calcID').value);
+                const abfThick = parseFloat(document.getElementById('calcABF').value);
+                const petThick = parseFloat(document.getElementById('calcPET').value);
+                
+                if (isNaN(thick) || isNaN(coreID) || isNaN(abfThick) || isNaN(petThick) || thick <= 0) {
+                    return alert('Please fill in all numerical fields with valid values.');
+                }
+                
+                const coreRadius = coreID / 2;
+                const outerRadius = coreRadius + thick;
+                const totalThickWrap = (abfThick + petThick) / 1000;
+                const area = Math.PI * (outerRadius * outerRadius - coreRadius * coreRadius);
+                const lengthMeters = (area / totalThickWrap) / 1000;
+                
+                document.getElementById('calcResult').textContent = lengthMeters.toFixed(2);
+                
+                const batchId = document.getElementById('calcBatchSelect').value;
+                if (batchId) {
+                    const mat = data.materials.find(m => m.id === batchId);
+                    if (mat) {
+                        mat.remainingMeters = lengthMeters;
+                        // Paired roll sync
+                        if (mat.pairedBatchId) {
+                            const paired = data.materials.find(m => m.id === mat.pairedBatchId);
+                            if (paired && !paired.isArchived) {
+                                if (confirm(`Apply same measurement (${lengthMeters.toFixed(2)}m) to paired roll [${paired.lot}]?`)) {
+                                    paired.remainingMeters = lengthMeters;
+                                }
+                            }
+                        }
+                        saveData();
+                        showToast(`✅ Saved ${lengthMeters.toFixed(2)}m to ${mat.type}`);
+                        if (ui.view === 'batches') { renderSidebar(); renderMain(); }
+                    }
+                } else {
+                    showToast('Select a batch to save the result.');
+                }
+            }
+
+            function updateStorageSlot(slotNum) {
+                const mat = data.materials.find(m => m.id === ui.activeBatchId);
+                if (!mat) return;
+                mat.storageSlot = slotNum;
+                saveData();
+                renderMain();
+            }
+
+            // --- Export / Import ---
+            function exportCSV(archived = false) {
+                const filtered = data.materials.filter(m => !!m.isArchived === archived);
+                if (filtered.length === 0) return alert("No data to export.");
+                
+                let csv = "\uFEFFMaterial Type,LOT No,Status,Archived,Start Date,Linked Lots,Record No.,Operation Details,Environment,Time Range,Real Duration (H),LPF Consumed (H)\r\n";
+                filtered.forEach(mat => {
+                    const stats = calculateStats(mat);
+                    const activeMap = getActiveStateMap();
+                    const created = new Date(mat.createdAt).toLocaleDateString();
+                    const linked = mat.linkedLotIds.map(id => data.lots.find(l => l.id === id)?.name || '').filter(Boolean).join('; ');
+                    
+                    if (mat.records.length === 0) {
+                        csv += `"${mat.type}","${mat.lot}",${stats.status},${mat.isArchived},${created},"${linked}",No Records,,,,, \r\n`;
+                    } else {
+                        mat.records.forEach((r, i) => {
+                            const timeRng = (r.startTime && r.endTime) ? `${new Date(r.startTime).toLocaleString()} to ${new Date(r.endTime).toLocaleString()}` : '-';
+                            const consumedValue = r.isPenalty ? (r.consumed || 0) : ((r.realHours || 0) / (activeMap[r.envKey]?.ratio || 1));
+                            csv += `"${mat.type}","${mat.lot}",${stats.status},${mat.isArchived},${created},"${linked}",${i+1},"${(r.note||'').replace(/"/g,'""')}","${r.envLabel}","${timeRng}",${r.isPenalty ? '0' : (r.realHours||0).toFixed(2)},${consumedValue.toFixed(2)}\r\n`;
+                        });
+                    }
+                });
+                
+                triggerDownload(csv, `ABF_${archived ? 'Archived' : 'Active'}_${new Date().toISOString().slice(0,10)}.csv`);
+            }
+
+            function exportAllData() {
+                if (data.materials.length === 0 && data.lots.length === 0) return alert("No data.");
+                const rows = [];
+                // Section 1: MATERIALS
+                rows.push('===SECTION:MATERIALS===');
+                rows.push('ID,Material Type,LOT No,Film Width,Remaining Meters,Initial Length,Roll Position,Storage Slot,Paired Batch ID,Archived,Created At,Current State,State Start Time,Linked Lot IDs,Record Index,Record Env Label,Record Env Key,Record Note,Record Start Time,Record End Time,Record Real Hours,Record Consumed,Record Is Penalty,Record Timestamp');
+                data.materials.forEach(mat => {
+                    const linked = mat.linkedLotIds.join(';');
+                    const esc = (s) => s ? String(s).replace(/"/g, '""') : '';
+                    if (mat.records.length === 0) {
+                        rows.push(`"${mat.id}","${esc(mat.type)}","${esc(mat.lot)}",${mat.filmWidth||''},${mat.remainingMeters!==undefined?mat.remainingMeters:''},${mat.initialLength!==undefined?mat.initialLength:''},"${mat.rollPosition||''}",${mat.storageSlot||''},"${mat.pairedBatchId||''}",${mat.isArchived?'true':'false'},"${mat.createdAt}","${mat.currentState}",${mat.stateStartTime},"${linked}",,,,,,,,,,`);
+                    } else {
+                        mat.records.forEach((r, i) => {
+                            rows.push(`"${mat.id}","${esc(mat.type)}","${esc(mat.lot)}",${mat.filmWidth||''},${mat.remainingMeters!==undefined?mat.remainingMeters:''},${mat.initialLength!==undefined?mat.initialLength:''},"${mat.rollPosition||''}",${mat.storageSlot||''},"${mat.pairedBatchId||''}",${mat.isArchived?'true':'false'},"${mat.createdAt}","${mat.currentState}",${mat.stateStartTime},"${linked}",${i},"${esc(r.envLabel)}","${esc(r.envKey)}","${esc(r.note)}",${r.startTime||''},${r.endTime||''},${r.realHours||''},${r.consumed||''},${r.isPenalty?'true':'false'},${r.timestamp||''}`);
+                        });
+                    }
+                });
+                // Section 2: LOTS
+                rows.push('===SECTION:LOTS===');
+                rows.push('ID,Name,Description,Panels,Setups,Archived,Created At,Allowed Deviation,PET2EDGE Front TL,PET2EDGE Front TR,PET2EDGE Front BL,PET2EDGE Front BR,PET2EDGE Back TL,PET2EDGE Back TR,PET2EDGE Back BL,PET2EDGE Back BR');
+                data.lots.forEach(lot => {
+                    const p2e = (side, corner) => (lot.pet2edge[side][corner]||[]).join('|');
+                    rows.push(`"${lot.id}","${(lot.name||'').replace(/"/g,'""')}","${(lot.description||'').replace(/"/g,'""')}",${lot.panels||0},${lot.setups||0},${lot.isArchived?'true':'false'},"${lot.createdAt}","${(lot.allowedDeviation||'').replace(/"/g,'""')}","${p2e('front','tl')}","${p2e('front','tr')}","${p2e('front','bl')}","${p2e('front','br')}","${p2e('back','tl')}","${p2e('back','tr')}","${p2e('back','bl')}","${p2e('back','br')}"`);
+                });
+                triggerDownload('\uFEFF' + rows.join('\r\n'), `ABF_Complete_Backup_${new Date().toISOString().slice(0,10)}.csv`);
+            }
+
+            function triggerDownload(content, filename) {
+                const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = filename;
+                document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            }
+
+            function importAllData(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        const lines = evt.target.result.trim().split(/\r?\n/).filter(l => l);
+                        if (lines.length < 2) return alert("Invalid CSV.");
+
+                        // Detect format: new section-based or legacy single-section
+                        const isNewFormat = lines.some(l => l.includes('===SECTION:MATERIALS==='));
+                        let importedMaterials = [];
+                        let importedLots = [];
+
+                        if (isNewFormat) {
+                            // --- New multi-section format ---
+                            const matLineStart = lines.indexOf('===SECTION:MATERIALS===') + 2; // skip section marker + header
+                            const lotsLineStart = lines.indexOf('===SECTION:LOTS===');
+                            const matLines = lotsLineStart > 0 ? lines.slice(matLineStart, lotsLineStart) : lines.slice(matLineStart);
+                            const lotLines = lotsLineStart > 0 ? lines.slice(lotsLineStart + 2) : []; // skip section marker + header
+
+                            // Parse lots first to build ID remapping
+                            const lotIdRemap = {};
+                            lotLines.forEach(line => {
+                                if (!line.trim()) return;
+                                const row = parseCSVRow(line);
+                                const oldId = (row[0]||'').trim().replace(/"/g, '');
+                                if (!oldId) return;
+                                const newId = generateId('lot');
+                                lotIdRemap[oldId] = newId;
+                                const parseP2E = (val) => {
+                                    if (!val) return ['', ''];
+                                    const parts = val.split('|');
+                                    return [parts[0] || '', parts[1] || ''];
+                                };
+                                importedLots.push({
+                                    id: newId,
+                                    name: (row[1]||'').trim().replace(/^"|"$/g, ''),
+                                    description: (row[2]||'').trim().replace(/^"|"$/g, ''),
+                                    panels: parseFloat(row[3]) || 0,
+                                    setups: parseFloat(row[4]) || 0,
+                                    isArchived: (row[5]||'false').trim().toLowerCase() === 'true',
+                                    createdAt: row[6] || new Date().toISOString(),
+                                    allowedDeviation: (row[7]||'').trim().replace(/^"|"$/g, ''),
+                                    pet2edge: {
+                                        front: { tl: parseP2E(row[8]), tr: parseP2E(row[9]), bl: parseP2E(row[10]), br: parseP2E(row[11]) },
+                                        back:  { tl: parseP2E(row[12]), tr: parseP2E(row[13]), bl: parseP2E(row[14]), br: parseP2E(row[15]) }
+                                    }
+                                });
+                            });
+
+                            // Parse materials
+                            const matMap = {};
+                            const matIdRemap = {};
+                            matLines.forEach(line => {
+                                if (!line.trim()) return;
+                                const row = parseCSVRow(line);
+                                const oldId = (row[0]||'').trim().replace(/"/g, '');
+                                const type = (row[1]||'').trim().replace(/^"|"$/g, '');
+                                const lot = (row[2]||'').trim().replace(/^"|"$/g, '');
+                                if (!type || !lot) return;
+                                if (!matMap[oldId]) {
+                                    const newId = generateId('mat');
+                                    matIdRemap[oldId] = newId;
+                                    // Remap linked lot IDs
+                                    const linkedLotRaw = (row[13]||'').trim();
+                                    const linkedLotIds = linkedLotRaw ? linkedLotRaw.split(';').filter(Boolean).map(lid => lotIdRemap[lid.trim()] || lid.trim()) : [];
+                                    // Remap paired batch ID
+                                    const oldPairedId = (row[8]||'').trim();
+                                    const pairedBatchId = oldPairedId ? (matIdRemap[oldPairedId] || null) : null;
+
+                                    matMap[oldId] = {
+                                        id: newId,
+                                        type, lot,
+                                        filmWidth: row[3] ? parseInt(row[3], 10) : null,
+                                        remainingMeters: row[4] !== '' && row[4] !== undefined ? parseFloat(row[4]) : undefined,
+                                        initialLength: row[5] !== '' && row[5] !== undefined ? parseFloat(row[5]) : undefined,
+                                        rollPosition: (row[6]||'').trim() || null,
+                                        storageSlot: row[7] ? parseInt(row[7], 10) : null,
+                                        pairedBatchId,
+                                        isArchived: (row[9]||'false').trim().toLowerCase() === 'true',
+                                        createdAt: row[10] || new Date().toISOString(),
+                                        currentState: row[11] || 'freezer',
+                                        stateStartTime: parseInt(row[12]) || Date.now(),
+                                        linkedLotIds,
+                                        records: []
+                                    };
+                                }
+                                // Parse record (columns 14-23)
+                                if (row[14] !== undefined && row[14] !== '') {
+                                    matMap[oldId].records.push({
+                                        timestamp: parseInt(row[23]) || Date.now(),
+                                        envLabel: (row[15]||'').trim().replace(/^"|"$/g, ''),
+                                        envKey: (row[16]||'').trim() || null,
+                                        note: (row[17]||'').trim().replace(/^"|"$/g, ''),
+                                        startTime: row[18] ? parseInt(row[18]) : null,
+                                        endTime: row[19] ? parseInt(row[19]) : null,
+                                        realHours: row[20] ? parseFloat(row[20]) : null,
+                                        consumed: row[21] ? parseFloat(row[21]) : null,
+                                        isPenalty: (row[22]||'false').trim().toLowerCase() === 'true'
+                                    });
+                                }
+                            });
+                            importedMaterials = Object.values(matMap);
+
+                        } else {
+                            // --- Legacy format fallback ---
+                            const map = {};
+                            for (let i = 1; i < lines.length; i++) {
+                                const row = parseCSVRow(lines[i]);
+                                const type = (row[0]||"").trim().replace(/^"|"$/g, '');
+                                const lot = (row[1]||"").trim().replace(/^"|"$/g, '');
+                                if (!type || !lot) continue;
+                                const key = `${type}||${lot}`;
+                                if (!map[key]) {
+                                    map[key] = {
+                                        id: generateId('mat'),
+                                        type, lot,
+                                        filmWidth: null,
+                                        remainingMeters: undefined,
+                                        initialLength: undefined,
+                                        rollPosition: null,
+                                        storageSlot: null,
+                                        pairedBatchId: null,
+                                        isArchived: (row[3]||"false").trim().toLowerCase()==='true',
+                                        createdAt: row[4] || new Date().toISOString(),
+                                        currentState: row[5] || 'freezer',
+                                        stateStartTime: parseInt(row[6]) || Date.now(),
+                                        linkedLotIds: row[7] ? row[7].split(';').filter(Boolean) : [],
+                                        records: []
+                                    };
+                                }
+                                if (row[9]) {
+                                    map[key].records.push({
+                                        timestamp: parseInt(row[17]) || Date.now(),
+                                        envLabel: row[9],
+                                        envKey: row[10] || null,
+                                        note: row[11] || "",
+                                        startTime: parseInt(row[12]) || null,
+                                        endTime: parseInt(row[13]) || null,
+                                        realHours: parseFloat(row[14]) || null,
+                                        consumed: parseFloat(row[15]) || null,
+                                        isPenalty: (row[16]||"false").trim().toLowerCase()==='true'
+                                    });
+                                }
+                            }
+                            importedMaterials = Object.values(map);
+                        }
+
+                        if (importedMaterials.length > 0 || importedLots.length > 0) {
+                            // Post-import link integrity validation
+                            const validLotIds = new Set(importedLots.map(l => l.id));
+                            let brokenLinks = 0;
+                            importedMaterials.forEach(mat => {
+                                if (Array.isArray(mat.linkedLotIds)) {
+                                    const before = mat.linkedLotIds.length;
+                                    mat.linkedLotIds = mat.linkedLotIds.filter(lid => validLotIds.has(lid));
+                                    brokenLinks += before - mat.linkedLotIds.length;
+                                }
+                            });
+                            // Validate paired batch references within imported materials
+                            const validMatIds = new Set(importedMaterials.map(m => m.id));
+                            importedMaterials.forEach(mat => {
+                                if (mat.pairedBatchId && !validMatIds.has(mat.pairedBatchId)) {
+                                    mat.pairedBatchId = null;
+                                    mat.rollPosition = null;
+                                }
+                            });
+
+                            const doReplace = confirm("Replace existing data? (Cancel to append)");
+                            if (doReplace) {
+                                data.materials = importedMaterials;
+                                data.lots = importedLots;
+                            } else {
+                                // When appending, remap linked lot IDs to existing lots where possible
+                                const existingLotIds = new Set(data.lots.map(l => l.id));
+                                const existingLotByName = new Map();
+                                data.lots.forEach(l => existingLotByName.set(l.name, l.id));
+                                importedMaterials.forEach(mat => {
+                                    if (Array.isArray(mat.linkedLotIds)) {
+                                        mat.linkedLotIds = mat.linkedLotIds.map(lid => {
+                                            // If the lot ID exists in existing data, keep it
+                                            if (existingLotIds.has(lid) || validLotIds.has(lid)) return lid;
+                                            return lid; // Keep as-is; loadData will clean up invalid refs
+                                        });
+                                    }
+                                });
+                                data.materials = [...importedMaterials, ...data.materials];
+                                data.lots = [...importedLots, ...data.lots];
+                            }
+                            saveData();
+                            document.getElementById('fileImportInput').value = '';
+                            init();
+                            const msg = `Imported ${importedMaterials.length} batches and ${importedLots.length} lots.`;
+                            if (brokenLinks > 0) {
+                                alert(msg + `\n\nWarning: ${brokenLinks} broken LOT-ABF link(s) were cleaned up during import (referenced LOTs not found in backup).`);
+                            } else {
+                                alert(msg);
+                            }
+                        } else {
+                            alert("No valid data found in file.");
+                        }
+                    } catch (err) {
+                        alert("Import failed: " + err.message);
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            function parseCSVRow(text) {
+                const res = []; let cur = "", inQ = false;
+                for (let i = 0; i < text.length; i++) {
+                    const c = text[i];
+                    if (c === '"') {
+                        if (inQ && text[i+1] === '"') { cur += '"'; i++; }
+                        else { inQ = !inQ; }
+                    } else if (c === ',' && !inQ) {
+                        res.push(cur); cur = "";
+                    } else {
+                        cur += c;
+                    }
+                }
+                res.push(cur);
+                return res;
+            }
+
+            function clearAllData() {
+                const input = document.getElementById('clearConfirmInput');
+                if (!input || input.value.trim().toUpperCase() !== 'DELETE') {
+                    return alert('Please type DELETE in the input field to confirm.');
+                }
+                localStorage.removeItem(STORAGE_KEY);
+                localStorage.removeItem(LOTS_STORAGE_KEY);
+                data.materials = [];
+                data.lots = [];
+                ui.activeBatchId = null;
+                ui.activeLotId = null;
+                init();
+                closeModal('manualModal');
+                showToast('All data cleared.');
+            }
+
+            // --- Data Health Check ---
+            function runDataHealthCheck() {
+                const validLotIds = new Set(data.lots.map(l => l.id));
+                const validMatIds = new Set(data.materials.map(m => m.id));
+                let issues = [];
+                let fixedCount = 0;
+
+                // Check 1: Material linkedLotIds referencing non-existent lots
+                data.materials.forEach(mat => {
+                    if (!Array.isArray(mat.linkedLotIds)) {
+                        issues.push(`${mat.type} (${mat.lot}): linkedLotIds is not an array`);
+                        mat.linkedLotIds = [];
+                        fixedCount++;
+                        return;
+                    }
+                    const invalidIds = mat.linkedLotIds.filter(lid => !validLotIds.has(lid));
+                    if (invalidIds.length > 0) {
+                        issues.push(`${mat.type} (${mat.lot}): ${invalidIds.length} broken LOT link(s) (LOT IDs no longer exist)`);
+                        mat.linkedLotIds = mat.linkedLotIds.filter(lid => validLotIds.has(lid));
+                        fixedCount += invalidIds.length;
+                    }
+                });
+
+                // Check 2: Material pairedBatchId referencing non-existent material
+                data.materials.forEach(mat => {
+                    if (mat.pairedBatchId && !validMatIds.has(mat.pairedBatchId)) {
+                        issues.push(`${mat.type} (${mat.lot}): paired batch reference is invalid`);
+                        mat.pairedBatchId = null;
+                        mat.rollPosition = null;
+                        fixedCount++;
+                    }
+                });
+
+                // Check 3: Lots that have no linked materials (informational)
+                data.lots.filter(l => !l.isArchived).forEach(lot => {
+                    const linked = data.materials.some(m => m.linkedLotIds.includes(lot.id));
+                    if (!linked) {
+                        issues.push(`LOT "${lot.name}": Not linked to any batch (info only)`);
+                    }
+                });
+
+                if (fixedCount > 0) {
+                    saveData();
+                    renderSidebar();
+                    renderMain();
+                }
+
+                const summary = issues.length === 0 
+                    ? 'All data is healthy. No issues found.' 
+                    : issues.join('\n') + (fixedCount > 0 ? `\n\nAuto-fixed ${fixedCount} issue(s). Data saved.` : '');
+                alert(summary);
+            }
+
+            // --- Public API ---
+            return {
+                init,
+                setView, setFilter, toggleLotFilter,
+                openModal, closeModal,
+                openAddBatchModal, openEditBatchModal, saveBatch, toggleArchiveBatch, deleteBatch,
+                openTransitionModal, confirmTransition, toggleRatioMode, openEditLiveTimeModal, saveLiveStartTime,
+                openEditLogModal, saveEditLog, deleteLog,
+                openAddLotModal, openEditLotModal, saveLot, toggleArchiveLot, saveDeviation, savePet2Edge,
+                openLinkModal, saveLinks, removeLotLink, createAndLinkLot,
+                runCalculator, openCalcModal, onCalcBatchChange, autoCalc,
+                setLengthSelection, updateStorageSlot, unpairRolls, swapPairedRollPosition,
+                renderSidebar, debouncedRenderSidebar,
+                exportCSV, exportAllData, importAllData, clearAllData,
+                runDataHealthCheck
+            };
+        })();
+
+        // Start App
+        window.onload = App.init;
+    </script>
+</body>
+</html>
+
+
+
+
+
+

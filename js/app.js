@@ -1,0 +1,639 @@
+/**
+ * ABF Tracker v2 - app.js
+ *
+ * The shell: browser check, data-folder gate, user picker, theme,
+ * hash router, alert banner, and the two timers (1 s ticker, 30 s
+ * revision check).
+ *
+ * No inline onclick anywhere: clicks are handled by delegation on
+ * [data-action]. All writes go through store.js.
+ */
+window.ABF = window.ABF || {};
+window.ABF.app = (function () {
+  'use strict';
+
+  var ui = window.ABF.ui;
+  var store = window.ABF.store;
+  var domain = window.ABF.domain;
+
+  var THEMES = ['light', 'dark', 'hc'];
+  var THEME_LABEL = { light: 'Light', dark: 'Dark', hc: 'High contrast' };
+  var THEME_ICON = { light: 'sun', dark: 'moon', hc: 'contrast' };
+
+  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'settings'];
+  var NAV_LABEL = {
+    dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
+    pet2edge: 'PET2EDGE', settings: 'Settings'
+  };
+
+  var app = {
+    route: 'dashboard',
+    query: '',
+    theme: 'light',
+    tickTimer: null,
+    revisionTimer: null,
+    currentView: null
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Boot
+   * ------------------------------------------------------------------ */
+
+  function boot() {
+    applyTheme(readTheme(null));
+    wireGlobalEvents();
+    paintStaticChrome();
+
+    if (!store.isSupported()) return showUnsupported();
+
+    store.hasSavedHandle()
+      .then(function (has) { return has ? tryReconnect() : showConnect(); })
+      .catch(function (e) {
+        console.error('ABF: start-up failed', e);
+        showConnect(e.message);
+      });
+  }
+
+  /** Reconnect silently if permission is still granted, else offer a button. */
+  function tryReconnect() {
+    return store.reconnect().then(function (data) {
+      if (!data) return showConnect();
+      afterLoad();
+    }).catch(function (e) {
+      console.error('ABF: reconnect failed', e);
+      showConnect(e.message);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Gate screens
+   * ------------------------------------------------------------------ */
+
+  function gate(children) {
+    var g = document.getElementById('gate');
+    var card = document.getElementById('gateCard');
+    document.getElementById('shell').hidden = true;
+    g.hidden = false;
+    ui.mount(card, [
+      ui.el('div', { class: 'gate-brand' }, [ui.icon('logo', 24), ui.el('strong', { text: 'ABF Tracker v2' })]),
+      children
+    ]);
+  }
+
+  function showUnsupported() {
+    gate([
+      ui.el('h1', { text: 'This browser is not supported' }),
+      ui.el('p', { class: 'gate-lead', text: store.unsupportedMessage() }),
+      ui.el('div', { class: 'gate-note', text:
+        'ABF Tracker keeps your data in a folder you pick. That needs the File System Access API, ' +
+        'which only Edge and Chrome provide. Nothing is installed either way.' })
+    ]);
+  }
+
+  function showConnect(errorMessage) {
+    gate([
+      ui.el('h1', { text: 'Connect your data folder' }),
+      ui.el('p', { class: 'gate-lead', text:
+        'Pick the folder that holds abf_data.json. It can be on this PC or on a network drive. ' +
+        'An empty folder is set up for you.' }),
+      errorMessage ? ui.el('p', { class: 'error', text: errorMessage }) : null,
+      ui.el('div', { class: 'gate-actions' }, [
+        ui.el('button', { class: 'btn-primary', type: 'button', dataset: { action: 'connect' } },
+              [ui.icon('folder', 18), 'Choose data folder'])
+      ]),
+      ui.el('div', { class: 'gate-note', text:
+        'The folder is remembered, so next time this is one click. Daily backups are written to backups/ inside it.' })
+    ]);
+  }
+
+  function connect() {
+    store.connect().then(function () {
+      ui.toast({ message: 'Data folder connected.', kind: 'success' });
+      afterLoad();
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return; // the user closed the picker
+      console.error('ABF: connect failed', e);
+      ui.toastError(e.message || 'Could not open that folder.', e);
+      showConnect(e.message);
+    });
+  }
+
+  /** After a successful load: pick a user, then show the shell. */
+  function afterLoad() {
+    var remembered = store.rememberedUserId();
+    if (remembered) {
+      try {
+        store.setCurrentUser(remembered);
+        applyTheme(readTheme(remembered));   // their theme, not the default one
+        return openShell();
+      } catch (e) { /* user was removed or deactivated - ask again */ }
+    }
+    showUserPicker();
+  }
+
+  function showUserPicker() {
+    var users = (store.data().users || []).filter(function (u) { return u.active; });
+    gate([
+      ui.el('h1', { text: 'Who is working?' }),
+      ui.el('p', { class: 'gate-lead', text:
+        'Your name is shown top right and recorded in every audit entry. No password.' }),
+      ui.el('div', { class: 'user-list' }, users.map(function (u) {
+        return ui.el('button', { class: 'user-pick', type: 'button', dataset: { action: 'set-user', userId: u.id } }, [
+          ui.el('span', { class: 'user-avatar', text: ui.initials(u.name) }),
+          ui.el('span', { text: u.name }),
+          u.is_admin ? ui.el('span', { class: 'role', text: 'Admin' }) : null
+        ]);
+      })),
+      ui.el('div', { class: 'gate-note', text: 'More users are added in Settings.' })
+    ]);
+  }
+
+  function setUser(userId) {
+    try {
+      store.setCurrentUser(userId);
+      applyTheme(readTheme(userId));
+      openShell();
+    } catch (e) {
+      ui.toastError(e.message, e);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Shell
+   * ------------------------------------------------------------------ */
+
+  function openShell() {
+    document.getElementById('gate').hidden = true;
+    document.getElementById('shell').hidden = false;
+    paintUser();
+    paintFooter();
+    startTimers();
+    route();
+  }
+
+  /** Icons and labels that never change. */
+  function paintStaticChrome() {
+    ui.mount(document.getElementById('brandMark'), ui.icon('logo', 20));
+    ui.mount(document.getElementById('searchIcon'), ui.icon('search', 16));
+    ui.mount(document.getElementById('saveStateBtn'), ui.icon('save', 18));
+
+    ROUTES.forEach(function (name) {
+      var a = document.querySelector('.nav-item[data-route="' + name + '"]');
+      if (!a) return;
+      ui.mount(a, [
+        ui.icon(name, 18),
+        ui.el('span', { class: 'nav-label', text: NAV_LABEL[name] }),
+        ui.el('span', { class: 'nav-badge', hidden: true })
+      ]);
+    });
+  }
+
+  function paintUser() {
+    var u = store.currentUser();
+    if (!u) return;
+    document.getElementById('userAvatar').textContent = ui.initials(u.name);
+    document.getElementById('userName').textContent = u.name;
+    var btn = document.getElementById('themeBtn');
+    ui.mount(btn, ui.icon(THEME_ICON[app.theme], 18));
+    btn.title = 'Theme: ' + THEME_LABEL[app.theme] + ' (click to change)';
+  }
+
+  function paintFooter() {
+    var s = store.status();
+    document.getElementById('saveStateBtn').hidden = !s.pendingSave;
+    ui.mount(document.getElementById('navFolder'), [ui.icon('folder', 12), 'Data folder connected']);
+    document.getElementById('navRev').textContent = 'Revision ' + s.revision;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Theme (remembered per user, spec §16)
+   * ------------------------------------------------------------------ */
+
+  function themeKey(userId) { return 'abf.theme.' + (userId || 'default'); }
+
+  function readTheme(userId) {
+    try {
+      var v = localStorage.getItem(themeKey(userId));
+      if (THEMES.indexOf(v) !== -1) return v;
+      if (!userId && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+    } catch (e) { /* private mode */ }
+    return 'light';
+  }
+
+  function applyTheme(theme) {
+    app.theme = (THEMES.indexOf(theme) === -1) ? 'light' : theme;
+    document.documentElement.setAttribute('data-theme', app.theme);
+  }
+
+  function cycleTheme() {
+    var next = THEMES[(THEMES.indexOf(app.theme) + 1) % THEMES.length];
+    applyTheme(next);
+    var s = store.status();
+    try { localStorage.setItem(themeKey(s.currentUserId), next); } catch (e) { /* private mode */ }
+    paintUser();
+    ui.toast({ message: 'Theme: ' + THEME_LABEL[next], timeout_ms: 1500 });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Router
+   * ------------------------------------------------------------------ */
+
+  function parseHash() {
+    var raw = (location.hash || '').replace(/^#\/?/, '');
+    var parts = raw.split('?');
+    var segments = (parts[0] || '').split('/');
+    var name = segments[0] || '';
+    var subpath = segments.slice(1).join('/') || '';
+    var q = '';
+    if (parts[1]) {
+      var m = /(?:^|&)q=([^&]*)/.exec(parts[1]);
+      if (m) q = decodeURIComponent(m[1]);
+    }
+    return { route: ROUTES.indexOf(name) === -1 ? 'dashboard' : name, subpath: subpath, query: q };
+  }
+
+  function route() {
+    if (!store.status().loaded) return;
+    var parsed = parseHash();
+    app.route = parsed.route;
+    app.query = parsed.query;
+    app.subpath = parsed.subpath || '';
+
+    document.querySelectorAll('.nav-item').forEach(function (a) {
+      a.classList.toggle('active', a.dataset.route === app.route);
+      if (a.dataset.route === app.route) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+
+    var main = document.getElementById('main');
+    ui.clear(main);
+    var view = window.ABF.views[app.route];
+    app.currentView = view || null;
+
+    if (!view) {
+      main.appendChild(ui.emptyState({ icon: 'alert', title: 'Unknown page',
+        text: 'That address does not exist. Use the navigation on the left.' }));
+      return;
+    }
+
+    try {
+      view.render(main, { query: app.query, subpath: app.subpath });
+    } catch (e) {
+      console.error('ABF: view "' + app.route + '" failed to render', e);
+      ui.clear(main).appendChild(ui.emptyState({
+        icon: 'alert', title: 'This page could not be shown',
+        text: e.message || 'Unexpected error. The details are in the browser console (F12).'
+      }));
+      ui.toastError('The ' + NAV_LABEL[app.route] + ' page failed to load.', e);
+    }
+
+    main.focus();
+    paintAlertBanner();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Alert banner and nav badges (spec §10)
+   * ------------------------------------------------------------------ */
+
+  /** Count pairs by status. A pair takes the worst of its two rolls. */
+  function statusCounts() {
+    var counts = { ok: 0, warning: 0, critical: 0, blocked: 0, low_length: 0, active: 0 };
+    var data = store.data();
+    if (!data) return counts;
+    var settings = store.settingsObject();
+    var now = Date.now();
+
+    data.roll_pairs.forEach(function (pair) {
+      if (pair.archived) return;
+      counts.active++;
+      var profile = store.profileForGrade(pair.grade_id);
+      if (!profile) return;
+      var rollStatuses = [];
+      var low = false;
+
+      store.rollsOfPair(pair.id).forEach(function (roll) {
+        var periods = store.periodsOfRoll(roll.id);
+        var pct = domain.floorLifePct(periods, profile, now);
+        var len = domain.remainingLengthM({
+          initial_length_m: roll.initial_length_m,
+          measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
+          runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
+          position: roll.position, settings: settings
+        });
+        var st = domain.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: settings });
+        if (st.low_length) low = true;
+        rollStatuses.push(st);
+      });
+
+      var worst = domain.worstStatus(rollStatuses);
+      if (worst === 'expired') worst = 'blocked';
+      if (counts[worst] !== undefined) counts[worst]++;
+      if (low) counts.low_length++;
+    });
+    return counts;
+  }
+
+  function paintAlertBanner() {
+    var banner = document.getElementById('alertBanner');
+    var counts;
+    try { counts = statusCounts(); }
+    catch (e) { console.error('ABF: could not compute alert counts', e); banner.hidden = true; return; }
+
+    var urgent = counts.warning + counts.critical + counts.blocked + counts.low_length;
+    setNavBadge('pairs', counts.critical + counts.blocked, 'critical');
+    maybeNotify(counts);
+
+    if (!counts.active) { banner.hidden = true; return; }
+
+    if (!urgent) {
+      banner.hidden = false;
+      ui.mount(banner, [
+        ui.el('span', { class: 'chip ok', text: 'All OK' }),
+        ui.el('span', { text: counts.active + ' active pair' + (counts.active === 1 ? '' : 's') +
+                              ', none needing attention.' })
+      ]);
+      return;
+    }
+
+    var chips = [];
+    if (counts.blocked) chips.push(ui.el('span', { class: 'chip blocked', text: counts.blocked + ' blocked' }));
+    if (counts.critical) chips.push(ui.el('span', { class: 'chip critical', text: counts.critical + ' critical' }));
+    if (counts.warning) chips.push(ui.el('span', { class: 'chip warning', text: counts.warning + ' warning' }));
+    if (counts.low_length) chips.push(ui.el('span', { class: 'chip neutral', text: counts.low_length + ' low length' }));
+
+    banner.hidden = false;
+    ui.mount(banner, [
+      ui.icon('alert', 16),
+      ui.el('div', { class: 'counts' }, chips),
+      ui.el('div', { class: 'spacer' }),
+      ui.el('a', { class: 'btn', href: '#/pairs', text: 'Open Roll Pairs' })
+    ]);
+  }
+
+  function setNavBadge(routeName, count, kind) {
+    var a = document.querySelector('.nav-item[data-route="' + routeName + '"] .nav-badge');
+    if (!a) return;
+    a.textContent = count ? String(count) : '';
+    a.className = 'nav-badge ' + (kind || '');
+    a.hidden = !count;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Search (spec §16) - pairs, lots and PET2EDGE, not just pairs
+   * ------------------------------------------------------------------ */
+
+  function wireSearch() {
+    var box = document.getElementById('search');
+    if (!box) return;
+    var results = ui.el('div', { class: 'search-results', hidden: true });
+    box.parentNode.appendChild(results);
+
+    function hide() { results.hidden = true; }
+
+    function matches(query) {
+      var data = store.data();
+      if (!data) return [];
+      var q = query.toLowerCase();
+      var out = [];
+
+      data.roll_pairs.forEach(function (pair) {
+        if (out.length > 30) return;
+        var lots = store.rollsOfPair(pair.id).map(function (r) { return r.supplier_lot_no; });
+        var hay = (pair.id + ' ' + lots.join(' ') + ' ' + store.gradeLabel(pair)).toLowerCase();
+        if (hay.indexOf(q) === -1) return;
+        out.push({ kind: 'Pair', label: store.pairLotLabel(pair),
+                   sub: store.gradeLabel(pair) + '  ·  ' + pair.id,
+                   href: '#/pairs/' + encodeURIComponent(pair.id) });
+      });
+
+      data.substrate_lots.forEach(function (lot) {
+        if (out.length > 30) return;
+        var hay = (lot.name + ' ' + (lot.description || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return;
+        out.push({ kind: 'Lot', label: lot.name, sub: lot.description || 'Substrate lot',
+                   href: '#/lots/' + encodeURIComponent(lot.id) });
+        out.push({ kind: 'PET2EDGE', label: lot.name, sub: 'Film centering for this lot',
+                   href: '#/pet2edge/' + encodeURIComponent(lot.id) });
+      });
+
+      return out.slice(0, 8);
+    }
+
+    function draw() {
+      var q = box.value.trim();
+      if (q.length < 2) return hide();
+      var found = matches(q);
+      if (!found.length) {
+        ui.mount(results, ui.el('div', { class: 'search-empty', text: 'Nothing matches "' + q + '"' }));
+        results.hidden = false;
+        return;
+      }
+      ui.mount(results, found.map(function (m) {
+        return ui.el('a', { class: 'search-hit', href: m.href, onclick: hide }, [
+          ui.el('span', { class: 'search-kind', text: m.kind }),
+          ui.el('span', { class: 'search-label', text: m.label }),
+          ui.el('span', { class: 'search-sub', text: m.sub })
+        ]);
+      }));
+      results.hidden = false;
+    }
+
+    box.addEventListener('input', draw);
+    box.addEventListener('focus', draw);
+    box.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { hide(); return; }
+      if (ev.key !== 'Enter') return;
+      var first = results.querySelector('.search-hit');
+      if (first && !results.hidden) { location.hash = first.getAttribute('href'); hide(); return; }
+      var q = box.value.trim();
+      location.hash = '#/pairs' + (q ? '?q=' + encodeURIComponent(q) : '');
+    });
+    document.addEventListener('click', function (ev) {
+      if (!ev.target.closest('.search')) hide();
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Optional browser notifications (spec §10)
+   * ------------------------------------------------------------------ */
+
+  var lastNotified = '';
+
+  /** Notify once per change, and only while the tab is open and allowed. */
+  function maybeNotify(counts) {
+    if (!store.getSetting('browser_notifications')) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+
+    var urgent = counts.critical + counts.blocked;
+    if (!urgent) { lastNotified = ''; return; }
+    var key = counts.critical + '/' + counts.blocked;
+    if (key === lastNotified) return;
+    lastNotified = key;
+
+    try {
+      new Notification('ABF Tracker', {
+        body: counts.blocked + ' blocked, ' + counts.critical + ' critical roll pair(s).',
+        tag: 'abf-status'
+      });
+    } catch (e) {
+      console.error('ABF: notification failed', e);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Timers: 1 s live ticker, 30 s revision check (spec §10)
+   * ------------------------------------------------------------------ */
+
+  function startTimers() {
+    if (app.tickTimer) clearInterval(app.tickTimer);
+    if (app.revisionTimer) clearInterval(app.revisionTimer);
+
+    app.tickTimer = setInterval(function () {
+      if (document.hidden) return;
+      if (app.currentView && typeof app.currentView.tick === 'function') {
+        try { app.currentView.tick(); }
+        catch (e) { console.error('ABF: ticker failed', e); }
+      }
+    }, 1000);
+
+    app.revisionTimer = setInterval(checkRevision, 30000);
+  }
+
+  function checkRevision() {
+    if (document.hidden) return;
+    store.checkForExternalChange().then(function (change) {
+      var banner = document.getElementById('conflictBanner');
+      if (!change) { banner.hidden = true; return; }
+      banner.hidden = false;
+      ui.mount(banner, [
+        ui.icon('alert', 16),
+        ui.el('span', { text: 'Data was changed by ' + (change.saved_by || 'someone else') +
+                              ' at ' + ui.formatTs(change.saved_ts) + '.' }),
+        ui.el('div', { class: 'spacer' }),
+        ui.el('button', { class: 'btn', type: 'button', dataset: { action: 'reload-data' } },
+              [ui.icon('refresh', 16), 'Reload'])
+      ]);
+    });
+  }
+
+  function reloadData() {
+    // Reloading throws away whatever is still unsaved, so never do it silently
+    // when a save has failed (spec §15).
+    if (store.status().pendingSave) {
+      return ui.confirm({
+        title: 'Discard the unsaved change?',
+        message: 'A change could not be saved and is still only in memory. ' +
+                 'Reloading takes the file from disk and loses it. ' +
+                 'Download it first if you need it.',
+        confirmLabel: 'Reload and lose it', danger: true
+      }).then(function (ok) { if (ok) doReload(); });
+    }
+    doReload();
+  }
+
+  function doReload() {
+    store.load().then(function () {
+      document.getElementById('conflictBanner').hidden = true;
+      paintFooter();
+      route();
+      ui.toast({ message: 'Data reloaded.', kind: 'success' });
+    }).catch(function (e) {
+      ui.toastError('Could not reload the data file: ' + e.message, e);
+    });
+  }
+
+  /** Called by store consumers after a failed save, to show the recovery toast. */
+  function reportSaveFailure(error) {
+    document.getElementById('saveStateBtn').hidden = false;
+    ui.toast({
+      message: error.code === 'revision_conflict'
+        ? error.message
+        : 'The change could not be saved: ' + error.message,
+      kind: 'error',
+      actions: [
+        { label: 'Retry', onClick: function () {
+            store.retrySave().then(function () {
+              document.getElementById('saveStateBtn').hidden = true;
+              paintFooter();
+              ui.toast({ message: 'Saved.', kind: 'success' });
+            }).catch(function (e2) { reportSaveFailure(e2); });
+          } },
+        { label: 'Download as file', onClick: function () { store.downloadAsFile(); } }
+      ]
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Global events - delegation only, no inline handlers
+   * ------------------------------------------------------------------ */
+
+  var ACTIONS = {
+    'connect': connect,
+    'set-user': function (el2) { setUser(el2.dataset.userId); },
+    'pick-user': showUserPicker,
+    'cycle-theme': cycleTheme,
+    'reload-data': reloadData,
+    'save-state': function () {
+      var e = store.status().lastError;
+      if (e) reportSaveFailure(e);
+    }
+  };
+
+  function wireGlobalEvents() {
+    document.addEventListener('click', function (ev) {
+      var target = ev.target.closest('[data-action]');
+      if (!target) return;
+      var fn = ACTIONS[target.dataset.action];
+      if (!fn) return;
+      ev.preventDefault();
+      fn(target, ev);
+    });
+
+    window.addEventListener('hashchange', route);
+
+    document.addEventListener('keydown', function (ev) {
+      // "/" focuses search unless the user is already typing somewhere
+      var tag = (ev.target.tagName || '').toLowerCase();
+      var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target.isContentEditable;
+      if (ev.key === '/' && !typing && !ev.ctrlKey && !ev.metaKey) {
+        var box = document.getElementById('search');
+        if (box) { ev.preventDefault(); box.focus(); box.select(); }
+      }
+      if (ev.key === 'Escape' && ev.target.id === 'search') {
+        ev.target.value = '';
+        ev.target.blur();
+      }
+    });
+
+    wireSearch();
+
+    // A failed save must never be silent (spec §15).
+    window.addEventListener('abf:save-failed', function (ev) {
+      if (ev.detail) reportSaveFailure(ev.detail);
+    });
+
+    window.addEventListener('error', function (ev) {
+      console.error('ABF: uncaught error', ev.error || ev.message);
+      ui.toast({ kind: 'error', message: 'Something went wrong. The details are in the console (F12).' });
+    });
+
+    window.addEventListener('unhandledrejection', function (ev) {
+      console.error('ABF: unhandled promise rejection', ev.reason);
+      var message = (ev.reason && ev.reason.message) ? ev.reason.message : 'An action did not finish.';
+      ui.toast({ kind: 'error', message: message });
+    });
+  }
+
+  return {
+    boot: boot,
+    route: route,
+    reloadData: reloadData,
+    reportSaveFailure: reportSaveFailure,
+    paintAlertBanner: paintAlertBanner,
+    paintFooter: paintFooter,
+    statusCounts: statusCounts,
+    state: app
+  };
+})();
+
+document.addEventListener('DOMContentLoaded', function () { window.ABF.app.boot(); });

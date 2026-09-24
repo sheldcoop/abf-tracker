@@ -1,0 +1,237 @@
+# ABF Tracker v2
+
+Floor-life, length and PET2EDGE tracking for ABF film roll pairs, for the R&D
+lamination line.
+
+Zero install: copy the folder, double-click `index.html`. No server, no build
+step, no internet. Your data lives in a JSON file in a folder you pick, not in
+the browser cache.
+
+---
+
+## Getting started
+
+1. Copy the whole `ABF-Tracker` folder wherever you want it (a network share is fine).
+2. Open **`index.html`** in **Microsoft Edge or Google Chrome**.
+   Firefox and Safari cannot work: the app needs the File System Access API to
+   write to a folder you choose. You get a clear message if you try.
+3. Click **Choose data folder** and pick the folder that holds `abf_data.json`.
+   An empty folder is set up for you with sensible defaults.
+4. Pick your name. That is the whole login; the name is recorded in every audit entry.
+
+Next time, the folder is remembered and it is one click to reconnect.
+
+### First-run defaults
+
+| | |
+|---|---|
+| User | Prince Khurana (admin) |
+| Lifetime profiles | **Standard (Arrhenius)** — official · **Supplier** — engineering estimate |
+| Projects | C4F (Chiplet4Future), SHIFT, HORUS |
+| Build-ups | BU-01 … BU-05, TEST, DOE, OPT |
+| Location | Fridge 1, 16 slots (4 × 4) |
+| Thresholds | Warning ≤ 25 %, Critical ≤ 10 %, low length < 5 m |
+
+Everything above is editable in **Settings**. Add users, grades, projects and
+build-ups there; new entries are saved and appear in the dropdowns next time.
+
+---
+
+## What the pages do
+
+**Dashboard** — KPI cards, the list of pairs needing attention (sorted by time
+left, updating every second), the storage map, stock by grade, metres used per
+week, and the latest PET2EDGE results.
+
+**Roll Pairs** — register a pair, move it between freezer / fridge / room
+(both rolls or one), tick the thaw penalty when it leaves the freezer, correct
+or void history entries, archive and restore. The big number is **real time
+left at the current condition**, with room-equivalent hours underneath.
+
+**Substrate Lots** — create a lot (the name builds itself from project,
+build-up and date), record usage runs, and measure remaining length with the
+roll calculator. Imported lots keep their old name and can be given a project
+and build-up later with **Edit lot**.
+
+**PET2EDGE** — film centering per lot. Dummy Panel and Lot Output are separate
+stages. The panel is drawn to scale with the film outline, X/Y shift and skew
+in mrad, pass/fail per value, and a drift trend across lots.
+
+**Settings** (admin PIN) — users, grade families, film widths, projects,
+build-ups, lifetime profiles, thresholds, storage locations, **Health**
+(everything that looks wrong in the file), import/export, the audit log, the
+PIN, and purging archived pairs.
+
+---
+
+## Importing from the old tool
+
+In the old ABF Live Tracker, click **Backup All** to get
+`ABF_Complete_Backup_YYYY-MM-DD.csv`. Then:
+
+**Settings → Import / export → Backup CSV.**
+
+You get a report *before* anything is written: how many pairs, rolls, periods,
+lots and runs would be created, which legacy grade names map to which family
+and thickness (correct them if needed), and every anomaly found — gaps,
+overlaps, missing dates, length mismatches, thaw penalties that needed a
+fallback. Nothing is saved until you press **Confirm and import**.
+
+Anomalies are imported exactly as they are and can be corrected afterwards
+with a reason, so the import never quietly "fixes" your data.
+
+**Running the same file twice cannot duplicate anything.** Every old ID is
+remembered in `legacy_id_map` and already-imported records are skipped.
+
+---
+
+## Backups and safety
+
+- On the first save of each day a copy is written to `backups/abf_data_YYYY-MM-DD.json`
+  inside your data folder. The last 30 are kept.
+- **Settings → Import / export → Download backup** saves a copy right now.
+- Before every save the file is re-read. If someone else saved a newer version,
+  the app **stops** and offers to reload instead of overwriting their work.
+- If a save fails, the change stays in memory and you get **Retry** and
+  **Download as file**. Nothing is lost silently.
+- Records are **voided**, never deleted, and every change needs a reason.
+  The only exception is "purge archived" in Settings → Admin.
+
+To restore: copy a file out of `backups/` over `abf_data.json` and reload.
+
+---
+
+## Excel export
+
+Any list can be exported from **Settings → Import / export**, and the Roll
+Pairs and Substrate Lots pages have their own Export buttons.
+
+If `vendor/xlsx.full.min.js` is present you get a real `.xlsx` workbook with
+one sheet per table. Without it the same data is written as CSV, which Excel
+opens directly.
+
+### Optional vendor libraries
+
+Download these by hand once and put them in `vendor/`:
+
+| File | Used for |
+|---|---|
+| `xlsx.full.min.js` (SheetJS) | real .xlsx workbooks instead of CSV |
+| `chart.umd.min.js` (Chart.js) | reserved for richer charts later |
+
+The app works without both: charts are drawn as inline SVG and exports fall
+back to CSV.
+
+---
+
+## Keyboard
+
+| Key | |
+|---|---|
+| `/` | jump to search (pairs, lots and PET2EDGE) |
+| `Esc` | close a dialog, clear the search |
+| `Tab` | move through the page; the first Tab offers "Skip to content" |
+| `Enter` | in search, open Roll Pairs filtered by what you typed |
+
+Three themes — Light, Dark, High contrast — from the button next to your name.
+The choice is remembered per user.
+
+---
+
+## File layout
+
+```
+index.html              the app shell
+css/app.css             theme variables and every component
+js/domain.js            ALL business math, pure functions, no DOM
+js/store.js             data folder, load/save, revision check, backups, audit
+js/importer.js          one-time import of the old tool's backup CSV
+js/exporter.js          xlsx / CSV export
+js/ui.js                esc(), toasts, dialogs, icons, formatting
+js/app.js               router, shell, user picker, alert banner, timers
+js/views/*.js           dashboard, pairs, lots, pet2edge, settings
+tests/test.html         all tests, open it in the browser
+tests/fixture_backup.js the real backup CSV, embedded for the importer tests
+abf_data.json           your data (in the folder you picked)
+backups/                daily copies, last 30
+```
+
+Rules the code keeps to: all business math lives in `domain.js` as pure
+functions; every write goes through `store.js`, which validates, audits and
+saves; views never touch the data directly; user text never reaches
+`innerHTML`; there are no inline `onclick` handlers.
+
+---
+
+## Tests
+
+Open **`tests/test.html`** in Edge or Chrome. You should see a green
+**ALL 225 TESTS PASSED**.
+
+They cover the floor-life model (including the old tool's own numbers: 14.064 h
+in the fridge = 1 room-hour; 24 h at room under Supplier = 100 %; pair 5Y14-707
+at 23.09.2026 08:00 Vienna = 52.1 % and 87.53 room-equivalent hours), status
+thresholds, length and the calculator, PET2EDGE metrics against real measured
+lots, the schema-2 migration, and the importer against the real backup file —
+including the check that importing it twice creates nothing the second time.
+
+---
+
+## Acceptance test
+
+Twenty steps, about fifteen minutes. Run it after any change you are not sure about.
+
+**Setup**
+1. Open `tests/test.html` — green **ALL 225 TESTS PASSED**.
+2. Open `index.html` in Edge or Chrome, connect the data folder, pick your name.
+3. Check the folder now holds `abf_data.json`. Reload the page: it goes straight
+   in without asking for the folder again, in the theme you last chose.
+
+**Roll pairs**
+4. Register a pair: family `GL102`, ABF `37.5`, PET `52.33`, two supplier lots,
+   50 m, start in the Freezer. It opens on the new pair.
+5. The status card shows % floor life, real time left, and the room-equivalent
+   figure underneath. The seconds tick down.
+6. Move it to the Fridge and tick the thaw penalty. Condition History shows the
+   closed freezer period and the new fridge period carrying the penalty.
+7. Move only the Top roll to Room. A **SPLIT** badge appears.
+8. Correct a period's start time — Save is refused until you give a reason.
+9. Void a period. It greys out and the floor life changes.
+10. **Edit pair**: fix a supplier lot. **Slot**: take a free slot in Fridge 1.
+11. **Pairing → Swap Top and Bottom**. The lots swap; each keeps its own history.
+12. **Pairing → Unpair**, then **Re-pair** the two halves. No period is lost and
+    neither roll's remaining length changes.
+
+**Lots, usage, length**
+13. Create a lot: pick project `SHIFT`, build-up `BU-02` — the name builds itself.
+14. Add a usage run of 10 panels and 2 setups. Both rolls lose 7.0 m.
+15. Open the pair's **Usage & Length** tab, measure a roll with the calculator.
+    Measured vs expected is shown; the earlier length is not overwritten.
+16. Void the usage run. The metres come back.
+
+**PET2EDGE, dashboard, admin**
+17. On the lot, open the centering check. Type 8 Front values. The panel drawing,
+    the pass/fail colours, X/Y shift and skew all update as you type.
+18. Dashboard: the KPI counts match, your slot is filled on the storage map, and
+    the stock bars list your grades.
+19. Settings → **Health**: no problems listed for the pair you just made.
+    Settings → **Audit log**: every step above appears, each with its reason.
+20. Edit `abf_data.json` in another editor and save. Within 30 s the app offers
+    to reload. Check `backups/` holds today's file.
+
+## Troubleshooting
+
+**"This browser is not supported"** — use Edge or Chrome.
+
+**It asks for the folder every time** — the browser cleared its site data, or
+the app was opened from a different path. Pick the folder again.
+
+**"Data was changed by … Reload?"** — someone else saved the file. Reload to
+take their version; your unsaved change stays in memory and can be downloaded.
+
+**A number looks wrong** — check which lifetime profile drives the grade
+(Settings → Lists) and whether any period is voided (pair → Condition History).
+Floor life is always computed from the stored periods, never stored.
+
+**Nothing saves** — the folder may be read-only or the network drive offline.
+Use **Download as file** in the error toast and copy the file back by hand.

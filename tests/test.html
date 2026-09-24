@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABF Tracker v2 - domain tests</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --fg: #1c2530; --muted: #5b6b7c; --line: #dde3ea;
+    --ok: #1b7f4b; --ok-bg: #e8f5ed; --fail: #b3261e; --fail-bg: #fdeceb; --card: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 16px; }
+  #summary { padding: 16px; border-radius: 6px; font-size: 18px; font-weight: 700;
+             margin-bottom: 16px; border: 1px solid var(--line); }
+  #summary.pass { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+  #summary.fail { background: var(--fail-bg); color: var(--fail); border-color: var(--fail); }
+  .group { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+           margin-bottom: 12px; overflow: hidden; }
+  .group > h2 { font-size: 14px; margin: 0; padding: 10px 14px; background: #eef2f7;
+                border-bottom: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+  td.res { width: 60px; font-weight: 700; }
+  tr.ok td.res { color: var(--ok); }
+  tr.fail td.res { color: var(--fail); }
+  tr.fail { background: var(--fail-bg); }
+  td.detail { color: var(--muted); font-family: ui-monospace, Consolas, monospace;
+              font-size: 12px; white-space: pre-wrap; }
+  .num { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>ABF Tracker v2 &mdash; domain.js tests</h1>
+<div class="sub">Open this file directly in Edge or Chrome. No server, no build step.</div>
+<div id="summary">running&hellip;</div>
+<div id="out"></div>
+
+<script src="../js/domain.js"></script>
+<script src="../js/store.js"></script>
+<script src="../js/importer.js"></script>
+<script src="fixture_backup.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.ABF.domain;
+
+  /* ---------------- tiny test runner ---------------- */
+  var groups = [], current = null, passed = 0, failed = 0;
+
+  function group(name) { current = { name: name, rows: [] }; groups.push(current); }
+
+  function record(ok, name, detail) {
+    if (ok) passed++; else failed++;
+    current.rows.push({ ok: ok, name: name, detail: detail || '' });
+  }
+
+  function eq(name, actual, expected) {
+    var ok = actual === expected;
+    record(ok, name, ok ? '' : 'expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+  }
+
+  /** Numeric compare to a fixed number of decimals. */
+  function near(name, actual, expected, decimals) {
+    var d = (decimals === undefined) ? 6 : decimals;
+    var tol = Math.pow(10, -d) / 2;
+    var ok = typeof actual === 'number' && isFinite(actual) && Math.abs(actual - expected) < tol;
+    record(ok, name, ok ? '' : 'expected ' + expected + ' (±' + tol + '), got ' + actual);
+  }
+
+  function throws(name, fn) {
+    var threw = false;
+    try { fn(); } catch (e) { threw = true; }
+    record(threw, name, threw ? '' : 'expected a thrown error, got none');
+  }
+
+  /* ---------------- shared fixtures ---------------- */
+
+  // Seed profiles, spec §4. Values are the old tool's, do not change them here.
+  var STANDARD = {
+    name: 'Standard (Arrhenius)',
+    room_max_h: 168, fridge_max_h: 2362.8, freezer_max_h: 21900,
+    thaw_penalty_room_h: 4, is_official: true
+  };
+  var SUPPLIER = {
+    name: 'Supplier',
+    room_max_h: 24, fridge_max_h: 337.5, freezer_max_h: 4320,
+    thaw_penalty_room_h: 4, is_official: false
+  };
+
+  var SETTINGS = {
+    status_warning_pct: 25, status_critical_pct: 10,
+    low_length_warning_m: 5, min_usable_length_m: 0,
+    m_per_panel: 0.5, m_per_setup: 1.0,
+    pet_target_tb_mm: 13, pet_target_lr_mm: 11, pet_default_tol_mm: 2,
+    pet_panel_width_mm: 510, pet_panel_height_mm: 515, pet_back_mirrored: false,
+    calc_core_id_mm: 83.8
+  };
+
+  function at(iso) { return Date.parse(iso); }
+
+  /* ================= 1. helpers ================= */
+  group('Helpers and units');
+
+  eq('toMs accepts epoch ms', D.toMs(1789495320000), 1789495320000);
+  eq('toMs accepts a UTC ISO string', D.toMs('2026-09-16T05:57:25.824Z'), 1789538245824);
+  eq('toMs returns null for empty input', D.toMs(''), null);
+  near('hoursBetween counts real hours', D.hoursBetween('2026-09-23T00:00:00Z', '2026-09-23T13:30:00Z'), 13.5, 9);
+  near('hoursBetween clamps a reversed span to 0', D.hoursBetween('2026-09-23T10:00:00Z', '2026-09-23T08:00:00Z'), 0, 9);
+  eq('maxHoursFor reads the profile', D.maxHoursFor(STANDARD, 'freezer'), 21900);
+  throws('maxHoursFor rejects a missing condition', function () { D.maxHoursFor(STANDARD, 'oven'); });
+
+  /* ================= 2. floor life ================= */
+  group('Floor life (spec §4 and §17 reference numbers)');
+
+  // §17: 14.064 h in the fridge under Standard = 1 room-hour consumed.
+  var fridge14 = [{ condition: 'fridge', start_ts: '2026-01-01T00:00:00Z',
+                    end_ts: '2026-01-01T14:03:50.400Z', thaw_penalty: 0 }];
+  var f1 = D.consumedFraction(fridge14, STANDARD, at('2026-01-02T00:00:00Z'));
+  near('14.064 h fridge = 1 room-hour consumed', f1.fraction * STANDARD.room_max_h, 1, 3);
+
+  // §17: 24 h at room under Supplier = 100 % consumed.
+  var room24 = [{ condition: 'room', start_ts: '2026-01-01T00:00:00Z',
+                  end_ts: '2026-01-02T00:00:00Z', thaw_penalty: 0 }];
+  near('24 h room under Supplier = 100 % consumed',
+       D.consumedFraction(room24, SUPPLIER, at('2026-01-03T00:00:00Z')).fraction, 1, 9);
+  near('...so 0 % floor life is left', D.floorLifePct(room24, SUPPLIER, at('2026-01-03T00:00:00Z')), 0, 9);
+
+  // §17: pair 5Y14-707 at 23.09.2026 08:00 Vienna (= 06:00 UTC) under Standard.
+  // Periods are the real backup rows for this roll, with the thaw penalty
+  // stored as a count on the fridge period that starts at the freezer exit.
+  var NOW_VIENNA_0800 = at('2026-09-23T06:00:00Z');
+  var pair5Y14 = [
+    { condition: 'freezer', start_ts: 1767250860000, end_ts: 1789390800000, thaw_penalty: 0 },
+    { condition: 'fridge',  start_ts: 1789390800000, end_ts: 1789439400000, thaw_penalty: 1 },
+    { condition: 'room',    start_ts: 1789439400000, end_ts: 1789495320000, thaw_penalty: 0 },
+    { condition: 'fridge',  start_ts: 1789495320000, end_ts: null,          thaw_penalty: 0 }
+  ];
+  near('5Y14-707 floor life = 52.1 %', D.floorLifePct(pair5Y14, STANDARD, NOW_VIENNA_0800), 52.10, 2);
+  near('5Y14-707 room-equivalent h left = 87.53',
+       D.roomEquivalentHLeft(pair5Y14, STANDARD, NOW_VIENNA_0800), 87.53, 2);
+  near('5Y14-707 real h left in the fridge',
+       D.timeLeftAtConditionH(pair5Y14, STANDARD, 'fridge', NOW_VIENNA_0800), 1231.086723, 6);
+
+  var br = D.consumedFraction(pair5Y14, STANDARD, NOW_VIENNA_0800);
+  eq('one thaw penalty is counted', br.penalty_count, 1);
+  near('the penalty costs 4 real room-hours', br.penalty_room_h, 4, 9);
+  near('freezer hours are summed', br.hours_by_condition.freezer, 6149.983333333334, 6);
+  eq('the open period is detected', br.has_open_period, true);
+  eq('currentCondition reads the open period', D.currentCondition(pair5Y14), 'fridge');
+
+  // A freezer roll shows thousands of hours - the display change vs the old tool.
+  var freshFreezer = [{ condition: 'freezer', start_ts: '2026-09-23T06:00:00Z', end_ts: null, thaw_penalty: 0 }];
+  near('a fresh freezer roll has the full 21900 h left',
+       D.timeLeftAtConditionH(freshFreezer, STANDARD, 'freezer', NOW_VIENNA_0800), 21900, 6);
+  near('...and only 168 room-equivalent h',
+       D.roomEquivalentHLeft(freshFreezer, STANDARD, NOW_VIENNA_0800), 168, 6);
+
+  // Voided periods are skipped entirely.
+  var withVoid = [
+    { condition: 'room', start_ts: '2026-01-01T00:00:00Z', end_ts: '2026-01-02T00:00:00Z', thaw_penalty: 0 },
+    { condition: 'room', start_ts: '2026-01-02T00:00:00Z', end_ts: '2026-01-03T00:00:00Z', thaw_penalty: 2, voided: true }
+  ];
+  near('voided periods and their penalties are skipped',
+       D.consumedFraction(withVoid, STANDARD, at('2026-01-04T00:00:00Z')).fraction, 24 / 168, 9);
+
+  near('floor life never goes below 0 %',
+       D.floorLifePct([{ condition: 'room', start_ts: '2026-01-01T00:00:00Z',
+                         end_ts: '2026-03-01T00:00:00Z', thaw_penalty: 0 }], STANDARD, at('2026-04-01T00:00:00Z')), 0, 9);
+
+  // Legacy data may carry 2 penalties on one period (spec §4).
+  near('a legacy count of 2 penalties = 8 room-hours',
+       D.consumedFraction([{ condition: 'fridge', start_ts: '2026-01-01T00:00:00Z',
+                             end_ts: '2026-01-01T00:00:00Z', thaw_penalty: 2 }],
+                          STANDARD, at('2026-01-02T00:00:00Z')).penalty_room_h, 8, 9);
+
+  /* ================= 3. status ================= */
+  group('Status thresholds (spec §4)');
+
+  function st(pct, len) { return D.statusFor({ floor_life_pct: pct, remaining_length_m: len, settings: SETTINGS }); }
+
+  eq('60 % is OK', st(60, 20).status, 'ok');
+  eq('25.1 % is still OK', st(25.1, 20).status, 'ok');
+  eq('25 % is Warning', st(25, 20).status, 'warning');
+  eq('10.1 % is Warning', st(10.1, 20).status, 'warning');
+  eq('10 % is Critical', st(10, 20).status, 'critical');
+  eq('0.1 % is Critical', st(0.1, 20).status, 'critical');
+  eq('0 % is Blocked', st(0, 20).status, 'blocked');
+  eq('...and flagged as expired', st(0, 20).expired, true);
+  eq('short length blocks a healthy roll', st(60, -0.5).status, 'blocked');
+  eq('...flagged as blocked by length', st(60, -0.5).blocked_by_length, true);
+  eq('2 m is a low-length warning only', st(60, 2).low_length, true);
+  eq('...and is not blocked at min 0 m', st(60, 2).blocked, false);
+  eq('a pair takes the worst of its two rolls',
+     D.worstStatus([st(60, 20), st(5, 20)]), 'critical');
+  eq('worstStatus accepts plain names', D.worstStatus(['ok', 'blocked', 'warning']), 'blocked');
+
+  /* ================= 4. length ================= */
+  group('Usage and remaining length (spec §8)');
+
+  near('11 panels + 3 setups = 8.5 m',
+       D.lengthUsedForRunM({ panels: 11, setups: 3, m_per_panel: 0.5, m_per_setup: 1.0 }), 8.5, 9);
+  near('the factors stored on the run win over the defaults',
+       D.lengthUsedForRunM({ panels: 10, setups: 2, m_per_panel: 0.4, m_per_setup: 2.0 }), 8, 9);
+
+  eq('a both-rolls run affects the Top roll', D.runAffectsRoll({ rolls_affected: 'both' }, 'T'), true);
+  eq('a Top-only run does not affect the Bottom roll', D.runAffectsRoll({ rolls_affected: 'T' }, 'B'), false);
+
+  var runs = [
+    { run_ts: '2026-09-01T08:00:00Z', rolls_affected: 'both', length_used_m: 8.5 },
+    { run_ts: '2026-09-05T08:00:00Z', rolls_affected: 'T', length_used_m: 4.0 },
+    { run_ts: '2026-09-06T08:00:00Z', rolls_affected: 'both', length_used_m: 2.0, voided: true }
+  ];
+  var topLen = D.remainingLengthM({ initial_length_m: 50, measurements: [], runs: runs, position: 'T', settings: SETTINGS });
+  near('Top roll: 50 − 8.5 − 4 = 37.5 m', topLen.remaining_m, 37.5, 9);
+  var botLen = D.remainingLengthM({ initial_length_m: 50, measurements: [], runs: runs, position: 'B', settings: SETTINGS });
+  near('Bottom roll is not hit by the Top-only run', botLen.remaining_m, 41.5, 9);
+  eq('voided runs are skipped', botLen.used_since_base_m, 8.5);
+
+  // A measurement becomes the new base; runs before it are already included.
+  var measured = D.remainingLengthM({
+    initial_length_m: 50,
+    measurements: [{ ts: '2026-09-03T08:00:00Z', measured_length_m: 40, voided: false }],
+    runs: runs, position: 'T', settings: SETTINGS
+  });
+  near('the newest measurement is the new base', measured.base_m, 40, 9);
+  near('only runs after it are deducted: 40 − 4 = 36 m', measured.remaining_m, 36, 9);
+
+  // Spec §8: negative is displayed as 0 m but kept raw for the flag.
+  var neg = D.remainingLengthM({ initial_length_m: 18.58391956413262, measurements: [], runs:
+    [{ run_ts: '2026-06-26T10:35:07Z', rolls_affected: 'both', length_used_m: 19 }],
+    position: 'T', settings: SETTINGS });
+  near('AR6430-401 goes negative: raw −0.42 m', neg.raw_m, -0.41608043586738, 9);
+  near('...displayed as 0 m', neg.remaining_m, 0, 9);
+  eq('...and flagged', neg.is_negative, true);
+
+  /* ================= 5. calculator ================= */
+  group('Roll-length calculator (spec §8)');
+
+  near('10 mm radial, defaults 83.8 / 20 / 52.33 = 40.741240 m',
+       D.calcRollLengthM({ radial_thickness_mm: 10, core_id_mm: 83.8, abf_um: 20, pet_um: 52.33 }), 40.741240, 6);
+  near('5.5 mm radial = 21.332687 m',
+       D.calcRollLengthM({ radial_thickness_mm: 5.5, core_id_mm: 83.8, abf_um: 20, pet_um: 52.33 }), 21.332687, 6);
+  near('a thicker film gives fewer metres',
+       D.calcRollLengthM({ radial_thickness_mm: 10, core_id_mm: 83.8, abf_um: 40, pet_um: 52.33 }), 31.916104, 6);
+  throws('a zero radial thickness is rejected', function () {
+    D.calcRollLengthM({ radial_thickness_mm: 0, core_id_mm: 83.8, abf_um: 20, pet_um: 52.33 });
+  });
+  throws('a missing core ID is rejected', function () {
+    D.calcRollLengthM({ radial_thickness_mm: 10, abf_um: 20, pet_um: 52.33 });
+  });
+
+  /* ================= 6. PET2EDGE ================= */
+  group('PET2EDGE centering (spec §9)');
+
+  // Real lot 607000019448 BU3, Front, with the bottom-corner swap already
+  // applied as the importer will do it (BL/BR are stored as [L/R, T/B]).
+  var front = {
+    TL: { tb: 12.37, lr: 10.93 },
+    TR: { tb: 12.39, lr: 11.96 },
+    BL: { tb: 13.11, lr: 11.40 },
+    BR: { tb: 12.46, lr: 11.90 }
+  };
+  var m = D.pet2edgeMetrics({ values: front, side: 'front', settings: SETTINGS, tolerance_mm: 2 });
+  eq('the stage is complete', m.complete, true);
+  near('X-shift = −0.3825 mm (film shifted left)', m.x_shift_mm, -0.3825, 6);
+  near('Y-shift = −0.2025 mm (film shifted up)', m.y_shift_mm, -0.2025, 6);
+  near('vertical distance = 515 − 2×13 = 489 mm', m.v_distance_mm, 489, 9);
+  near('skew = −0.541922 mrad', m.skew_mrad, -0.541922, 6);
+  eq('all 8 values are inside a 2 mm tolerance', m.pass, true);
+  eq('8 checks are returned', m.checks.length, 8);
+
+  // Skew must not cancel: Δleft and Δright have opposite signs under rotation.
+  var rotated = {
+    TL: { tb: 13, lr: 12 }, TR: { tb: 13, lr: 10 },
+    BL: { tb: 13, lr: 10 }, BR: { tb: 13, lr: 12 }
+  };
+  var rm = D.pet2edgeMetrics({ values: rotated, side: 'front', settings: SETTINGS, tolerance_mm: 2 });
+  near('a pure rotation gives no X-shift', rm.x_shift_mm, 0, 9);
+  near('...but a real skew of 4.089980 mrad', rm.skew_mrad, 4.089980, 6);
+
+  // A pure sideways shift is the opposite case: shift, no skew.
+  var shifted = {
+    TL: { tb: 13, lr: 12 }, TR: { tb: 13, lr: 10 },
+    BL: { tb: 13, lr: 12 }, BR: { tb: 13, lr: 10 }
+  };
+  var sm = D.pet2edgeMetrics({ values: shifted, side: 'front', settings: SETTINGS, tolerance_mm: 2 });
+  near('a pure shift gives X = +1 mm', sm.x_shift_mm, 1, 9);
+  near('...and no skew', sm.skew_mrad, 0, 9);
+
+  // pet_back_mirrored swaps Left and Right on the Back side only.
+  var mirrorSettings = {};
+  for (var k in SETTINGS) mirrorSettings[k] = SETTINGS[k];
+  mirrorSettings.pet_back_mirrored = true;
+  var backPlain = D.pet2edgeMetrics({ values: front, side: 'back', settings: SETTINGS, tolerance_mm: 2 });
+  var backMirror = D.pet2edgeMetrics({ values: front, side: 'back', settings: mirrorSettings, tolerance_mm: 2 });
+  eq('mirroring is off by default', backPlain.mirrored, false);
+  near('mirroring flips the sign of X-shift', backMirror.x_shift_mm, -backPlain.x_shift_mm, 9);
+  var frontMirror = D.pet2edgeMetrics({ values: front, side: 'front', settings: mirrorSettings, tolerance_mm: 2 });
+  near('the Front side is never mirrored', frontMirror.x_shift_mm, m.x_shift_mm, 9);
+
+  // A tighter tolerance must fail a value that passed at 2 mm.
+  var tight = D.pet2edgeMetrics({ values: front, side: 'front', settings: SETTINGS, tolerance_mm: 0.5 });
+  eq('the same stage fails at 0.5 mm tolerance', tight.pass, false);
+
+  var partial = D.pet2edgeMetrics({
+    values: { TL: { tb: 12.37, lr: 10.93 }, TR: {}, BL: {}, BR: {} },
+    side: 'front', settings: SETTINGS, tolerance_mm: 2
+  });
+  eq('an incomplete stage reports complete = false', partial.complete, false);
+  eq('...and returns no metrics', partial.x_shift_mm, null);
+
+  near('L/R derived from a 488 mm film = 11 mm', D.deriveTargetLrMm(510, 488), 11, 9);
+  near('L/R derived from a 484 mm film = 13 mm', D.deriveTargetLrMm(510, 484), 13, 9);
+
+  /* ================= 7. store helpers ================= */
+  group('Store: IDs, seed data and schema (spec §14, §15)');
+
+  var S = window.ABF.store._pure;
+
+  // Pair IDs use the Europe/Vienna local date, not UTC.
+  // 31.12.2025 23:30 UTC is already 01.01.2026 in Vienna (UTC+1).
+  eq('Vienna date rolls over before UTC', S.viennaDate(Date.parse('2025-12-31T23:30:00Z')), '2026-01-01');
+  eq('summer time is handled too', S.viennaDate(Date.parse('2026-09-23T06:00:00Z')), '2026-09-23');
+
+  eq('the first pair of a day is NN = 01',
+     S.nextPairId([], Date.parse('2026-09-23T06:00:00Z')), 'ABF-260923-01');
+  eq('NN runs per day',
+     S.nextPairId([{ id: 'ABF-260923-01' }, { id: 'ABF-260923-02' }], Date.parse('2026-09-23T06:00:00Z')),
+     'ABF-260923-03');
+  eq('another day starts again at 01',
+     S.nextPairId([{ id: 'ABF-260922-07' }], Date.parse('2026-09-23T06:00:00Z')), 'ABF-260923-01');
+  eq('roll IDs add the position', S.rollId('ABF-260923-01', 'T'), 'ABF-260923-01-T');
+
+  // Seed file, spec §14.
+  var seed = S.seedData();
+  eq('the seed file starts at revision 0', seed.revision, 0);
+  eq('every collection is present', window.ABF.store.COLLECTIONS.every(function (c) {
+    return Array.isArray(seed[c]);
+  }), true);
+  eq('Prince Khurana is the seed admin', seed.users[0].is_admin, true);
+  eq('two lifetime profiles are seeded', seed.lifetime_profiles.length, 2);
+  eq('Standard is official', seed.lifetime_profiles[0].is_official, true);
+  eq('Supplier is not official', seed.lifetime_profiles[1].is_official, false);
+  near('Standard fridge = 2362.8 h', seed.lifetime_profiles[0].fridge_max_h, 2362.8, 9);
+  near('Supplier room = 24 h', seed.lifetime_profiles[1].room_max_h, 24, 9);
+  eq('the default fridge has 16 slots', seed.locations[0].rows * seed.locations[0].cols, 16);
+
+  function seedSetting(key) {
+    var row = seed.settings.filter(function (s) { return s.key === key; })[0];
+    return row ? JSON.parse(row.value_json) : undefined;
+  }
+  eq('Warning defaults to 25 %', seedSetting('status_warning_pct'), 25);
+  eq('Critical defaults to 10 %', seedSetting('status_critical_pct'), 10);
+  eq('min_usable_length_m defaults to 0', seedSetting('min_usable_length_m'), 0);
+  eq('panel height defaults to 515 mm', seedSetting('pet_panel_height_mm'), 515);
+  eq('back mirrored is off by default', seedSetting('pet_back_mirrored'), false);
+  eq('Standard is the default profile', seedSetting('default_profile_id'), 'prof_standard');
+
+  // Schema guard and file validation.
+  throws('a newer schema is refused', function () { S.migrate({ schema_version: 99 }); });
+  eq('a schema-1 file is migrated forward',
+     S.migrate({ schema_version: 1 }).schema_version, 2);
+  eq('the current schema passes through unchanged',
+     S.migrate({ schema_version: 2 }).schema_version, 2);
+  eq('a missing collection is filled in, not fatal',
+     Array.isArray(S.validateAndFill({ schema_version: 1, revision: 3 }).rolls), true);
+  throws('a file with no revision is refused', function () { S.validateAndFill({ schema_version: 1 }); });
+  eq('timestamps are stored as UTC ISO', S.toIso(1789495320000), '2026-09-15T18:02:00.000Z');
+
+  /* ================= 8. lot names and usage (M5) ================= */
+  group('Substrate lots and usage runs (spec §3, §8)');
+
+  eq('lot name is PROJECT-BUILDUP-YYMMDD-NN',
+     S.buildLotName('PRJ-5', '2-5', '2026-09-23', 1), 'PRJ-5-2-5-260923-01');
+  eq('the running number is zero-padded',
+     S.buildLotName('ABC', 'BU2', '2026-01-05', 12), 'ABC-BU2-260105-12');
+  eq('an incomplete name builds nothing', S.buildLotName('PRJ', '', '2026-09-23', 1), '');
+
+  // A run consumes Top and Bottom equally; the factors are stored on the run.
+  near('11 panels + 3 setups = 8.5 m',
+       D.lengthUsedForRunM({ panels: 11, setups: 3, m_per_panel: 0.5, m_per_setup: 1.0 }), 8.5, 9);
+
+  // Two pairs running the same lot each take the full deduction (spec §19.6).
+  var sharedRuns = [
+    { run_ts: '2026-09-01T08:00:00Z', rolls_affected: 'both', length_used_m: 8.5 }
+  ];
+  near('each pair keeps the full deduction',
+       D.remainingLengthM({ initial_length_m: 50, measurements: [], runs: sharedRuns,
+                            position: 'T', settings: SETTINGS }).remaining_m, 41.5, 9);
+
+  // Voiding a run gives the metres back.
+  var voided = [{ run_ts: '2026-09-01T08:00:00Z', rolls_affected: 'both', length_used_m: 8.5, voided: true }];
+  near('a voided run returns its metres',
+       D.remainingLengthM({ initial_length_m: 50, measurements: [], runs: voided,
+                            position: 'T', settings: SETTINGS }).remaining_m, 50, 9);
+
+  /* ================= 9. PET2EDGE regression (real lot) ================= */
+  group('PET2EDGE against real backup data (lot 607000019448 BU3)');
+
+  // Front side of the real lot, with the importer's bottom-corner swap applied:
+  // top corners are stored [T/B, L/R], bottom corners [L/R, T/B] (spec §13).
+  var realFront = {
+    TL: { tb: 12.37, lr: 10.93 }, TR: { tb: 12.39, lr: 11.96 },
+    BL: { tb: 13.11, lr: 11.40 }, BR: { tb: 12.46, lr: 11.90 }
+  };
+  var realBack = {
+    TL: { tb: 12.94, lr: 11.06 }, TR: { tb: 12.96, lr: 12.50 },
+    BL: { tb: 12.86, lr: 11.40 }, BR: { tb: 12.81, lr: 11.61 }
+  };
+  var mf = D.pet2edgeMetrics({ values: realFront, side: 'front', settings: SETTINGS, tolerance_mm: 2 });
+  var mb = D.pet2edgeMetrics({ values: realBack, side: 'back', settings: SETTINGS, tolerance_mm: 2 });
+
+  near('front X-shift', mf.x_shift_mm, -0.3825, 4);
+  near('front Y-shift', mf.y_shift_mm, -0.2025, 4);
+  near('front skew', mf.skew_mrad, -0.541922, 4);
+  eq('front passes at 2 mm', mf.pass, true);
+  near('back X-shift', mb.x_shift_mm, -0.4125, 4);
+  eq('back passes at 2 mm', mb.pass, true);
+
+  var fb = D.pet2edgeDelta(mf, mb);
+  near('front vs back dX', fb.x_shift_mm, 0.03, 4);
+
+  // An empty stage must not borrow the other stage's values (old-tool bug §20).
+  var emptyStage = D.pet2edgeMetrics({ values: {}, side: 'front', settings: SETTINGS, tolerance_mm: 2 });
+  eq('an empty stage stays incomplete', emptyStage.complete, false);
+  eq('...and has no delta against a full one', D.pet2edgeDelta(mf, emptyStage), null);
+
+  /* ================= 10. schema 2: grade family + thickness ================= */
+  group('ABF grade family and film thickness (schema 2)');
+
+  eq('legacy name splits into family and ABF thickness',
+     JSON.stringify(S.parseGradeName('ABF-GL102_37.5um')), JSON.stringify({ family: 'GL102', abf_um: 37.5 }));
+  eq('a dash and no unit works too',
+     JSON.stringify(S.parseGradeName('GXT62-27.5')), JSON.stringify({ family: 'GXT62', abf_um: 27.5 }));
+  eq('a whole-number thickness works',
+     JSON.stringify(S.parseGradeName('GL114_20um')), JSON.stringify({ family: 'GL114', abf_um: 20 }));
+  eq('a name with no number keeps its family',
+     S.parseGradeName('GL999').family, 'GL999');
+
+  // Migrating a schema-1 file: ten grade rows collapse to their families and
+  // the thickness moves onto each pair.
+  var old = {
+    schema_version: 1, revision: 4, audit_log: [],
+    abf_grades: [
+      { id: 'g1', name: 'ABF-GL102_37.5um', active: true },
+      { id: 'g2', name: 'GL102-32.5um', active: true },
+      { id: 'g3', name: 'GXT62_10um', active: true }
+    ],
+    roll_pairs: [
+      { id: 'ABF-260101-01', grade_id: 'g1' },
+      { id: 'ABF-260101-02', grade_id: 'g2' },
+      { id: 'ABF-260101-03', grade_id: 'g3' }
+    ]
+  };
+  var migrated = S.migrate_1_to_2(old);
+  eq('schema_version becomes 2', migrated.schema_version, 2);
+  eq('three grade rows collapse to two families', migrated.abf_grades.length, 2);
+  eq('the family keeps the plain name', migrated.abf_grades[0].name, 'GL102');
+  eq('both GL102 pairs share one grade row',
+     migrated.roll_pairs[0].grade_id === migrated.roll_pairs[1].grade_id, true);
+  near('...but keep their own thickness (37.5)', migrated.roll_pairs[0].abf_thickness_um, 37.5, 9);
+  near('...and 32.5', migrated.roll_pairs[1].abf_thickness_um, 32.5, 9);
+  near('PET defaults to 52.33 um', migrated.roll_pairs[0].pet_thickness_um, 52.33, 9);
+  eq('the migration is audited', migrated.audit_log.length, 1);
+
+  // The calculator uses the pair's own thickness (spec §8).
+  near('GL102 at 37.5 um, 10 mm radial',
+       D.calcRollLengthM({ radial_thickness_mm: 10, core_id_mm: 83.8, abf_um: 37.5, pet_um: 52.33 }),
+       32.804341, 6);
+
+  /* ================= 11. importer against the real backup ================= */
+  group('Import from the old tool (spec §13)');
+
+  var I = window.ABF.importer;
+  var CSV = window.ABF_FIXTURE_BACKUP_CSV;
+
+  eq('the fixture is the real backup', CSV.indexOf('===SECTION:MATERIALS===') === 0, true);
+
+  var parsedFixture = I.parse(CSV);
+  eq('22 materials are read', parsedFixture.materials.length, 22);
+  eq('14 lots are read', parsedFixture.lots.length, 14);
+
+  eq('a file without the marker is refused',
+     (function () { try { I.parse('a,b\n1,2'); return false; } catch (e) { return true; } })(), true);
+
+  // Quoted fields, doubled quotes and CRLF all survive the parser.
+  var tricky = I.parseCsv('a,"b,c","say ""hi"""\r\nd,e,f');
+  eq('a comma inside quotes stays one field', tricky[0][1], 'b,c');
+  eq('doubled quotes become one', tricky[0][2], 'say "hi"');
+  eq('CRLF splits rows', tricky.length, 2);
+
+  eq('the " (synced)" suffix is stripped', I._pure.cleanNote('Moved to fridge (synced)'), 'Moved to fridge');
+  eq('the A/B letter is read from the lot', I._pure.abLetter('6123-316-B39'), 'B');
+
+  var emptyFile = { roll_pairs: [], abf_grades: [], legacy_id_map: [],
+                    buildups: S.seedBuildups() };
+  var mappingFixture = I.gradeMapping(parsedFixture);
+  eq('ten legacy spellings collapse to four families',
+     [].concat(mappingFixture.map(function (m) { return m.family; }))
+       .filter(function (v, i, a) { return a.indexOf(v) === i; }).length, 4);
+
+  var built = I.buildPlan(parsedFixture, emptyFile, mappingFixture, { user_id: 'usr_prince' });
+  var rep = built.report;
+
+  eq('11 roll pairs', rep.pairs, 11);
+  eq('4 lost pairs are re-paired', rep.repaired, 4);
+  eq('no legacy singles remain', rep.legacy_singles, 0);
+  eq('22 rolls', rep.rolls, 22);
+  eq('118 condition periods', rep.periods, 118);
+  eq('14 of them are open', built.plan.condition_periods.filter(function (p) {
+    return p.end_ts === null; }).length, 14);
+  eq('44 thaw penalties', rep.thaw_penalties, 44);
+  eq('8 penalties fall back to the next period', rep.penalty_fallback.length, 8);
+  eq('3 orphan penalties join the closing period', rep.penalty_orphan.length, 3);
+  eq('14 substrate lots', rep.lots, 14);
+  eq('15 usage runs, one per pair and lot', rep.runs, 15);
+  eq('15 duplicate links merged', rep.merged_links, 15);
+  eq('4 legacy length corrections', rep.corrections, 4);
+  eq('80 PET2EDGE values', rep.pet2edge_values, 80);
+  eq('4 archived pairs carry archived_ts', built.plan.roll_pairs.filter(function (p) {
+    return p.archived && p.archived_ts; }).length, 4);
+
+  // The old tool's own numbers must survive the trip (spec §17).
+  var pair5Y14Rolls = built.plan.rolls.filter(function (r) { return r.supplier_lot_no === '5Y14-707-A02'; });
+  eq('roll 5Y14-707-A02 is imported', pair5Y14Rolls.length, 1);
+  var imported5Y14 = built.plan.condition_periods.filter(function (p) {
+    return p.roll_id === pair5Y14Rolls[0].id; });
+  near('...and still reads 52.1 % floor life',
+       D.floorLifePct(imported5Y14, STANDARD, NOW_VIENNA_0800), 52.10, 2);
+  near('...and 87.53 room-equivalent hours left',
+       D.roomEquivalentHLeft(imported5Y14, STANDARD, NOW_VIENNA_0800), 87.53, 2);
+
+  // A trailing "BU3" is a build-up, not part of the number.
+  var buildupOf = {};
+  S.seedBuildups().forEach(function (b) { buildupOf[b.id] = b.code; });
+  var bu3 = built.plan.substrate_lots.filter(function (l) {
+    return l.name === '607000019448' && buildupOf[l.buildup_id] === 'BU-03';
+  })[0];
+  eq('"607000019448 BU3" keeps only the number', !!bu3, true);
+  eq('...and gains build-up BU-03', buildupOf[bu3.buildup_id], 'BU-03');
+  eq('a dot suffix stays in the number', built.plan.substrate_lots.filter(function (l) {
+     return l.name === '607000019501.02'; }).length, 1);
+  eq('three lots now share 607000019448', built.plan.substrate_lots.filter(function (l) {
+     return l.name === '607000019448'; }).length, 3);
+  eq('...and the report says so', rep.warnings.filter(function (w) {
+     return /lots are now called/.test(w); }).length, 1);
+
+  // Bottom corners are stored [L/R, T/B] in the old file (spec §13).
+  function p2eOf(lotId, side, corner, edge) {
+    return built.plan.pet2edge_values.filter(function (v) {
+      return v.lot_id === lotId && v.side === side && v.corner === corner && v.edge === edge;
+    })[0];
+  }
+  near('front TL T/B is 12.37', p2eOf(bu3.id, 'front', 'TL', 'tb').value_mm, 12.37, 4);
+  near('front BL T/B is 13.11 (the swap)', p2eOf(bu3.id, 'front', 'BL', 'tb').value_mm, 13.11, 4);
+  near('front BL L/R is 11.40 (the swap)', p2eOf(bu3.id, 'front', 'BL', 'lr').value_mm, 11.40, 4);
+  eq('everything lands in the Output stage',
+     built.plan.pet2edge_values.every(function (v) { return v.stage === 'output'; }), true);
+  eq('...flagged as legacy',
+     built.plan.pet2edge_values.every(function (v) { return v.kind === 'legacy'; }), true);
+
+  // Re-importing the same file must not duplicate (spec §17).
+  var afterFirst = { roll_pairs: built.plan.roll_pairs, abf_grades: built.plan.abf_grades,
+                     legacy_id_map: built.plan.legacy_id_map };
+  var second = I.buildPlan(parsedFixture, afterFirst, mappingFixture, { user_id: 'usr_prince' });
+  eq('a second import of the same file creates no pairs', second.report.pairs, 0);
+  eq('...and no rolls', second.report.rolls, 0);
+  eq('...and reports what it skipped', second.report.skipped_existing.length, 11);
+
+  /* ================= 12. pairing admin actions (spec §5, §6) ================= */
+  group('Slot, swap, unpair and re-pair');
+
+  // These touch store state, so drive the real store against an in-memory file.
+  var ST = window.ABF.store;
+
+  function fakeFile() {
+    var d = ST._pure.seedData();
+    d.abf_grades = [{ id: 'grade_gl102', name: 'GL102', profile_id: null,
+                      abf_thickness_um: 20, pet_thickness_um: 52.33, active: true }];
+    d.roll_pairs = [{ id: 'ABF-260101-01', grade_id: 'grade_gl102', film_width_mm: 488,
+                      abf_thickness_um: 37.5, pet_thickness_um: 52.33,
+                      location_id: null, slot_no: null, legacy_single: false, note: '',
+                      archived: false, archive_reason: null, archived_ts: null,
+                      created_ts: '2026-01-01T00:00:00.000Z', created_by: 'usr_prince', version: 1 }];
+    d.rolls = [
+      { id: 'ABF-260101-01-T', pair_id: 'ABF-260101-01', position: 'T',
+        supplier_lot_no: 'LOT-A01', initial_length_m: 50, archived: false, version: 1 },
+      { id: 'ABF-260101-01-B', pair_id: 'ABF-260101-01', position: 'B',
+        supplier_lot_no: 'LOT-B01', initial_length_m: 50, archived: false, version: 1 }
+    ];
+    d.condition_periods = [
+      { id: 'p1', roll_id: 'ABF-260101-01-T', condition: 'freezer',
+        start_ts: '2026-01-01T00:00:00.000Z', end_ts: null, thaw_penalty: 0,
+        note: 'top history', kind: 'normal', voided: false, version: 1 },
+      { id: 'p2', roll_id: 'ABF-260101-01-B', condition: 'freezer',
+        start_ts: '2026-01-01T00:00:00.000Z', end_ts: null, thaw_penalty: 0,
+        note: 'bottom history', kind: 'normal', voided: false, version: 1 }
+    ];
+    d.usage_runs = [{ id: 'run1', pair_id: 'ABF-260101-01', rolls_affected: 'both',
+                      lot_id: 'lot1', panels: 10, setups: 2, m_per_panel: 0.5, m_per_setup: 1,
+                      length_used_m: 7, run_ts: '2026-02-01T00:00:00.000Z', note: '',
+                      kind: 'normal', voided: false, version: 1 }];
+    d.substrate_lots = [{ id: 'lot1', name: 'TEST-LOT', panels_planned: 10, setups_planned: 2,
+                          pet_tolerance_mm: 2, archived: false, version: 1 }];
+    return d;
+  }
+
+  /** Run one store call against a throwaway file; returns the file afterwards. */
+  function withStore(file, fn) {
+    var saved = null;
+    ST._test_inject(file, 'usr_prince', function () { saved = true; });
+    var result = { error: null, file: file };
+    try { fn(); } catch (e) { result.error = e; }
+    return result;
+  }
+
+  var f1 = fakeFile();
+  var r1 = withStore(f1, function () { ST.swapPositions({ pair_id: 'ABF-260101-01', reason: 'positions were entered the wrong way round' }); });
+  eq('swap succeeds', r1.error, null);
+  eq('LOT-A01 is now the Bottom',
+     f1.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-A01'; })[0].position, 'B');
+  eq('...and carries the -B id',
+     f1.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-A01'; })[0].id, 'ABF-260101-01-B');
+  eq('its history moved with it',
+     f1.condition_periods.filter(function (p) { return p.note === 'top history'; })[0].roll_id,
+     'ABF-260101-01-B');
+  eq('the other history moved too',
+     f1.condition_periods.filter(function (p) { return p.note === 'bottom history'; })[0].roll_id,
+     'ABF-260101-01-T');
+  eq('no period is orphaned', f1.condition_periods.filter(function (p) {
+     return !f1.rolls.some(function (r) { return r.id === p.roll_id; }); }).length, 0);
+  eq('the swap is audited', f1.audit_log.filter(function (a) {
+     return a.field === 'positions'; }).length, 1);
+  eq('a swap without a reason is refused',
+     withStore(fakeFile(), function () { ST.swapPositions({ pair_id: 'ABF-260101-01' }); }).error !== null, true);
+
+  var f2 = fakeFile();
+  var r2 = withStore(f2, function () { ST.unpairPair({ pair_id: 'ABF-260101-01', reason: 'these were never a pair' }); });
+  eq('unpair succeeds', r2.error, null);
+  eq('there are now two pairs', f2.roll_pairs.length, 2);
+  eq('both are flagged single', f2.roll_pairs.every(function (p) { return p.legacy_single; }), true);
+  eq('the moved roll is position S',
+     f2.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-B01'; })[0].position, 'S');
+  eq('its history followed it',
+     f2.condition_periods.filter(function (p) { return p.note === 'bottom history'; })[0].roll_id,
+     f2.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-B01'; })[0].id);
+
+  // Neither roll may change length just because the pair was split.
+  function remainingOf(file, lotNo) {
+    var roll = file.rolls.filter(function (r) { return r.supplier_lot_no === lotNo; })[0];
+    return D.remainingLengthM({
+      initial_length_m: roll.initial_length_m, measurements: [],
+      runs: file.usage_runs.filter(function (r) { return r.pair_id === roll.pair_id; }),
+      position: roll.position, settings: SETTINGS
+    }).remaining_m;
+  }
+  near('the kept roll still has 43 m', remainingOf(f2, 'LOT-A01'), 43, 9);
+  near('the moved roll still has 43 m', remainingOf(f2, 'LOT-B01'), 43, 9);
+
+  // Re-pairing the two halves puts them back together.
+  var keptId = f2.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-A01'; })[0].pair_id;
+  var movedId = f2.rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-B01'; })[0].pair_id;
+  var r3 = withStore(f2, function () {
+    ST.repairPairs({ pair_a: keptId, pair_b: movedId, reason: 'they do belong together' });
+  });
+  eq('re-pair succeeds', r3.error, null);
+  eq('the surviving pair has two rolls again',
+     f2.rolls.filter(function (r) { return r.pair_id === keptId; }).length, 2);
+  eq('the emptied pair is archived',
+     f2.roll_pairs.filter(function (p) { return p.id === movedId; })[0].archived, true);
+  eq('no period lost its roll', f2.condition_periods.filter(function (p) {
+     return !f2.rolls.some(function (r) { return r.id === p.roll_id; }); }).length, 0);
+
+  // Slots
+  var f3 = fakeFile();
+  var r4 = withStore(f3, function () {
+    ST.assignSlot({ pair_id: 'ABF-260101-01', location_id: 'loc_fridge1', slot_no: 3 });
+  });
+  eq('a freezer pair cannot take a fridge slot', r4.error !== null, true);
+
+  var f4 = fakeFile();
+  f4.condition_periods.forEach(function (p) { p.condition = 'fridge'; });
+  withStore(f4, function () {
+    ST.assignSlot({ pair_id: 'ABF-260101-01', location_id: 'loc_fridge1', slot_no: 3 });
+  });
+  eq('a fridge pair takes the slot', f4.roll_pairs[0].slot_no, 3);
+  var f5 = f4;
+  f5.roll_pairs.push({ id: 'ABF-260101-02', grade_id: 'grade_gl102', film_width_mm: 488,
+    archived: false, location_id: null, slot_no: null, version: 1 });
+  f5.rolls.push({ id: 'ABF-260101-02-S', pair_id: 'ABF-260101-02', position: 'S',
+    supplier_lot_no: 'LOT-C01', initial_length_m: 25, archived: false, version: 1 });
+  f5.condition_periods.push({ id: 'p3', roll_id: 'ABF-260101-02-S', condition: 'fridge',
+    start_ts: '2026-01-01T00:00:00.000Z', end_ts: null, thaw_penalty: 0, note: '',
+    kind: 'normal', voided: false, version: 1 });
+  var r5 = withStore(f5, function () {
+    ST.assignSlot({ pair_id: 'ABF-260101-02', location_id: 'loc_fridge1', slot_no: 3 });
+  });
+  eq('a taken slot cannot be double-booked', r5.error !== null, true);
+
+  // Editing the pair itself
+  var f6 = fakeFile();
+  var r6 = withStore(f6, function () {
+    ST.updateRoll({ roll_id: 'ABF-260101-01-T', fields: { supplier_lot_no: 'LOT-A99' },
+                    reason: 'typo in the supplier lot' });
+  });
+  eq('a supplier lot can be corrected', r6.error, null);
+  eq('...and the new value is stored',
+     f6.rolls.filter(function (r) { return r.id === 'ABF-260101-01-T'; })[0].supplier_lot_no, 'LOT-A99');
+  eq('...with the old value in the audit log', f6.audit_log.filter(function (a) {
+     return a.field === 'supplier_lot_no' && a.old_value === 'LOT-A01'; }).length, 1);
+  eq('an edit without a reason is refused',
+     withStore(fakeFile(), function () {
+       ST.updateRoll({ roll_id: 'ABF-260101-01-T', fields: { supplier_lot_no: 'X' } });
+     }).error !== null, true);
+
+  /* ================= 13. admin guards (spec §11, §12) ================= */
+  group('Admin guards: users, purge, re-import');
+
+  function adminFile() {
+    var d = ST._pure.seedData();
+    d.users = [
+      { id: 'usr_prince', name: 'Prince Khurana', active: true, is_admin: true },
+      { id: 'usr_two', name: 'Second User', active: true, is_admin: false }
+    ];
+    d.roll_pairs = [
+      { id: 'ABF-250101-01', grade_id: 'g', film_width_mm: 488, archived: true,
+        archived_ts: '2025-01-01T00:00:00.000Z', archive_reason: 'used up',
+        location_id: null, slot_no: null, version: 1 },
+      { id: 'ABF-260101-02', grade_id: 'g', film_width_mm: 488, archived: true,
+        archived_ts: new Date().toISOString(), archive_reason: 'used up',
+        location_id: null, slot_no: null, version: 1 }
+    ];
+    d.rolls = [{ id: 'ABF-250101-01-S', pair_id: 'ABF-250101-01', position: 'S',
+                 supplier_lot_no: 'OLD', initial_length_m: 50, archived: true, version: 1 }];
+    d.condition_periods = [{ id: 'op', roll_id: 'ABF-250101-01-S', condition: 'room',
+      start_ts: '2025-01-01T00:00:00.000Z', end_ts: '2025-01-02T00:00:00.000Z',
+      thaw_penalty: 0, note: '', kind: 'normal', voided: false, version: 1 }];
+    return d;
+  }
+
+  var a1 = adminFile();
+  var e1 = withStore(a1, function () {
+    ST.updateUser({ user_id: 'usr_prince', fields: { is_admin: false }, reason: 'test' });
+  });
+  eq('the last active admin cannot be demoted', e1.error !== null, true);
+  eq('...and stays an admin', a1.users[0].is_admin, true);
+
+  var a2 = adminFile();
+  withStore(a2, function () {
+    ST.updateUser({ user_id: 'usr_two', fields: { is_admin: true }, reason: 'second admin' });
+    ST.updateUser({ user_id: 'usr_prince', fields: { active: false }, reason: 'left the team' });
+  });
+  eq('with a second admin, the first can be deactivated', a2.users[0].active, false);
+
+  // The same class of bug: a rejected settings change must not linger in memory.
+  var a2b = adminFile();
+  var e2b = withStore(a2b, function () {
+    ST.updateSettings({ status_warning_pct: 5, status_critical_pct: 40 }, 'wrong way round');
+  });
+  eq('critical above warning is refused', e2b.error !== null, true);
+  eq('...and neither value was written', a2b.settings.filter(function (x) {
+     return x.key === 'status_warning_pct' && x.value_json === '25'; }).length, 1);
+
+  // Purge only reaches pairs archived longer ago than the cut-off.
+  var a3 = adminFile();
+  var e3 = withStore(a3, function () { ST.purgeArchived(30, 'yearly clean-up'); });
+  eq('purge succeeds', e3.error, null);
+  eq('the old archived pair is gone', a3.roll_pairs.length, 1);
+  eq('the recently archived one is kept', a3.roll_pairs[0].id, 'ABF-260101-02');
+  eq('its rolls went too', a3.rolls.length, 0);
+  eq('its periods went too', a3.condition_periods.length, 0);
+  eq('the audit entry stays behind', a3.audit_log.filter(function (x) {
+     return x.action === 'delete'; }).length, 1);
+  eq('a purge without a reason is refused',
+     withStore(adminFile(), function () { ST.purgeArchived(30); }).error !== null, true);
+  eq('a purge that would take nothing is refused',
+     withStore(adminFile(), function () { ST.purgeArchived(9999, 'nothing to do'); }).error !== null, true);
+
+  // applyImport never writes the same old ID twice.
+  var a4 = adminFile();
+  var smallPlan = {
+    roll_pairs: [{ id: 'ABF-260909-01', grade_id: 'g', film_width_mm: 488, archived: false, version: 1 }],
+    rolls: [], condition_periods: [], substrate_lots: [], usage_runs: [],
+    length_measurements: [], pet2edge_values: [], abf_grades: [],
+    legacy_id_map: [{ old_id: 'mat_1', new_entity: 'roll', new_id: 'ABF-260909-01-T' }]
+  };
+  withStore(a4, function () { ST.applyImport(smallPlan, { warnings: [] }); });
+  eq('the import adds the pair', a4.roll_pairs.filter(function (p) {
+     return p.id === 'ABF-260909-01'; }).length, 1);
+  eq('and remembers the old ID', a4.legacy_id_map.length, 1);
+  withStore(a4, function () { ST.applyImport(smallPlan, { warnings: [] }); });
+  eq('importing the same plan again adds nothing', a4.roll_pairs.filter(function (p) {
+     return p.id === 'ABF-260909-01'; }).length, 1);
+  eq('and does not duplicate the ID map', a4.legacy_id_map.length, 1);
+
+  /* ================= 14. supplier lot as the label ================= */
+  group('Supplier lot labels');
+
+  eq('a shared stem folds to what differs',
+     S.compressLots('5Y14-707-A02', '5Y14-707-B02'), '5Y14-707-A02/B02');
+  eq('the fold happens at a separator, not mid-code',
+     S.compressLots('C6524-330-A45', 'C6524-330-A49'), 'C6524-330-A45/A49');
+  eq('a longer shared stem still folds',
+     S.compressLots('AR5723-406-A03', 'AR5723-406-B03'), 'AR5723-406-A03/B03');
+  eq('with no shared stem both are shown',
+     S.compressLots('5331-403-A04', '5709-408-B06'), '5331-403-A04 \u00b7 5709-408-B06');
+  eq('identical lots are shown once',
+     S.compressLots('6123-316-A38', '6123-316-A38'), '6123-316-A38');
+  eq('one missing lot leaves the other alone',
+     S.compressLots('6123-316-A38', ''), '6123-316-A38');
+  eq('no lots at all is empty', S.compressLots('', ''), '');
+
+  eq('the Bottom lot is guessed by flipping A to B',
+     S.guessBottomLot('5Y14-707-A02'), '5Y14-707-B02');
+  eq('...and B back to A', S.guessBottomLot('6123-316-B39'), '6123-316-A39');
+  eq('a lot with no A/B letter is left alone',
+     S.guessBottomLot('607000019448'), '607000019448');
+  eq('an empty Top gives an empty Bottom', S.guessBottomLot(''), '');
+
+  /* ================= 15. LPF impact per period ================= */
+  group('LPF impact per period (the old tool\'s column)');
+
+  var fridge12 = { condition: 'fridge', start_ts: '2026-08-26T22:02:00Z',
+                   end_ts: '2026-08-27T10:05:00Z', thaw_penalty: 0 };
+  near('12.05 h in the fridge costs 0.86 room-hours',
+       D.periodImpactRoomH(fridge12, STANDARD).total_h, 0.8568, 3);
+
+  var room13 = { condition: 'room', start_ts: '2026-08-26T08:25:00Z',
+                 end_ts: '2026-08-26T22:00:00Z', thaw_penalty: 0 };
+  near('13.58 h at room costs 13.58 room-hours',
+       D.periodImpactRoomH(room13, STANDARD).total_h, 13.5833, 3);
+
+  var withThaw = { condition: 'fridge', start_ts: '2026-08-26T22:02:00Z',
+                   end_ts: '2026-08-27T10:05:00Z', thaw_penalty: 1 };
+  near('a thaw penalty adds its 4 h on top',
+       D.periodImpactRoomH(withThaw, STANDARD).total_h, 4.8568, 3);
+  near('...and is reported separately',
+       D.periodImpactRoomH(withThaw, STANDARD).penalty_h, 4, 9);
+
+  eq('a voided period costs nothing',
+     D.periodImpactRoomH({ condition: 'room', start_ts: '2026-01-01T00:00:00Z',
+                           end_ts: '2026-01-02T00:00:00Z', voided: true }, STANDARD).total_h, 0);
+
+  // The sum of every period must equal the roll's total consumption.
+  var impactSum = pair5Y14.reduce(function (sum, p) {
+    return sum + D.periodImpactRoomH(p, STANDARD, NOW_VIENNA_0800).total_h;
+  }, 0);
+  near('the periods add up to what the roll has consumed', impactSum,
+       D.consumedFraction(pair5Y14, STANDARD, NOW_VIENNA_0800).fraction * STANDARD.room_max_h, 6);
+
+  /* ---------------- render ---------------- */
+  var out = document.getElementById('out');
+  groups.forEach(function (g) {
+    var div = document.createElement('div');
+    div.className = 'group';
+    var h = document.createElement('h2');
+    var gFail = g.rows.filter(function (r) { return !r.ok; }).length;
+    h.textContent = g.name + '  (' + (g.rows.length - gFail) + '/' + g.rows.length + ')';
+    div.appendChild(h);
+    var tbl = document.createElement('table');
+    g.rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.className = r.ok ? 'ok' : 'fail';
+      var c1 = document.createElement('td'); c1.className = 'res'; c1.textContent = r.ok ? 'PASS' : 'FAIL';
+      var c2 = document.createElement('td'); c2.textContent = r.name;
+      var c3 = document.createElement('td'); c3.className = 'detail'; c3.textContent = r.detail;
+      tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+      tbl.appendChild(tr);
+    });
+    div.appendChild(tbl);
+    out.appendChild(div);
+  });
+
+  var sum = document.getElementById('summary');
+  sum.className = failed === 0 ? 'pass' : 'fail';
+  sum.textContent = failed === 0
+    ? 'ALL ' + passed + ' TESTS PASSED'
+    : failed + ' of ' + (passed + failed) + ' TESTS FAILED';
+})();
+</script>
+</body>
+</html>

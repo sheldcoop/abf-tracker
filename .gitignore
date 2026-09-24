@@ -1,0 +1,9 @@
+# Live data: this changes on every save and belongs in your data folder,
+# not in version control. Keep it out so a pull can never overwrite your work.
+abf_data.json
+backups/
+
+# Scratch and OS noise
+.DS_Store
+_preview.html
+.claude/
