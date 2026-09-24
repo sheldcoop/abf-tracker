@@ -154,21 +154,30 @@ js/domain.js            ALL business math, pure functions, no DOM
 js/store.js             data folder, load/save, revision check, backups, audit
 js/importer.js          one-time import of the old tool's backup CSV
 js/exporter.js          xlsx / CSV export
-js/ui.js                esc(), icons, formatting and the component set
-                        (panel, fields, buttons, hourglass, tabs, dialogs...)
+js/summaries.js         cached pair summaries (status, time left, length)
+js/ui/core.js           esc(), el(), icons, formatting, motion, status
+js/ui/components.js     panel, buttons, fields, KPI tile, tabs, empty state
+js/ui/hourglass.js      hourglass and life readout
+js/ui/overlays.js       toasts, dialogs, tooltip card, menu
+js/ui/charts.js         Chart.js wrapper with the shared theme
 ui-kit.html             every component in every state and theme, for review
 js/ui-kit.js            builds ui-kit.html from mock data
 js/app.js               router, shell, user picker, alert banner, timers
 js/views/*.js           dashboard, pairs, lots, pet2edge, settings
 tests/test.html         all tests, open it in the browser
 tests/fixture_backup.js the real backup CSV, embedded for the importer tests
+tests/preview.html      dev: the real app on the fixture, in memory
+tests/ui-smoke.js       dev: node script, builds every UI component
+tests/contrast.js       dev: node script, WCAG AA check of the tokens
+CONTRIBUTING.md         layering rules, components, style and checks
 abf_data.json           the data file (sample data is committed here)
 backups/                daily copies, last 30 (not in version control)
 ```
 
 Rules the code keeps to: all business math lives in `domain.js` as pure
 functions; every write goes through `store.js`, which validates, audits and
-saves; views never touch the data directly; user text never reaches
+saves; pair status comes from one cached summary (`summaries.js`); views
+never touch the data directly; user text never reaches
 `innerHTML`; there are no inline `onclick` handlers.
 
 ---
