@@ -9,7 +9,7 @@ before changing a screen.
 |---|---|---|---|
 | Business maths | `js/domain.js` | pure functions, unit suffixes in names (`_h`, `_m`, `_pct`, `_ts`) | touch the DOM, the store, `Date.now()` (take `now_ts`) |
 | Data | `js/store.js` | read/write the data file, validate, audit, save | format anything for display |
-| Shared read cache | `js/summaries.js` | feed `domain.pairSummary()` from the store, cache it | contain maths of its own |
+| Shared read cache | `js/summaries.js`, `js/analytics.js` | feed `domain.pairSummary()` / `domain.analytics` from the store, cache it | contain maths of its own |
 | Components | `js/ui/*.js` | build DOM, format for display, animate | read the store or call `domain` |
 | Screens | `js/views/*.js`, `js/app.js` | compose components, call store writes | re-implement maths or status rules |
 
@@ -19,6 +19,9 @@ before changing a screen.
   whole summary or `statusFor()` result, never a bare `'blocked'`, so
   Expired (red) and Blocked (grey + lock) stay apart.
 - New maths goes into `domain.js` **with a test** in `tests/test.html`.
+- **Analytics results come from `ABF.analytics.metric(name, filter)`**. It
+  recomputes only when the filter or the data changes, and fixes "now" per
+  filter so a chart and its export agree. Never call it from a tick.
 
 ## 2. The 1 s ticker
 
@@ -40,6 +43,8 @@ re-render a panel or recompute summaries in a tick.
 | a number that matters | `ui.kpiTile({label, value, status})` |
 | a chart | `ui.chart(theme => config, {height, onPick, format})` |
 | tabs / dialog / toast / tooltip / menu | `ui.tabs`, `ui.dialog`, `ui.toast`, `ui.bindTips`, `ui.menu` |
+| weekday x hour, or any grid of counts | `ui.heatmap({rows, cols, values, label, unit, colour})` |
+| an export of a panel's table | `exporter.rowsButton(name, () => rows)` |
 | nothing to show | `ui.emptyState({icon, title, text})` |
 
 A new component goes into `js/ui/`, into `ui-kit.html` (all states), and
@@ -111,7 +116,7 @@ With 1 000+ pairs (`tests/preview.html?scale=1000&perf=1`, plain headless
 | | budget | measured |
 |---|---|---|
 | summaries rebuild (at most once a minute) | < 100 ms | 42 ms |
-| any page render | < 150 ms | 18-104 ms |
+| any page render | < 150 ms | 13-90 ms (Analytics 13-70 ms, first compute included) |
 | the 1 s tick | < 5 ms | < 0.5 ms |
 | DOM nodes on a page | < 10 000 | 442-4 793 |
 

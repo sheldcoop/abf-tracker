@@ -111,6 +111,7 @@ window.ABF.ui = (function () {
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/><path d="M12 18h.01"/>',
     chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    analytics: '<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="5" width="3" height="12"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     chevron_down: '<path d="m6 9 6 6 6-6"/>',
     chevron_right: '<path d="m9 6 6 6-6 6"/>',

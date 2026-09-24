@@ -18,11 +18,11 @@ window.ABF.app = (function () {
 
   var THEMES = ['dark', 'light', 'hc'];
 
-  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'settings'];
-  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', settings: 's' };
+  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings'];
+  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's' };
   var NAV_LABEL = {
     dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
-    pet2edge: 'PET2EDGE', settings: 'Settings'
+    pet2edge: 'PET2EDGE', analytics: 'Analytics', settings: 'Settings'
   };
 
   var app = {
@@ -692,7 +692,7 @@ window.ABF.app = (function () {
 
   var KEYS = [
     ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
-               ['g e', 'PET2EDGE'], ['g s', 'Settings']]],
+               ['g e', 'PET2EDGE'], ['g a', 'Analytics'], ['g s', 'Settings']]],
     ['Anywhere', [['/', 'Search pairs, lots and PET2EDGE'], ['?', 'This list'],
                   ['Esc', 'Close a dialog or menu, clear the search']]],
     ['On a pair', [['m', 'Move the pair']]],

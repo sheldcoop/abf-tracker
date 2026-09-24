@@ -522,6 +522,7 @@ window.ABF.views.settings = (function () {
     ['status_critical_pct', 'Critical at or below (%)', 0.5],
     ['low_length_warning_m', 'Low length warning (m)', 0.5],
     ['min_usable_length_m', 'Blocked below (m)', 0.5],
+    ['max_room_h_per_thaw', 'Max room hours per thaw (h)', 1],
     ['m_per_panel', 'Metres per panel', 0.1],
     ['m_per_setup', 'Metres per setup', 0.1],
     ['pet_target_tb_mm', 'PET2EDGE target T/B (mm)', 0.1],

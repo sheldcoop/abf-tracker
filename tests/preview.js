@@ -166,7 +166,8 @@
         time('summaries build', function () { S.invalidate(); S.all(); });
         time('summaries cached read', function () { S.all(); }, 50);
         var first = S.active()[0];
-        ['#/dashboard', '#/pairs', first ? '#/pairs/' + first.pair.id : '#/pairs', '#/lots', '#/pet2edge'].forEach(function (h) {
+        ['#/dashboard', '#/pairs', first ? '#/pairs/' + first.pair.id : '#/pairs', '#/lots', '#/pet2edge',
+         '#/analytics/floor', '#/analytics/material', '#/analytics/logistics'].forEach(function (h) {
           history.replaceState(null, '', h);
           time('render ' + h.replace(/ABF-[\w-]+/, '<id>'), function () { app.route(); });
           time('tick   ' + h.replace(/ABF-[\w-]+/, '<id>'), function () {

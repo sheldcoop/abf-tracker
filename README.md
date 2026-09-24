@@ -63,6 +63,21 @@ and build-up later with **Edit lot**.
 stages. The panel is drawn to scale with the film outline, X/Y shift and skew
 in mrad, pass/fail per value, and a drift trend across lots.
 
+**Analytics** — three tabs, all in Europe/Vienna time, filtered by date
+range (default last 90 days), grade, project, archived pairs and imported
+(legacy) runs. A strip on top shows how much data the charts have to work with.
+*Floor life*: life lost by source (room, fridge, freezer, thaw penalty) per
+grade, thaw cycles per roll, floor life left at use, metres lost to expiry.
+*Material*: metres per week by project with per-lot efficiency, panels per
+metre and setup overhead, stock run-out forecast with metres at risk of
+expiring, calculator vs expected length. *Logistics*: freezer exit to first
+use, room hours per thaw cycle against **max room hours per thaw**
+(Settings > Thresholds, default 24 h), slot occupancy, activity by weekday
+and hour. Every panel exports its table (xlsx, or CSV without SheetJS) and
+links through to the pair or lot. Imported runs carry the lot creation date,
+not a real time, so time-based charts leave them out unless "Include legacy
+data" is on.
+
 **Settings** (admin PIN) — users, grade families, film widths, projects,
 build-ups, lifetime profiles, thresholds, storage locations, **Health**
 (everything that looks wrong in the file), import/export, the audit log, the
@@ -136,7 +151,7 @@ exports fall back to CSV.
 |---|---|
 | `/` | jump to search (pairs, lots and PET2EDGE) |
 | `?` | the list of shortcuts (also under your name, top right) |
-| `g` then `d` `p` `l` `e` `s` | go to Dashboard, Roll Pairs, Substrate Lots, PET2EDGE, Settings |
+| `g` then `d` `p` `l` `e` `a` `s` | go to Dashboard, Roll Pairs, Substrate Lots, PET2EDGE, Analytics, Settings |
 | `m` | on a pair: Move |
 | `Esc` | close a dialog or menu, clear the search |
 | `Tab`, `←` `→` | move through the page; arrows switch tabs and options |
@@ -147,16 +162,6 @@ contrast), **Reduce motion**, your **start page**, keyboard shortcuts, reload
 from disk and change user. All of it is remembered per user. The dot next to
 the logo shows whether everything is saved; click it after a failed save to
 retry or download.
-
----|---|
-| `/` | jump to search (pairs, lots and PET2EDGE) |
-| `Esc` | close a dialog, clear the search |
-| `Tab` | move through the page; the first Tab offers "Skip to content" |
-| `Enter` | in search, open Roll Pairs filtered by what you typed |
-
-Three themes — Dark (default), Light, High contrast — from the button next to
-your name. The choice is remembered per user. Motion follows the operating
-system's "reduce motion" setting, and each user can also switch it off in the app.
 
 ---
 
@@ -170,15 +175,18 @@ js/store.js             data folder, load/save, revision check, backups, audit
 js/importer.js          one-time import of the old tool's backup CSV
 js/exporter.js          xlsx / CSV export
 js/summaries.js         cached pair summaries (status, time left, length)
+js/analytics.js         feeds domain.analytics from the store, memoised per filter
 js/ui/core.js           esc(), el(), icons, formatting, motion, status
 js/ui/components.js     panel, buttons, fields, KPI tile, tabs, empty state
 js/ui/hourglass.js      hourglass and life readout
+js/ui/roll.js           film roll, lot tag, pair plate, panel glyph
+js/ui/heatmap.js        weekday x hour heatmap (CSS grid)
 js/ui/overlays.js       toasts, dialogs, tooltip card, menu
 js/ui/charts.js         Chart.js wrapper with the shared theme
 ui-kit.html             every component in every state and theme, for review
 js/ui-kit.js            builds ui-kit.html from mock data
 js/app.js               router, shell, user picker, alert banner, timers
-js/views/*.js           dashboard, pairs, lots, pet2edge, settings
+js/views/*.js           dashboard, pairs, lots, pet2edge, analytics, settings
 tests/test.html         all tests, open it in the browser
 tests/fixture_backup.js the real backup CSV, embedded for the importer tests
 tests/preview.html      dev: the real app on the fixture, in memory

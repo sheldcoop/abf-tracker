@@ -208,6 +208,39 @@ window.ABF.exporter = (function () {
     URL.revokeObjectURL(a.href);
   }
 
+  /**
+   * Export any rows: name = sheet / file name, rows = [[header...], [cells...]].
+   * Same rule as the lists: .xlsx with SheetJS, else CSV Excel opens directly.
+   */
+  function exportRows(name, rows, filename) {
+    if (!rows || rows.length < 2) throw new Error('Nothing to export.');
+    var base = filename || ('abf_' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + store._pure.viennaDate());
+    if (hasXlsx()) {
+      var wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(rows), String(name).slice(0, 31));
+      window.XLSX.writeFile(wb, base + '.xlsx');
+      return { format: 'xlsx', rows: rows.length - 1 };
+    }
+    download(csvOf(rows), base + '.csv', 'text/csv;charset=utf-8;');
+    return { format: 'csv', rows: rows.length - 1 };
+  }
+
+  /** A small "Export" button for one chart's table; getRows() builds it on click. */
+  function rowsButton(name, getRows) {
+    return ui.el('button', {
+      class: 'btn btn-sm', type: 'button',
+      title: (hasXlsx() ? 'Download this table as Excel' : 'Download this table as CSV (Excel opens it)'),
+      onclick: function () {
+        try {
+          var out = exportRows(name, getRows());
+          ui.toast({ kind: 'success', message: out.rows + ' rows downloaded as ' + out.format.toUpperCase() + '.' });
+        } catch (err) {
+          ui.toastError('Export failed: ' + err.message, err);
+        }
+      }
+    }, [ui.icon('download', 14), hasXlsx() ? 'Export xlsx' : 'Export']);
+  }
+
   /** A "Download" button for a list page. */
   function button(keys, label) {
     return ui.el('button', {
@@ -255,6 +288,8 @@ window.ABF.exporter = (function () {
     hasXlsx: hasXlsx,
     exportTables: exportTables,
     exportAll: exportAll,
+    exportRows: exportRows,
+    rowsButton: rowsButton,
     button: button,
     csvOf: csvOf,
     download: download

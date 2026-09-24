@@ -61,7 +61,7 @@ if(process.argv[2]==='chart'){win.Chart=function(canvas,cfg){charts++;this.cfg=c
   if(cfg.options.onHover)cfg.options.onHover({},[]);
   const a=cfg.options.animations;if(a){a.y.from({index:1,chart:chartObj,datasetIndex:0});a.x.delay({type:'data',index:2})}
   this.destroy=()=>destroyed++;};}const ctx=vm.createContext(win);
-['core','components','hourglass','roll','overlays','charts'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(ROOT,'js/ui/'+f+'.js'),'utf8'),ctx,{filename:'ui/'+f+'.js'}));
+['core','components','hourglass','roll','heatmap','overlays','charts'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(ROOT,'js/ui/'+f+'.js'),'utf8'),ctx,{filename:'ui/'+f+'.js'}));
 vm.runInContext(fs.readFileSync(path.join(ROOT,'js/ui-kit.js'),'utf8'),ctx,{filename:'ui-kit.js'});
 function flush(){for(let i=0;i<5;i++){const r=rafs;rafs=[];r.forEach(f=>f(16*i));const t=timers;timers=[];t.forEach(f=>f())}}
 flush();win._tick();flush();

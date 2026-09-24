@@ -18,6 +18,20 @@
 
   /* ------------------------------------------------------------------ */
 
+  function heatDemo() {
+    var days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], hours = [];
+    for (var h = 0; h < 24; h++) hours.push((h < 10 ? '0' : '') + h);
+    // a shift pattern: busy 06-22 on weekdays, quiet at the weekend
+    var values = days.map(function (d, r) {
+      return hours.map(function (x, c) {
+        if (c < 6 || c > 21) return 0;
+        return Math.round((r < 5 ? 6 : 1) * (1 + Math.sin((c - 6) / 16 * Math.PI)) + (r * 7 + c) % 3);
+      });
+    });
+    return ui.heatmap({ rows: days, cols: hours, values: values, colLabelEvery: 3, unit: 'Moves',
+                        label: 'Example: moves by weekday and hour' });
+  }
+
   function section(title, children, note) {
     return el('section', { class: 'kit-sec' }, [
       el('h2', { text: title }),
@@ -648,6 +662,7 @@
       section('Life readout', readoutsDemo(), 'Text only updates each second; nothing re-renders.'),
       section('Charts (Chart.js, shared theme)', charts(),
         'One theme config in ui.js: token colours, gradients, draw-in, panel-style tooltip, click to open.'),
+      section('Heatmap', heatDemo(), 'Weekday x hour. Strength is the opacity of a colour layer; hover or focus a cell for the card.'),
       section('Data table', table(), 'Sticky header, hover row, selected row (accent bar). Click a row to select.'),
       section('Tabs', tabsDemo()),
       section('Dialog, toast, tooltip, menu', overlays()),

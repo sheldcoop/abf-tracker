@@ -29,6 +29,8 @@ const REQUIRED = {
   chart: ['.chart-box'], strip: ['.strip-seg'], dashboard: ['.dash-kpis', '.urgent-row', '.map-slot'],
   pairDetail: ['.hero-grid', '.rc-life', '.tl-seg', '.cond-opt'],
   pet2edge: ['.p2e-fixture', '.p2e-cu-edge', '.p2e-detail', '.p2e-arrow'],
+  analytics: ['.an-filters', '.an-grid', '.ready-item', '.an-top-bar i', '.an-slot:not(.empty)'],
+  heatmap: ['.heat-cell::after', '.heat-scale'],
   motion: ['[data-motion="reduce"]', '.offscreen']
 };
 for (const [comp, sels] of Object.entries(REQUIRED)) {
