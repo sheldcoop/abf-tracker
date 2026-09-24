@@ -16,7 +16,7 @@ window.ABF.app = (function () {
   var store = window.ABF.store;
   var domain = window.ABF.domain;
 
-  var THEMES = ['light', 'dark', 'hc'];
+  var THEMES = ['dark', 'light', 'hc'];
   var THEME_LABEL = { light: 'Light', dark: 'Dark', hc: 'High contrast' };
   var THEME_ICON = { light: 'sun', dark: 'moon', hc: 'contrast' };
 
@@ -29,7 +29,7 @@ window.ABF.app = (function () {
   var app = {
     route: 'dashboard',
     query: '',
-    theme: 'light',
+    theme: 'dark',
     tickTimer: null,
     revisionTimer: null,
     currentView: null
@@ -41,6 +41,7 @@ window.ABF.app = (function () {
 
   function boot() {
     applyTheme(readTheme(null));
+    applyMotion(readMotion(null));
     wireGlobalEvents();
     paintStaticChrome();
 
@@ -125,6 +126,7 @@ window.ABF.app = (function () {
       try {
         store.setCurrentUser(remembered);
         applyTheme(readTheme(remembered));   // their theme, not the default one
+        applyMotion(readMotion(remembered));
         return openShell();
       } catch (e) { /* user was removed or deactivated - ask again */ }
     }
@@ -152,6 +154,7 @@ window.ABF.app = (function () {
     try {
       store.setCurrentUser(userId);
       applyTheme(readTheme(userId));
+      applyMotion(readMotion(userId));
       openShell();
     } catch (e) {
       ui.toastError(e.message, e);
@@ -214,15 +217,36 @@ window.ABF.app = (function () {
   function readTheme(userId) {
     try {
       var v = localStorage.getItem(themeKey(userId));
-      if (THEMES.indexOf(v) !== -1) return v;
-      if (!userId && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+      if (THEMES.indexOf(v) !== -1) return v;   // a saved choice always wins
     } catch (e) { /* private mode */ }
-    return 'light';
+    return 'dark';                                  // Mission Control default
   }
 
   function applyTheme(theme) {
-    app.theme = (THEMES.indexOf(theme) === -1) ? 'light' : theme;
+    app.theme = (THEMES.indexOf(theme) === -1) ? 'dark' : theme;
     document.documentElement.setAttribute('data-theme', app.theme);
+  }
+
+  /* Reduce motion (per user). The OS setting is honoured by CSS on its own;
+     this is the extra in-app switch. */
+  function motionKey(userId) { return 'abf.motion.' + (userId || 'default'); }
+
+  function readMotion(userId) {
+    try { return localStorage.getItem(motionKey(userId)) === 'reduce'; }
+    catch (e) { return false; }
+  }
+
+  function applyMotion(reduce) {
+    app.reduceMotion = !!reduce;
+    if (reduce) document.documentElement.setAttribute('data-motion', 'reduce');
+    else document.documentElement.removeAttribute('data-motion');
+  }
+
+  function setReduceMotion(reduce) {
+    applyMotion(reduce);
+    var s = store.status();
+    try { localStorage.setItem(motionKey(s.currentUserId), reduce ? 'reduce' : 'full'); }
+    catch (e) { /* private mode */ }
   }
 
   function cycleTheme() {
@@ -632,6 +656,7 @@ window.ABF.app = (function () {
     paintAlertBanner: paintAlertBanner,
     paintFooter: paintFooter,
     statusCounts: statusCounts,
+    setReduceMotion: setReduceMotion,
     state: app
   };
 })();

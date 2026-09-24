@@ -139,8 +139,9 @@ back to CSV.
 | `Tab` | move through the page; the first Tab offers "Skip to content" |
 | `Enter` | in search, open Roll Pairs filtered by what you typed |
 
-Three themes — Light, Dark, High contrast — from the button next to your name.
-The choice is remembered per user.
+Three themes — Dark (default), Light, High contrast — from the button next to
+your name. The choice is remembered per user. Motion follows the operating
+system's "reduce motion" setting, and each user can also switch it off in the app.
 
 ---
 
@@ -148,12 +149,15 @@ The choice is remembered per user.
 
 ```
 index.html              the app shell
-css/app.css             theme variables and every component
+css/app.css             design tokens (3 themes), components, screens
 js/domain.js            ALL business math, pure functions, no DOM
 js/store.js             data folder, load/save, revision check, backups, audit
 js/importer.js          one-time import of the old tool's backup CSV
 js/exporter.js          xlsx / CSV export
-js/ui.js                esc(), toasts, dialogs, icons, formatting
+js/ui.js                esc(), icons, formatting and the component set
+                        (panel, fields, buttons, hourglass, tabs, dialogs...)
+ui-kit.html             every component in every state and theme, for review
+js/ui-kit.js            builds ui-kit.html from mock data
 js/app.js               router, shell, user picker, alert banner, timers
 js/views/*.js           dashboard, pairs, lots, pet2edge, settings
 tests/test.html         all tests, open it in the browser

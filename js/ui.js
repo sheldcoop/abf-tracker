@@ -1,8 +1,11 @@
 /**
  * ABF Tracker v2 - ui.js
  *
- * Shared UI helpers: escaping, DOM building, inline SVG icons, formatting,
- * toasts, dialogs, empty states and skeletons.
+ * Shared UI helpers and the "Mission Control" component set: escaping, DOM
+ * building, inline SVG icons, formatting, motion helpers, panel, LED,
+ * buttons, segmented control, instrument field, KPI tile, life bar,
+ * hourglass, life readout, tabs, dialog, toast, tooltip card, menu,
+ * empty states and skeletons. ui-kit.html shows every one of them.
  *
  * Rule: user text never reaches innerHTML. Use el()/text() or esc().
  */
@@ -101,7 +104,19 @@ window.ABF.ui = (function () {
     thermometer: '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
     home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
     chevron_left: '<path d="M15 18l-6-6 6-6"/>',
-    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/><path d="M12 18h.01"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    chevron_down: '<path d="m6 9 6 6 6-6"/>',
+    chevron_right: '<path d="m9 6 6 6-6 6"/>',
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    motion: '<path d="M3 8h10M3 12h14M3 16h8"/><path d="M17 8h4M19 16h2"/>',
+    hourglass: '<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    ruler: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    split: '<path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6v0"/><path d="M18 3v6a6 6 0 0 1-3 5.2"/>'
   };
 
   /** Inline SVG icon element. `name` must be one of PATHS - never user text. */
@@ -226,16 +241,421 @@ window.ABF.ui = (function () {
     return { node: node, update: update };
   }
 
+  /* ------------------------------------------------------------------ *
+   * Motion helpers
+   *
+   * Everything that moves checks reducedMotion() first. Two sources:
+   * the OS setting, and the per-user toggle (data-motion on <html>).
+   * ------------------------------------------------------------------ */
+
+  function reducedMotion() {
+    if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
   /**
-   * An hourglass whose sand shows how much floor life is left: the top bulb
-   * empties as the bottom fills, with a thin stream while any life remains.
-   * `update(pct)` moves the sand; the status tints it.
+   * Pause CSS animations while a node is off-screen. One shared observer;
+   * nodes that left the DOM are dropped every so often so it never leaks.
    */
-  function hourglass(pct, status) {
+  var offscreenIO = null;
+  var offscreenNodes = [];
+  function watchOffscreen(node) {
+    if (!node || !('IntersectionObserver' in window)) return node;
+    if (!offscreenIO) {
+      offscreenIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { e.target.classList.toggle('offscreen', !e.isIntersecting); });
+      }, { rootMargin: '80px' });
+    }
+    offscreenIO.observe(node);
+    offscreenNodes.push(node);
+    if (offscreenNodes.length % 64 === 0) {
+      offscreenNodes = offscreenNodes.filter(function (n) {
+        if (n.isConnected) return true;
+        offscreenIO.unobserve(n);
+        return false;
+      });
+    }
+    return node;
+  }
+
+  /** Stagger the entrance of a container's children, 40 ms apart. */
+  function stagger(container) {
+    var kids = container.children;
+    for (var i = 0; i < kids.length; i++) kids[i].style.setProperty('--i', Math.min(i, 14));
+    container.classList.add('stagger');
+    return container;
+  }
+
+  /** Replace a container's content with a short fade (tab panels). */
+  function fadeSwap(container, children) {
+    mount(container, children);
+    container.classList.remove('fade-in');
+    void container.offsetWidth; // restart the animation
+    container.classList.add('fade-in');
+    return container;
+  }
+
+  /** Count a number up from 0 on first paint. Text only. */
+  function countUp(node, to, opts) {
+    var o = opts || {};
+    var fmt = o.format || function (v) { return formatNumber(v, o.decimals || 0); };
+    if (!isFinite(to) || reducedMotion() || o.animate === false) { node.textContent = fmt(to); return; }
+    var dur = o.duration || 900;
+    var from = o.from || 0;
+    var t0 = null;
+    function step(t) {
+      if (t0 === null) t0 = t;
+      var k = Math.min(1, (t - t0) / dur);
+      var eased = 1 - Math.pow(1 - k, 3);
+      node.textContent = fmt(from + (to - from) * eased);
+      if (k < 1) requestAnimationFrame(step);
+    }
+    node.textContent = fmt(from);
+    requestAnimationFrame(step);
+  }
+
+  /** 12345 -> "12 345" with a narrow no-break space, for big readouts. */
+  function groupDigits(n) {
+    return String(Math.floor(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Status
+   * ------------------------------------------------------------------ */
+
+  var STATUS_LABEL = {
+    ok: 'OK', warning: 'Warning', critical: 'Critical',
+    expired: 'Expired', blocked: 'Blocked', neutral: 'Unknown'
+  };
+
+  var CONDITION_LABEL = { freezer: 'Freezer', fridge: 'Fridge', room: 'Room' };
+
+  /**
+   * The status to show. domain.statusFor() reports an expired roll as
+   * status 'blocked' with expired: true; the UI shows it as 'expired'
+   * (purple) and keeps 'blocked' (grey) for rolls blocked by length.
+   */
+  function displayStatus(s) {
+    if (!s) return 'neutral';
+    if (typeof s === 'string') return s;
+    if (s.expired) return 'expired';
+    return s.status || 'neutral';
+  }
+
+  /** Status chip element. Accepts a status name or a statusFor() result. */
+  function statusChip(statusResult) {
+    var name = displayStatus(statusResult);
+    var label = STATUS_LABEL[name] || STATUS_LABEL.neutral;
+    return el('span', { class: 'chip ' + name, text: label });
+  }
+
+  /** A small status light. Critical and Expired pulse. */
+  function led(status, label) {
+    var s = displayStatus(status);
+    var live = s === 'critical' || s === 'expired';
+    var node = el('span', { class: 'led ' + s + (live ? ' live' : ''), 'aria-hidden': label ? null : 'true' });
+    if (label) { node.setAttribute('role', 'img'); node.setAttribute('aria-label', label); }
+    return live ? watchOffscreen(node) : node;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Panel
+   * ------------------------------------------------------------------ */
+
+  /**
+   * A console panel: title bar (icon, uppercase label, optional LED,
+   * actions) and a body. Returns {node, body, setStatus}.
+   * @param {Object} o {title, icon, status, actions, body, cls, flush, glow, tag}
+   */
+  function panel(o) {
+    o = o || {};
+    var ledHost = el('span', { class: 'panel-led' });
+    var head = (o.title || o.actions) ? el('div', { class: 'panel-head' }, [
+      o.icon ? el('span', { class: 'panel-icon' }, icon(o.icon, 16)) : null,
+      o.title ? el('h2', { class: 'panel-title', text: o.title }) : null,
+      ledHost,
+      o.actions ? el('div', { class: 'panel-actions' }, o.actions) : null
+    ]) : null;
+    var body = el('div', { class: 'panel-body' + (o.flush ? ' flush' : '') }, o.body || null);
+    var node = el(o.tag || 'section', {
+      class: 'panel' + (o.cls ? ' ' + o.cls : ''),
+      'aria-label': o.title || null
+    }, [head, body]);
+
+    function setStatus(status) {
+      var s = status ? displayStatus(status) : null;
+      mount(ledHost, s ? led(s, STATUS_LABEL[s]) : null);
+      if (o.glow && (s === 'critical' || s === 'expired')) node.setAttribute('data-status', s);
+      else node.removeAttribute('data-status');
+    }
+    if (o.status) setStatus(o.status);
+    return { node: node, body: body, setStatus: setStatus };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Buttons and choices
+   * ------------------------------------------------------------------ */
+
+  /**
+   * button('Save', {kind: 'primary'|'danger'|'ghost', icon, size: 'sm'|'lg',
+   *                 dataset, disabled, onClick, title, ariaLabel})
+   */
+  function button(label, o) {
+    o = o || {};
+    var cls = { primary: 'btn-primary', danger: 'btn-danger', ghost: 'btn-ghost' }[o.kind] || 'btn';
+    if (o.size) cls += ' btn-' + o.size;
+    if (o.cls) cls += ' ' + o.cls;
+    return el('button', {
+      class: cls, type: o.type || 'button', disabled: !!o.disabled,
+      title: o.title || null, dataset: o.dataset || null,
+      'aria-label': o.ariaLabel || null, onclick: o.onClick || null
+    }, [o.icon ? icon(o.icon, 16) : null, label ? el('span', { text: label }) : null]);
+  }
+
+  var seq = 0;
+  function uid(prefix) { seq += 1; return prefix + seq; }
+
+  /**
+   * Segmented control: a radio group that looks like a switch bank.
+   * Arrow keys move between options (native radio behaviour).
+   * @param {Object} o {label, options:[{value, label, icon, disabled}], value, onChange, name}
+   */
+  function segmented(o) {
+    var name = o.name || uid('seg');
+    var current = o.value;
+    var inputs = [];
+    var node = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': o.label || null });
+    o.options.forEach(function (opt) {
+      var input = el('input', {
+        type: 'radio', name: name, value: String(opt.value),
+        checked: String(opt.value) === String(current), disabled: !!opt.disabled
+      });
+      input.addEventListener('change', function () {
+        if (!input.checked) return;
+        current = opt.value;
+        if (o.onChange) o.onChange(opt.value);
+      });
+      inputs.push(input);
+      node.appendChild(el('label', { class: 'seg-opt' }, [
+        input, el('span', {}, [opt.icon ? icon(opt.icon, 14) : null, opt.label])
+      ]));
+    });
+    function set(v) {
+      current = v;
+      inputs.forEach(function (i) { i.checked = i.value === String(v); });
+    }
+    return { node: node, set: set, value: function () { return current; } };
+  }
+
+  /** A labelled checkbox or switch. kind: 'check' (default) or 'switch'. */
+  function toggle(o) {
+    var input = el('input', { type: 'checkbox', checked: !!o.checked, disabled: !!o.disabled,
+                              role: o.kind === 'switch' ? 'switch' : null });
+    if (o.onChange) input.addEventListener('change', function () { o.onChange(input.checked); });
+    var node = el('label', { class: o.kind === 'switch' ? 'switch' : 'check' }, [input, el('span', { text: o.label })]);
+    return { node: node, input: input };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Instrument field
+   * ------------------------------------------------------------------ */
+
+  /**
+   * A labelled input that looks like an instrument readout: dark well,
+   * mono digits, unit inside the field, validity edge line and message.
+   * Returns {node, input, setState(state, message), value()}.
+   * @param {Object} o {label, id, name, type, value, unit, hint, placeholder,
+   *                    mono, min, max, step, inputmode, required, disabled,
+   *                    options:[{value,label}], multiline, cls}
+   */
+  function field(o) {
+    o = o || {};
+    var id = o.id || uid('fld');
+    var msgId = id + '-msg';
+    var mono = o.mono !== undefined ? o.mono : (o.type === 'number' || !!o.unit);
+    var control;
+    if (o.options) {
+      control = el('select', { id: id, name: o.name || null, class: 'ifield-input' },
+        o.options.map(function (opt) {
+          return el('option', { value: opt.value, text: opt.label,
+                                selected: String(opt.value) === String(o.value) });
+        }));
+    } else if (o.multiline) {
+      control = el('textarea', { id: id, name: o.name || null, class: 'ifield-input', rows: o.rows || 3,
+                                 placeholder: o.placeholder || null });
+      if (o.value !== undefined) control.value = o.value;
+    } else {
+      control = el('input', {
+        id: id, name: o.name || null, type: o.type || 'text',
+        class: 'ifield-input' + (mono ? ' mono' : ''),
+        value: o.value !== undefined && o.value !== null ? String(o.value) : null,
+        placeholder: o.placeholder || null, min: o.min, max: o.max, step: o.step,
+        inputmode: o.inputmode || (o.type === 'number' ? 'decimal' : null),
+        required: !!o.required, autocomplete: 'off'
+      });
+    }
+    control.setAttribute('aria-describedby', msgId);
+    var msg = el('div', { class: 'ifield-msg', id: msgId, 'aria-live': 'polite' }, o.hint || null);
+    var node = el('div', { class: 'ifield' + (o.cls ? ' ' + o.cls : '') }, [
+      el('label', { class: 'ifield-label', for: id }, [
+        o.label || '',
+        o.unit ? el('span', { class: 'sr-only', text: ' (' + o.unit + ')' }) : null
+      ]),
+      el('div', { class: 'ifield-box' }, [
+        control,
+        o.unit ? el('span', { class: 'ifield-unit', text: o.unit, 'aria-hidden': 'true' }) : null
+      ]),
+      msg
+    ]);
+    if (o.disabled) { control.disabled = true; node.classList.add('is-disabled'); }
+
+    function setState(state, message) {
+      node.classList.toggle('is-valid', state === 'valid');
+      node.classList.toggle('is-invalid', state === 'invalid');
+      control.setAttribute('aria-invalid', state === 'invalid' ? 'true' : 'false');
+      clear(msg);
+      if (message) {
+        append(msg, [icon(state === 'invalid' ? 'alert' : 'check', 14), el('span', { text: message })]);
+      } else if (o.hint) {
+        msg.textContent = o.hint;
+      }
+    }
+    return { node: node, input: control, setState: setState, value: function () { return control.value; } };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * KPI tile, life bar
+   * ------------------------------------------------------------------ */
+
+  /**
+   * KPI tile with a count-up on first paint.
+   * @param {Object} o {label, value, status, icon, sub, href, decimals, animate}
+   */
+  function kpiTile(o) {
+    var st = o.status || 'neutral';
+    var valueEl = el('div', { class: 'kpi-tile-value' });
+    var subEl = o.sub !== undefined ? el('div', { class: 'kpi-tile-sub', text: o.sub }) : null;
+    var node = el(o.href ? 'a' : 'div', { class: 'kpi-tile ' + st, href: o.href || null }, [
+      el('div', { class: 'kpi-tile-head' }, [
+        el('span', { class: 'kpi-tile-label', text: o.label }),
+        o.icon ? el('span', { class: 'kpi-tile-icon' }, icon(o.icon, 18)) : null
+      ]),
+      valueEl,
+      subEl
+    ]);
+    function paintFlags(v) {
+      node.classList.toggle('is-zero', v === 0);
+      node.classList.toggle('is-live', v > 0 && (st === 'critical' || st === 'expired'));
+    }
+    paintFlags(o.value);
+    countUp(valueEl, o.value, { decimals: o.decimals, animate: o.animate });
+    function update(v, sub) {
+      valueEl.textContent = formatNumber(v, o.decimals || 0);
+      if (subEl && sub !== undefined) subEl.textContent = sub;
+      paintFlags(v);
+    }
+    return { node: node, update: update };
+  }
+
+  /**
+   * Floor-life (or length) bar. The fill scales on X, so it animates on the
+   * compositor. Grows in from zero on first paint.
+   */
+  function lifeBar(pct, status, o) {
+    o = o || {};
+    var extra = o.size ? ' ' + o.size : '';
+    var fill = el('div', { class: 'lifebar-fill' });
+    var node = el('div', {
+      class: 'lifebar', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100',
+      'aria-label': o.label || 'Floor life left'
+    }, fill);
+    function update(p, s) {
+      var v = Math.max(0, Math.min(100, isFinite(p) ? p : 0));
+      fill.style.transform = 'scaleX(' + (v / 100).toFixed(4) + ')';
+      node.setAttribute('aria-valuenow', String(Math.round(v)));
+      if (s) node.className = 'lifebar ' + displayStatus(s) + extra;
+    }
+    update(pct, status || 'ok');
+    if (!reducedMotion()) {
+      node.classList.add('is-entering');
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { node.classList.remove('is-entering'); });
+      });
+    }
+    return { node: node, update: update };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Hourglass
+   *
+   * Sand in the top bulb = floor life left, bottom bulb = spent. The sand
+   * heights come from the real bulb outline, so half the sand looks like
+   * half. Colour = status. The stream speed shows the condition: room runs,
+   * fridge trickles, freezer stops and frosts over. Expired tints purple,
+   * blocked turns grey with a lock.
+   * ------------------------------------------------------------------ */
+
+  var HG_GLASS = 'M24 12 C24 42 45 55 47 67 L47 73 C45 85 24 98 24 128 L76 128 C76 98 55 85 53 73 L53 67 C55 55 76 42 76 12 Z';
+  var HG_TOP = 'M24 12 C24 42 45 55 47 67 L53 67 C55 55 76 42 76 12 Z';
+  var HG_BOT = 'M47 73 C45 85 24 98 24 128 L76 128 C76 98 55 85 53 73 Z';
+  var HG_NECK_TOP = 67, HG_NECK_BOT = 73, HG_BASE = 128, HG_H = 55;
+
+  // Half-width of the top bulb at each row y = 12 .. 67, sampled from the
+  // bezier. The bottom bulb is its mirror image.
+  var HG_PROFILE = (function () {
+    var w = [];
+    for (var i = 0; i <= HG_H; i++) w.push(0);
+    for (var t = 0; t <= 1.0001; t += 0.002) {
+      var u = 1 - t;
+      var x = u * u * u * 24 + 3 * u * u * t * 24 + 3 * u * t * t * 45 + t * t * t * 47;
+      var y = u * u * u * 12 + 3 * u * u * t * 42 + 3 * u * t * t * 55 + t * t * t * 67;
+      var row = Math.round(y - 12);
+      if (row >= 0 && row <= HG_H) w[row] = Math.max(w[row], 50 - x);
+    }
+    for (var j = 1; j <= HG_H; j++) if (!w[j]) w[j] = w[j - 1];
+    // cumulative area from the narrow end (top bulb fills up from the neck)
+    // and from the wide end (bottom bulb piles up from the base)
+    var fromNeck = [0], fromWide = [0];
+    for (var k = 1; k <= HG_H; k++) {
+      fromNeck.push(fromNeck[k - 1] + w[HG_H - k + 1]);
+      fromWide.push(fromWide[k - 1] + w[k - 1]);
+    }
+    return { fromNeck: fromNeck, fromWide: fromWide };
+  })();
+
+  function hgHeight(fraction, cum) {
+    var target = Math.max(0, Math.min(1, fraction)) * cum[HG_H];
+    for (var k = 1; k <= HG_H; k++) {
+      if (cum[k] >= target) {
+        var prev = cum[k - 1];
+        return (k - 1) + (cum[k] > prev ? (target - prev) / (cum[k] - prev) : 0);
+      }
+    }
+    return HG_H;
+  }
+
+  function crystalPath(cx, cy, r) {
+    var d = '';
+    for (var a = 0; a < 3; a++) {
+      var ang = a * Math.PI / 3;
+      var dx = Math.cos(ang) * r, dy = Math.sin(ang) * r;
+      d += 'M' + (cx - dx).toFixed(1) + ' ' + (cy - dy).toFixed(1) + 'L' + (cx + dx).toFixed(1) + ' ' + (cy + dy).toFixed(1);
+    }
+    return d;
+  }
+
+  /**
+   * hourglass(pct, status, {condition, size: 'hero'|'card'|'mini'})
+   * Returns {node, update(pct), set({pct, status, condition}), flip(), thaw()}.
+   * Moving a roll out of the freezer (via set) flips the glass and melts the
+   * frost on its own.
+   */
+  function hourglass(pct, status, opts) {
+    var o = opts || {};
     var NS = 'http://www.w3.org/2000/svg';
+    var id = uid('hg');
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 100 140');
-    svg.setAttribute('class', 'hourglass');
     svg.setAttribute('role', 'img');
 
     function add(tag, attrs, parent) {
@@ -245,57 +665,165 @@ window.ABF.ui = (function () {
       return n;
     }
 
-    // Clip the sand to the glass outline so it can never spill.
     var defs = add('defs', {});
-    var clip = add('clipPath', { id: 'hg-top-' + Math.random().toString(36).slice(2) }, defs);
-    add('path', { d: 'M22 16 H78 L54 66 H46 Z' }, clip);
-    var clipBottom = add('clipPath', { id: 'hg-bot-' + Math.random().toString(36).slice(2) }, defs);
-    add('path', { d: 'M46 74 H54 L78 124 H22 Z' }, clipBottom);
+    add('path', { d: HG_TOP }, add('clipPath', { id: id + 't' }, defs));
+    add('path', { d: HG_BOT }, add('clipPath', { id: id + 'b' }, defs));
+    var grad = add('radialGradient', { id: id + 'g' }, defs);
+    add('stop', { offset: '0', 'stop-color': 'currentColor', 'stop-opacity': '1' }, grad);
+    add('stop', { offset: '1', 'stop-color': 'currentColor', 'stop-opacity': '0' }, grad);
 
-    // Frame
-    add('rect', { x: 16, y: 8, width: 68, height: 8, rx: 4, class: 'hg-frame' });
-    add('rect', { x: 16, y: 124, width: 68, height: 8, rx: 4, class: 'hg-frame' });
-    add('path', { d: 'M22 16 H78 L54 66 V74 L78 124 H22 L46 74 V66 Z', class: 'hg-glass' });
+    add('circle', { cx: 50, cy: 70, r: 64, class: 'hg-halo', fill: 'url(#' + id + 'g)' });
 
-    // Sand
-    var topSand = add('rect', { x: 20, y: 16, width: 60, height: 50,
-                                class: 'hg-sand', 'clip-path': 'url(#' + clip.id + ')' });
-    var bottomSand = add('rect', { x: 20, y: 74, width: 60, height: 50,
-                                   class: 'hg-sand', 'clip-path': 'url(#' + clipBottom.id + ')' });
-    var stream = add('rect', { x: 49, y: 64, width: 2, height: 12, class: 'hg-stream' });
+    var body = add('g', { class: 'hg-body' });
+    add('rect', { x: 17, y: 12, width: 3, height: 116, class: 'hg-post' }, body);
+    add('rect', { x: 80, y: 12, width: 3, height: 116, class: 'hg-post' }, body);
+    add('path', { d: HG_GLASS, class: 'hg-glass' }, body);
+    var sandTop = add('rect', { x: 20, y: HG_NECK_TOP, width: 60, height: 0,
+                                class: 'hg-sand hg-sand-top', 'clip-path': 'url(#' + id + 't)' }, body);
+    var sandBot = add('path', { d: '', class: 'hg-sand hg-sand-bot', 'clip-path': 'url(#' + id + 'b)' }, body);
 
-    function update(nextPct) {
-      var p = Math.max(0, Math.min(100, isFinite(nextPct) ? nextPct : 0));
-      // Top bulb holds what is left; it drains from its own top edge.
-      var topH = 50 * (p / 100);
-      topSand.setAttribute('y', 66 - topH);
-      topSand.setAttribute('height', topH);
-      // Bottom bulb holds what is spent; it piles up from the base.
-      var botH = 50 * (1 - p / 100);
-      bottomSand.setAttribute('y', 124 - botH);
-      bottomSand.setAttribute('height', botH);
-      stream.style.display = (p > 0 && p < 100) ? '' : 'none';
-      svg.setAttribute('aria-label', Math.round(p) + ' % of floor life left');
+    var stream = add('g', { class: 'hg-stream' }, body);
+    var thread = add('rect', { x: 49.4, y: HG_NECK_TOP, width: 1.2, height: 0, class: 'hg-thread' }, stream);
+    for (var g = 0; g < 4; g++) add('circle', { cx: 50, cy: HG_NECK_TOP - 1, r: 1.3, class: 'hg-grain' }, stream);
+
+    var frost = add('g', { class: 'hg-frost' }, body);
+    add('path', { d: HG_GLASS, class: 'hg-frost-veil' }, frost);
+    add('path', {
+      class: 'hg-crystal',
+      d: crystalPath(31, 21, 5) + crystalPath(69, 27, 4) + crystalPath(58, 50, 2.8) +
+         crystalPath(33, 116, 5) + crystalPath(66, 112, 4) + crystalPath(40, 96, 3)
+    }, frost);
+
+    add('path', { d: 'M29 18 C30 34 37 46 43 56', class: 'hg-shine' }, body);
+    add('path', { d: 'M29 122 C30 108 35 98 41 89', class: 'hg-shine' }, body);
+    add('path', { d: HG_GLASS, class: 'hg-edge' }, body);
+    add('rect', { x: 13, y: 3, width: 74, height: 9, rx: 3, class: 'hg-cap' }, body);
+    add('rect', { x: 13, y: 128, width: 74, height: 9, rx: 3, class: 'hg-cap' }, body);
+
+    var lock = add('g', { class: 'hg-lock' }, body);
+    add('path', { d: 'M44 67 v-5 a6 6 0 0 1 12 0 v5', class: 'hg-lock-shackle' }, lock);
+    add('rect', { x: 40.5, y: 66, width: 19, height: 15, rx: 3, class: 'hg-lock-body' }, lock);
+
+    var state = { pct: null, status: null, condition: null };
+    var drawnPct = null;
+
+    function draw(p) {
+      var frac = p / 100;
+      var hTop = hgHeight(frac, HG_PROFILE.fromNeck);
+      sandTop.setAttribute('y', (HG_NECK_TOP - hTop).toFixed(2));
+      sandTop.setAttribute('height', hTop.toFixed(2));
+
+      var hBot = hgHeight(1 - frac, HG_PROFILE.fromWide);
+      var pile = HG_BASE - hBot;
+      var mound = (p > 0 && p < 100) ? Math.min(4, hBot * 0.4) : 0;
+      sandBot.setAttribute('d', hBot <= 0.01 ? '' :
+        'M20 ' + HG_BASE + ' V' + pile.toFixed(2) + ' H34 Q50 ' + (pile - 2 * mound).toFixed(2) +
+        ' 66 ' + pile.toFixed(2) + ' H80 V' + HG_BASE + ' Z');
+
+      var fall = Math.max(0, pile - mound - HG_NECK_TOP);
+      thread.setAttribute('height', fall.toFixed(2));
+      svg.style.setProperty('--hg-fall', fall.toFixed(1) + 'px');
     }
 
-    svg.setAttribute('class', 'hourglass hg-' + (status || 'ok'));
-    update(pct);
-    return { node: svg, update: update };
+    function paint() {
+      var s = displayStatus(state.status);
+      var p = state.pct;
+      // keep the transient classes (off-screen pause, flip in progress)
+      var keep = ['offscreen', 'flip'].filter(function (k) { return svg.classList.contains(k); });
+      svg.setAttribute('class', 'hg ' + s + ' cond-' + (state.condition || 'none') +
+        ' size-' + (o.size || 'std') + (p <= 0 ? ' is-empty' : '') + (p >= 100 ? ' is-full' : '') +
+        (keep.length ? ' ' + keep.join(' ') : ''));
+      // redraw geometry only when the sand has visibly moved
+      if (drawnPct === null || Math.abs(drawnPct - p) >= 0.05) { draw(p); drawnPct = p; }
+      svg.setAttribute('aria-label', formatNumber(p, 0) + ' % of floor life left' +
+        (state.condition ? ', ' + (CONDITION_LABEL[state.condition] || state.condition) : '') +
+        (s === 'expired' ? ', expired' : s === 'blocked' ? ', blocked' : ''));
+    }
+
+    function set(next) {
+      var prevCond = state.condition;
+      if (next.pct !== undefined) state.pct = Math.max(0, Math.min(100, isFinite(next.pct) ? next.pct : 0));
+      if (next.status !== undefined) state.status = next.status;
+      if (next.condition !== undefined) state.condition = next.condition;
+      paint();
+      if (prevCond === 'freezer' && state.condition && state.condition !== 'freezer') flip();
+    }
+
+    function update(nextPct) { set({ pct: nextPct }); }
+
+    function flip() {
+      if (reducedMotion()) return;
+      svg.classList.remove('flip');
+      void svg.getBoundingClientRect();
+      svg.classList.add('flip');
+      setTimeout(function () { svg.classList.remove('flip'); }, 950);
+    }
+
+    /** Thaw penalty: a small burst of sand drops to the bottom. */
+    function thaw() {
+      if (reducedMotion()) return;
+      var burst = add('g', { class: 'hg-burst' }, body);
+      var pileTop = HG_BASE - hgHeight(1 - state.pct / 100, HG_PROFILE.fromWide);
+      for (var i = 0; i < 9; i++) {
+        var c = add('circle', { cx: 50 + (i % 3 - 1) * 1.5, cy: HG_NECK_TOP + 2, r: 1.5 }, burst);
+        c.style.setProperty('--bx', ((i % 5) - 2) * 5 + 'px');
+        c.style.setProperty('--by', Math.max(4, pileTop - HG_NECK_TOP - 4 - (i % 3) * 2) + 'px');
+        c.style.animationDelay = (i * 45) + 'ms';
+      }
+      setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 1200);
+    }
+
+    set({ pct: pct, status: status || 'ok', condition: o.condition || null });
+    if (o.size !== 'mini') watchOffscreen(svg);
+    return { node: svg, update: update, set: set, flip: flip, thaw: thaw };
   }
 
-  var STATUS_LABEL = {
-    ok: 'OK', warning: 'Warning', critical: 'Critical',
-    expired: 'Expired', blocked: 'Blocked', neutral: 'Unknown'
-  };
+  /* ------------------------------------------------------------------ *
+   * Life readout: "1 254 h :12:05 / left in FRIDGE / 63.2 % / room-eq"
+   * update() changes text only - safe to call every second.
+   * ------------------------------------------------------------------ */
 
-  var CONDITION_LABEL = { freezer: 'Freezer', fridge: 'Fridge', room: 'Room' };
+  function lifeReadout(o) {
+    o = o || {};
+    var hoursEl = el('span', { class: 'readout-hours' });
+    var secEl = el('span', { class: 'readout-sec', 'aria-hidden': 'true' });
+    var whereEl = el('div', { class: 'readout-where' });
+    var pctNum = el('span');
+    var eqEl = el('b');
+    var node = el('div', { class: 'readout' + (o.size === 'sm' ? ' sm' : ''), role: 'group' }, [
+      el('div', { class: 'readout-main' }, [hoursEl, el('span', { class: 'readout-unit', text: 'h' }), secEl]),
+      whereEl,
+      el('div', { class: 'readout-stats' }, [
+        el('span', { class: 'readout-pct' }, [pctNum, el('small', { text: '%' })]),
+        o.roomEqH !== undefined ? el('span', { class: 'readout-eq' }, ['room-equivalent ', eqEl, ' h']) : null
+      ])
+    ]);
+    var last = {};
 
-  /** Status chip element. Expired rolls read "Expired" but style as blocked. */
-  function statusChip(statusResult) {
-    var name = (statusResult && statusResult.status) ? statusResult.status : (statusResult || 'neutral');
-    var label = STATUS_LABEL[name] || STATUS_LABEL.neutral;
-    if (name === 'blocked' && statusResult && statusResult.expired) label = 'Expired';
-    return el('span', { class: 'chip ' + name, text: label });
+    function update(n) {
+      Object.keys(n || {}).forEach(function (k) { o[k] = n[k]; });
+      var s = displayStatus(o.status || 'ok');
+      var total = Math.max(0, Math.floor((isFinite(o.hours) ? o.hours : 0) * 3600));
+      var h = Math.floor(total / 3600);
+      hoursEl.textContent = groupDigits(h);
+      secEl.textContent = ':' + pad2(Math.floor((total % 3600) / 60)) + ':' + pad2(total % 60);
+      pctNum.textContent = formatNumber(isFinite(o.pct) ? o.pct : 0, 1);
+      if (o.roomEqH !== undefined) eqEl.textContent = isFinite(o.roomEqH) ? groupDigits(o.roomEqH) : '-';
+
+      var whereKey = s + '|' + o.condition;
+      if (last.where !== whereKey) {
+        last.where = whereKey;
+        clear(whereEl);
+        if (s === 'expired') append(whereEl, ['floor life ', el('b', { class: 'expired', text: 'SPENT' })]);
+        else append(whereEl, ['left in ', el('b', { class: o.condition || '',
+          text: (CONDITION_LABEL[o.condition] || '-').toUpperCase() })]);
+        node.className = 'readout ' + s + (o.size === 'sm' ? ' sm' : '');
+      }
+      node.setAttribute('aria-label', h + ' hours left in ' + (CONDITION_LABEL[o.condition] || 'unknown') +
+        ', ' + formatNumber(o.pct, 1) + ' percent of floor life');
+    }
+    update();
+    return { node: node, update: update };
   }
 
   /* ------------------------------------------------------------------ *
@@ -305,6 +833,7 @@ window.ABF.ui = (function () {
   /**
    * Show a toast. Every error must also be logged and shown inline by the
    * caller - a toast alone is not enough (spec §"Code quality").
+   * Slides in, shows a progress bar for its lifetime, pauses on hover.
    * @param {Object} o {message, kind, timeout_ms, actions:[{label, onClick}]}
    */
   function toast(o) {
@@ -313,8 +842,11 @@ window.ABF.ui = (function () {
     var host = document.getElementById('toasts');
     if (!host) return null;
 
-    var node = el('div', { class: 'toast ' + kind }, [
-      icon(kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'inbox', 18),
+    var timeout = (opts.timeout_ms !== undefined) ? opts.timeout_ms
+                : (kind === 'error' ? 0 : 5000); // errors stay until dismissed
+
+    var node = el('div', { class: 'toast ' + kind, role: kind === 'error' ? 'alert' : null }, [
+      icon(kind === 'error' ? 'alert' : kind === 'success' ? 'check' : kind === 'warning' ? 'alert' : 'info', 18),
       el('div', { class: 'toast-text' }, [
         el('div', { text: opts.message || '' }),
         opts.actions && opts.actions.length
@@ -322,26 +854,38 @@ window.ABF.ui = (function () {
               return el('button', {
                 class: 'link', type: 'button',
                 text: a.label,
-                onclick: function () { dismiss(); a.onClick && a.onClick(); }
+                onclick: function () { dismiss(); if (a.onClick) a.onClick(); }
               });
             }))
           : null
-      ])
+      ]),
+      el('button', { class: 'btn-icon', type: 'button', 'aria-label': 'Dismiss',
+                     onclick: function () { dismiss(); } }, icon('close', 14)),
+      timeout ? el('div', { class: 'toast-progress', style: { animationDuration: timeout + 'ms' } }) : null
     ]);
-
-    var closeBtn = el('button', { class: 'btn-icon', type: 'button', 'aria-label': 'Dismiss',
-                                  onclick: function () { dismiss(); } }, icon('close', 14));
-    node.appendChild(closeBtn);
     host.appendChild(node);
 
-    var timeout = (opts.timeout_ms !== undefined) ? opts.timeout_ms
-                : (kind === 'error' ? 0 : 5000); // errors stay until dismissed
-    var timer = timeout ? setTimeout(dismiss, timeout) : null;
-
-    function dismiss() {
-      if (timer) clearTimeout(timer);
-      if (node.parentNode) node.parentNode.removeChild(node);
+    // hover pauses both the bar (CSS) and the timer (here)
+    var remaining = timeout, startedAt = Date.now(), timer = null;
+    function arm() { if (remaining > 0) { startedAt = Date.now(); timer = setTimeout(dismiss, remaining); } }
+    if (timeout) {
+      arm();
+      node.addEventListener('mouseenter', function () {
+        clearTimeout(timer); remaining -= Date.now() - startedAt;
+      });
+      node.addEventListener('mouseleave', arm);
     }
+
+    var gone = false;
+    function dismiss() {
+      if (gone) return;
+      gone = true;
+      clearTimeout(timer);
+      if (reducedMotion()) { remove(); return; }
+      node.classList.add('leaving');
+      setTimeout(remove, 190);
+    }
+    function remove() { if (node.parentNode) node.parentNode.removeChild(node); }
     return { dismiss: dismiss };
   }
 
@@ -357,23 +901,32 @@ window.ABF.ui = (function () {
   /**
    * Open a modal. Returns a promise resolving to the value passed by an
    * action button, or null when cancelled (Esc, backdrop, Cancel).
-   * @param {Object} o {title, body (Node), actions:[{label, value, kind, validate}]}
+   * Scales and fades in over a blurred backdrop.
+   * @param {Object} o {title, icon, wide, body (Node), actions:[{label, value, kind, validate}]}
    */
   function dialog(o) {
     return new Promise(function (resolve) {
-      var host = document.getElementById('dialogHost');
-      var dlg = el('dialog', { class: 'modal', 'aria-label': o.title || 'Dialog' });
+      var host = document.getElementById('dialogHost') || document.body;
+      var dlg = el('dialog', { class: 'modal' + (o.wide ? ' wide' : ''), 'aria-label': o.title || 'Dialog' });
       var settled = false;
+      var opener = document.activeElement;
 
       function close(value) {
         if (settled) return;
         settled = true;
-        dlg.close();
-        if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
-        resolve(value === undefined ? null : value);
+        function finish() {
+          dlg.close();
+          if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+          if (opener && opener.isConnected && opener.focus) opener.focus();
+          resolve(value === undefined ? null : value);
+        }
+        if (reducedMotion()) return finish();
+        dlg.classList.add('closing');
+        setTimeout(finish, 140);
       }
 
       var head = el('div', { class: 'modal-head' }, [
+        o.icon ? el('span', { class: 'panel-icon' }, icon(o.icon, 18)) : null,
         el('h2', { text: o.title || '' }),
         el('button', { class: 'btn-icon', type: 'button', 'aria-label': 'Close',
                        onclick: function () { close(null); } }, icon('close', 16))
@@ -399,12 +952,11 @@ window.ABF.ui = (function () {
       dlg.appendChild(body);
       dlg.appendChild(el('div', { class: 'modal-foot' }, actions));
 
-      // Esc closes (spec §16). `cancel` fires for Esc and for the backdrop.
+      // Esc closes (spec §16). `cancel` fires for Esc.
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
-
       host.appendChild(dlg);
       dlg.showModal();
-      var first = dlg.querySelector('input, select, textarea, .btn-primary, button');
+      var first = dlg.querySelector('.modal-body input, .modal-body select, .modal-body textarea, .btn-primary, button');
       if (first) first.focus();
     });
   }
@@ -414,6 +966,7 @@ window.ABF.ui = (function () {
     var opts = (typeof o === 'string') ? { message: o } : (o || {});
     return dialog({
       title: opts.title || 'Please confirm',
+      icon: opts.danger ? 'alert' : 'info',
       body: el('p', { text: opts.message || '' }),
       actions: [
         { label: opts.cancelLabel || 'Cancel', value: false },
@@ -430,13 +983,14 @@ window.ABF.ui = (function () {
     var opts = o || {};
     var input = el('textarea', { rows: 3, id: 'reasonInput', placeholder: 'Why is this change needed?' });
     var error = el('div', { class: 'error', hidden: true, text: 'A reason is required.' });
-    var field = el('div', { class: 'field' }, [
+    var fieldNode = el('div', { class: 'field' }, [
       el('label', { for: 'reasonInput', text: 'Reason' }), input, error
     ]);
 
     return dialog({
       title: opts.title || 'Reason required',
-      body: el('div', {}, [opts.message ? el('p', { text: opts.message }) : null, field]),
+      icon: 'edit',
+      body: el('div', {}, [opts.message ? el('p', { text: opts.message }) : null, fieldNode]),
       actions: [
         { label: 'Cancel', value: null },
         {
@@ -445,7 +999,7 @@ window.ABF.ui = (function () {
           validate: function () {
             var empty = input.value.trim() === '';
             error.hidden = !empty;
-            field.classList.toggle('invalid', empty);
+            fieldNode.classList.toggle('invalid', empty);
             if (empty) input.focus();
             return empty;
           }
@@ -458,9 +1012,30 @@ window.ABF.ui = (function () {
    * Empty states and skeletons
    * ------------------------------------------------------------------ */
 
+  /** The empty-state illustration: a scope with the topic icon at its core. */
+  function emptyArt(iconName) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('class', 'empty-art');
+    svg.setAttribute('aria-hidden', 'true');
+    // static markup from this file only; iconName picks one of PATHS
+    svg.innerHTML =
+      '<path class="ea-grid" d="M8 60h104M60 8v104" stroke-dasharray="2 5" fill="none"/>' +
+      '<circle class="ea-ring" cx="60" cy="60" r="52" stroke-opacity=".2"/>' +
+      '<circle class="ea-ring" cx="60" cy="60" r="40" stroke-opacity=".35" stroke-dasharray="3 6"/>' +
+      '<g class="ea-orbit"><circle class="ea-dot" cx="60" cy="8" r="3"/>' +
+      '<circle class="ea-dot" cx="112" cy="60" r="2" opacity=".55"/>' +
+      '<circle class="ea-dot" cx="23" cy="97" r="2" opacity=".35"/></g>' +
+      '<circle class="ea-core" cx="60" cy="60" r="26"/>' +
+      '<svg x="46" y="46" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      (PATHS[iconName] || PATHS.inbox) + '</svg>';
+    return watchOffscreen(svg);
+  }
+
   function emptyState(o) {
     return el('div', { class: 'empty' }, [
-      el('div', { class: 'empty-icon' }, icon(o.icon || 'inbox', 40)),
+      emptyArt(o.icon || 'inbox'),
       el('h2', { text: o.title || 'Nothing here yet' }),
       o.text ? el('p', { text: o.text }) : null,
       o.actionLabel ? el('button', {
@@ -476,7 +1051,7 @@ window.ABF.ui = (function () {
     for (var i = 0; i < n; i++) {
       kids.push(el('div', { class: 'skeleton-row', style: { width: (60 + (i % 4) * 12) + '%' } }));
     }
-    return el('div', { class: 'skeleton' }, kids);
+    return el('div', { class: 'skeleton', 'aria-busy': 'true', 'aria-label': 'Loading' }, kids);
   }
 
   /** Page header with a title, optional subtitle and right-aligned actions. */
@@ -498,52 +1073,191 @@ window.ABF.ui = (function () {
   }
 
   /* ------------------------------------------------------------------ *
-   * Condition badges and tabs (M4)
+   * Condition badges and tabs
    * ------------------------------------------------------------------ */
 
   var CONDITION_ICON = { freezer: 'snowflake', fridge: 'thermometer', room: 'home' };
 
-  /** Coloured badge for a storage condition. */
-  function conditionBadge(condition) {
-    return el('span', { class: 'cond-badge ' + (condition || '') }, [
-      icon(CONDITION_ICON[condition] || 'alert', 14),
+  /** Coloured badge for a storage condition. size 'lg' for hero use. */
+  function conditionBadge(condition, size) {
+    return el('span', { class: 'cond-badge ' + (condition || '') + (size ? ' ' + size : '') }, [
+      icon(CONDITION_ICON[condition] || 'alert', size === 'lg' ? 16 : 13),
       el('span', { text: CONDITION_LABEL[condition] || condition || '-' })
     ]);
   }
 
   /**
-   * Reusable tab bar. Returns {node, setActive}.
+   * Tab bar with a sliding underline. Arrow keys move between tabs.
+   * Returns {node, setActive}.
    * @param {Array} items [{key, label, icon?}]
    * @param {Function} onChange(key)
    */
   function tabs(items, onChange) {
-    var bar = el('div', { class: 'tab-bar', role: 'tablist' });
+    var bar = el('div', { class: 'tab-bar no-ink', role: 'tablist' });
+    var ink = el('span', { class: 'tab-ink', 'aria-hidden': 'true' });
     var activeKey = items.length ? items[0].key : null;
 
     items.forEach(function (item) {
-      var btn = el('button', {
+      bar.appendChild(el('button', {
         class: 'tab-btn', type: 'button', role: 'tab',
-        'aria-selected': item.key === activeKey ? 'true' : 'false',
         dataset: { tabKey: item.key },
-        onclick: function () { setActive(item.key); onChange(item.key); }
+        onclick: function () { if (item.key !== activeKey) { setActive(item.key); onChange(item.key); } }
       }, [
         item.icon ? icon(item.icon, 14) : null,
         el('span', { text: item.label })
-      ]);
-      bar.appendChild(btn);
+      ]));
     });
+    bar.appendChild(ink);
+
+    bar.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+      var btns = Array.prototype.slice.call(bar.querySelectorAll('.tab-btn'));
+      var i = btns.indexOf(document.activeElement);
+      if (i === -1) return;
+      e.preventDefault();
+      var next = e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1
+               : (i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+      btns[next].focus();
+      btns[next].click();
+    });
+
+    function moveInk() {
+      var b = bar.querySelector('.tab-btn.active');
+      if (!b || !b.offsetWidth) return;
+      ink.style.transform = 'translateX(' + b.offsetLeft + 'px) scaleX(' + (b.offsetWidth / 100) + ')';
+    }
 
     function setActive(key) {
       activeKey = key;
       var btns = bar.querySelectorAll('.tab-btn');
       for (var i = 0; i < btns.length; i++) {
-        var k = btns[i].dataset.tabKey;
-        btns[i].classList.toggle('active', k === key);
-        btns[i].setAttribute('aria-selected', k === key ? 'true' : 'false');
+        var on = btns[i].dataset.tabKey === key;
+        btns[i].classList.toggle('active', on);
+        btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+        btns[i].setAttribute('tabindex', on ? '0' : '-1');
       }
+      requestAnimationFrame(moveInk);
     }
 
+    setActive(activeKey);
+    // first placement without a slide, then let it glide
+    requestAnimationFrame(function () {
+      moveInk();
+      requestAnimationFrame(function () { bar.classList.remove('no-ink'); });
+    });
+    if ('ResizeObserver' in window) new ResizeObserver(moveInk).observe(bar);
+
     return { node: bar, setActive: setActive };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Tooltip card (one shared node) and popover menu
+   * ------------------------------------------------------------------ */
+
+  var tipNode = null;
+  function tipHost() {
+    if (!tipNode) {
+      tipNode = el('div', { class: 'tip-card', role: 'tooltip', id: 'abfTip' });
+      document.body.appendChild(tipNode);
+    }
+    return tipNode;
+  }
+
+  function showTip(target, content) {
+    var t = tipHost();
+    mount(t, content);
+    var r = target.getBoundingClientRect();
+    var w = t.offsetWidth, h = t.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    var top = r.top - h - 10;
+    if (top < 8) top = r.bottom + 10;
+    t.style.left = left + 'px';
+    t.style.top = top + 'px';
+    t.classList.add('show');
+    target.setAttribute('aria-describedby', 'abfTip');
+  }
+
+  function hideTip(target) {
+    if (tipNode) tipNode.classList.remove('show');
+    if (target) target.removeAttribute('aria-describedby');
+  }
+
+  /**
+   * Show a tooltip card for any element under `root` matching `selector`,
+   * on hover and on keyboard focus. build(target) returns the card content.
+   */
+  function bindTips(root, selector, build) {
+    function enter(e) {
+      var t = e.target.closest && e.target.closest(selector);
+      if (!t || !root.contains(t)) return;
+      var content = build(t);
+      if (content) showTip(t, content);
+    }
+    function leave(e) {
+      var t = e.target.closest && e.target.closest(selector);
+      if (!t) return;
+      if (e.relatedTarget && t.contains(e.relatedTarget)) return;
+      hideTip(t);
+    }
+    root.addEventListener('mouseover', enter);
+    root.addEventListener('mouseout', leave);
+    root.addEventListener('focusin', enter);
+    root.addEventListener('focusout', leave);
+  }
+
+  /** Two-column row for a tooltip card. */
+  function tipRow(label, value) {
+    return el('div', { class: 'tip-row' }, [el('span', { text: label }), el('b', { text: value })]);
+  }
+
+  var openMenu = null;
+
+  /**
+   * Popover menu under an anchor button. Closes on Esc, outside click or
+   * a choice. items: [{label, icon, aside, onClick} | {sep: true} | {node}]
+   */
+  function menu(anchor, items, head) {
+    if (openMenu) { var wasSame = openMenu.anchor === anchor; openMenu.close(); if (wasSame) return null; }
+    var node = el('div', { class: 'menu', role: 'menu' });
+    if (head) node.appendChild(el('div', { class: 'menu-head' }, head));
+    items.forEach(function (it) {
+      if (it.sep) return node.appendChild(el('div', { class: 'menu-sep', role: 'separator' }));
+      if (it.node) return node.appendChild(el('div', { class: 'menu-row' }, it.node));
+      node.appendChild(el('button', {
+        class: 'menu-item', type: 'button', role: 'menuitem',
+        onclick: function () { close(); if (it.onClick) it.onClick(); }
+      }, [it.icon ? icon(it.icon, 16) : null, el('span', { text: it.label }),
+          it.aside ? el('span', { class: 'menu-aside', text: it.aside }) : null]));
+    });
+    document.body.appendChild(node);
+    var r = anchor.getBoundingClientRect();
+    node.style.top = (r.bottom + 8) + 'px';
+    node.style.left = Math.max(8, Math.min(window.innerWidth - node.offsetWidth - 8, r.right - node.offsetWidth)) + 'px';
+    anchor.setAttribute('aria-expanded', 'true');
+
+    function onDoc(e) { if (!node.contains(e.target) && !anchor.contains(e.target)) close(); }
+    function onKey(e) {
+      if (e.key === 'Escape') { close(); anchor.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var list = Array.prototype.slice.call(node.querySelectorAll('.menu-item, input'));
+      var i = list.indexOf(document.activeElement);
+      e.preventDefault();
+      var next = list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
+      if (next) next.focus();
+    }
+    function close() {
+      document.removeEventListener('mousedown', onDoc, true);
+      document.removeEventListener('keydown', onKey, true);
+      anchor.setAttribute('aria-expanded', 'false');
+      if (node.parentNode) node.parentNode.removeChild(node);
+      openMenu = null;
+    }
+    document.addEventListener('mousedown', onDoc, true);
+    document.addEventListener('keydown', onKey, true);
+    var first = node.querySelector('.menu-item, input');
+    if (first) first.focus();
+    openMenu = { anchor: anchor, close: close };
+    return openMenu;
   }
 
   return {
@@ -551,11 +1265,19 @@ window.ABF.ui = (function () {
     icon: icon, ICONS: Object.keys(PATHS),
     formatTs: formatTs, formatDate: formatDate, formatDurationH: formatDurationH,
     formatNumber: formatNumber, formatMetres: formatMetres, formatPct: formatPct,
-    countdownParts: countdownParts, countdown: countdown, hourglass: hourglass,
-    STATUS_LABEL: STATUS_LABEL, CONDITION_LABEL: CONDITION_LABEL, statusChip: statusChip,
+    groupDigits: groupDigits,
+    countdownParts: countdownParts, countdown: countdown,
+    hourglass: hourglass, lifeReadout: lifeReadout, lifeBar: lifeBar,
+    STATUS_LABEL: STATUS_LABEL, CONDITION_LABEL: CONDITION_LABEL,
+    displayStatus: displayStatus, statusChip: statusChip, led: led,
     conditionBadge: conditionBadge, tabs: tabs,
+    panel: panel, button: button, segmented: segmented, toggle: toggle, field: field,
+    kpiTile: kpiTile,
     toast: toast, toastError: toastError,
     dialog: dialog, confirm: confirm, promptReason: promptReason,
-    emptyState: emptyState, skeleton: skeleton, pageHead: pageHead, initials: initials
+    emptyState: emptyState, skeleton: skeleton, pageHead: pageHead, initials: initials,
+    bindTips: bindTips, showTip: showTip, hideTip: hideTip, tipRow: tipRow, menu: menu,
+    reducedMotion: reducedMotion, watchOffscreen: watchOffscreen, stagger: stagger,
+    fadeSwap: fadeSwap, countUp: countUp
   };
 })();
