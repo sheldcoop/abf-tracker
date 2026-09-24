@@ -269,12 +269,14 @@ window.ABF.app = (function () {
     var segments = (parts[0] || '').split('/');
     var name = segments[0] || '';
     var subpath = segments.slice(1).join('/') || '';
-    var q = '';
+    var q = '', status = '';
     if (parts[1]) {
       var m = /(?:^|&)q=([^&]*)/.exec(parts[1]);
       if (m) q = decodeURIComponent(m[1]);
+      var st = /(?:^|&)status=(\w+)/.exec(parts[1]);   // #/pairs?status=critical (from KPI tiles)
+      if (st) status = st[1];
     }
-    return { route: ROUTES.indexOf(name) === -1 ? 'dashboard' : name, subpath: subpath, query: q };
+    return { route: ROUTES.indexOf(name) === -1 ? 'dashboard' : name, subpath: subpath, query: q, status: status };
   }
 
   function route() {
@@ -283,6 +285,7 @@ window.ABF.app = (function () {
     app.route = parsed.route;
     app.query = parsed.query;
     app.subpath = parsed.subpath || '';
+    app.status = parsed.status || '';
 
     document.querySelectorAll('.nav-item').forEach(function (a) {
       a.classList.toggle('active', a.dataset.route === app.route);
@@ -302,7 +305,7 @@ window.ABF.app = (function () {
     }
 
     try {
-      view.render(main, { query: app.query, subpath: app.subpath });
+      view.render(main, { query: app.query, subpath: app.subpath, status: app.status });
     } catch (e) {
       console.error('ABF: view "' + app.route + '" failed to render', e);
       ui.clear(main).appendChild(ui.emptyState({
@@ -312,6 +315,9 @@ window.ABF.app = (function () {
       ui.toastError('The ' + NAV_LABEL[app.route] + ' page failed to load.', e);
     }
 
+    main.classList.remove('page-enter');
+    void main.offsetWidth;            // restart the entrance animation
+    main.classList.add('page-enter');
     main.focus();
     paintAlertBanner();
   }
@@ -326,41 +332,69 @@ window.ABF.app = (function () {
     return window.ABF.summaries.counts();
   }
 
+  /**
+   * The alert strip on every page: one segment per status with a count,
+   * pulsing LEDs for Critical and Expired, and a live clock. Repainted on
+   * each route and whenever the cached counts change (checked each second).
+   */
+  var lastCountsKey = '';
+
   function paintAlertBanner() {
     var banner = document.getElementById('alertBanner');
     var counts;
     try { counts = statusCounts(); }
     catch (e) { console.error('ABF: could not compute alert counts', e); banner.hidden = true; return; }
+    lastCountsKey = JSON.stringify(counts);
 
+    var blockedOnly = counts.blocked - counts.expired;
     var urgent = counts.warning + counts.critical + counts.blocked + counts.low_length;
-    setNavBadge('pairs', counts.critical + counts.blocked, 'critical');
+    setNavBadge('pairs', counts.critical + counts.blocked, counts.expired ? 'expired' : 'critical');
     maybeNotify(counts);
 
     if (!counts.active) { banner.hidden = true; return; }
+    banner.hidden = false;
 
-    if (!urgent) {
-      banner.hidden = false;
-      ui.mount(banner, [
-        ui.el('span', { class: 'chip ok', text: 'All OK' }),
-        ui.el('span', { text: counts.active + ' active pair' + (counts.active === 1 ? '' : 's') +
-                              ', none needing attention.' })
+    function seg(status, n, label, href) {
+      return ui.el('a', { class: 'strip-seg ' + status + (n ? '' : ' zero'), href: href }, [
+        ui.led(n ? status : 'neutral'),
+        ui.el('b', { class: 'num', text: String(n) }),
+        ui.el('span', { text: label })
       ]);
-      return;
     }
 
-    var chips = [];
-    if (counts.blocked) chips.push(ui.el('span', { class: 'chip blocked', text: counts.blocked + ' blocked' }));
-    if (counts.critical) chips.push(ui.el('span', { class: 'chip critical', text: counts.critical + ' critical' }));
-    if (counts.warning) chips.push(ui.el('span', { class: 'chip warning', text: counts.warning + ' warning' }));
-    if (counts.low_length) chips.push(ui.el('span', { class: 'chip neutral', text: counts.low_length + ' low length' }));
-
-    banner.hidden = false;
     ui.mount(banner, [
-      ui.icon('alert', 16),
-      ui.el('div', { class: 'counts' }, chips),
+      ui.el('span', { class: 'strip-state ' + (urgent ? 'alert' : 'ok') }, [
+        ui.led(urgent ? (counts.expired ? 'expired' : counts.critical ? 'critical' : 'warning') : 'ok'),
+        urgent ? 'Attention' : 'All OK'
+      ]),
+      ui.el('div', { class: 'strip-segs' }, [
+        seg('ok', counts.ok, 'OK', '#/pairs?status=ok'),
+        seg('warning', counts.warning, 'Warning', '#/pairs?status=warning'),
+        seg('critical', counts.critical, 'Critical', '#/pairs?status=critical'),
+        seg('expired', counts.expired, 'Expired', '#/pairs?status=blocked'),
+        seg('blocked', blockedOnly, 'Blocked', '#/pairs?status=blocked'),
+        seg('warning', counts.low_length, 'Low length', '#/pairs')
+      ]),
       ui.el('div', { class: 'spacer' }),
-      ui.el('a', { class: 'btn', href: '#/pairs', text: 'Open Roll Pairs' })
+      ui.el('span', { class: 'strip-active' }, [ui.el('b', { class: 'num', text: String(counts.active) }), ' active']),
+      ui.el('span', { class: 'strip-clock num', id: 'stripClock', 'aria-hidden': 'true' })
     ]);
+    paintClock();
+  }
+
+  var clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+
+  function paintClock() {
+    var c = document.getElementById('stripClock');
+    if (c) c.textContent = clockFmt.format(new Date());
+  }
+
+  /** Called by the 1 s ticker: clock text, and a repaint only if counts changed. */
+  function tickAlertBanner() {
+    paintClock();
+    if (!store.data()) return;
+    if (JSON.stringify(statusCounts()) !== lastCountsKey) paintAlertBanner();
   }
 
   function setNavBadge(routeName, count, kind) {
@@ -483,6 +517,7 @@ window.ABF.app = (function () {
 
     app.tickTimer = setInterval(function () {
       if (document.hidden) return;
+      try { tickAlertBanner(); } catch (e) { console.error('ABF: alert strip tick failed', e); }
       if (app.currentView && typeof app.currentView.tick === 'function') {
         try { app.currentView.tick(); }
         catch (e) { console.error('ABF: ticker failed', e); }

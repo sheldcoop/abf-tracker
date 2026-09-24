@@ -10,6 +10,11 @@
  *   tests/preview.html#/pairs              any route
  *   tests/preview.html?theme=light         dark | light | hc
  *   tests/preview.html?motion=reduce       final frames, for screenshots
+ *   tests/preview.html?demo=1              adds slots and ages some pairs into
+ *                                          Warning / Critical / Expired / low length
+ *   tests/preview.html?fakechart=1         a stand-in Chart.js that runs every chart
+ *                                          config (gradients, tooltip, click) and
+ *                                          reports problems in the console
  */
 (function () {
   'use strict';
@@ -24,7 +29,65 @@
     var built = importer.buildPlan(parsed, file, importer.gradeMapping(parsed), { user_id: 'usr_prince' });
     store._test_inject(file, 'usr_prince', null);   // in memory; save is a no-op
     store.applyImport(built.plan, built.report);
+    if (/[?&]demo=1/.test(q)) demo(store.data());
     return store.data();
+  }
+
+  /**
+   * Demo scenario, in memory only: every active pair gets a fridge slot, and
+   * the first pairs are moved to the room long enough ago to land on the
+   * target floor life. Uses domain maths so the targets are exact.
+   */
+  function demo(data) {
+    var D = window.ABF.domain;
+    var now = Date.now();
+    var loc = data.locations[0];
+    var active = data.roll_pairs.filter(function (pr) { return !pr.archived; });
+    var slots = [1, 2, 3, 6, 7, 10, 11, 14, 16];
+    var targets = [-5, 6, 18, 9];                 // % left: expired, critical, warning, critical
+    active.forEach(function (pair, i) {
+      if (loc) { pair.location_id = loc.id; pair.slot_no = slots[i % slots.length]; }
+      var t = targets[i];
+      if (t === undefined) return;
+      var profile = store.profileForGrade(pair.grade_id);
+      data.rolls.filter(function (r) { return r.pair_id === pair.id; }).forEach(function (roll) {
+        var periods = data.condition_periods.filter(function (pp) { return pp.roll_id === roll.id; });
+        var open = D.openPeriod(periods);
+        var f0 = D.consumedFraction(periods, profile, now).fraction;
+        var roomH = Math.max(0.5, (1 - t / 100 - f0) * profile.room_max_h);
+        var start = new Date(now - roomH * 3600000).toISOString();
+        if (open) open.end_ts = start;
+        data.condition_periods.push({ id: 'demo-' + roll.id, roll_id: roll.id, condition: 'room',
+          start_ts: start, end_ts: null, thaw_penalty: 0, note: 'demo', kind: 'normal',
+          voided: false, version: 1 });
+      });
+    });
+    // one roll short on length
+    var lowRoll = active[4] && data.rolls.filter(function (r) { return r.pair_id === active[4].id; })[0];
+    if (lowRoll) lowRoll.initial_length_m = 3.2;
+  }
+
+  if (/[?&]fakechart=1/.test(q) && !window.Chart) {
+    window.Chart = function FakeChart(canvas, cfg) {
+      var area = { left: 0, right: 300, top: 0, bottom: 200 };
+      var ctx2d = { createLinearGradient: function () { return { addColorStop: function () {} }; } };
+      var chart = { chartArea: area, ctx: ctx2d, canvas: canvas,
+        scales: { y: { getPixelForValue: function () { return 100; } } },
+        getDatasetMeta: function () { return { data: [{ getProps: function () { return { y: 50 }; } }] }; } };
+      cfg.data.datasets.forEach(function (d) {
+        ['backgroundColor', 'hoverBackgroundColor', 'borderColor'].forEach(function (k) {
+          if (typeof d[k] === 'function') d[k]({ chart: chart });
+        });
+        if (!Array.isArray(d.data) || !d.data.length) console.error('FakeChart: empty dataset', d.label);
+      });
+      var dp = { dataset: cfg.data.datasets[0], dataIndex: 0, raw: cfg.data.datasets[0].data[0],
+                 formattedValue: '1', label: cfg.data.labels ? cfg.data.labels[0] : '' };
+      cfg.options.plugins.tooltip.external({ chart: chart, tooltip: { opacity: 1, caretX: 10, caretY: 10,
+        title: ['t'], dataPoints: [dp] } });
+      cfg.options.plugins.tooltip.external({ chart: chart, tooltip: { opacity: 0 } });
+      window.__fakeCharts = (window.__fakeCharts || 0) + 1;
+      this.destroy = function () {};
+    };
   }
 
   store.isSupported = function () { return true; };

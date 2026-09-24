@@ -65,6 +65,7 @@ window.ABF.views.pairs = (function () {
       ui.el('option', { value: 'critical', text: 'Critical' }),
       ui.el('option', { value: 'blocked', text: 'Blocked / Expired' })
     ]);
+    if (opts && opts.status) fStatus.value = opts.status === 'expired' ? 'blocked' : opts.status;
     var grades = data.abf_grades.filter(function (g) { return g.active !== false; });
     var fGrade = ui.el('select', { id: 'fGrade' }, [
       ui.el('option', { value: '', text: 'All grades' })

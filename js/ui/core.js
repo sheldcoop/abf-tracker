@@ -166,14 +166,15 @@ window.ABF.ui = (function () {
   function formatDurationH(hours) {
     if (!isFinite(hours)) return '-';
     if (hours < 0) hours = 0;
-    if (hours < 1) return Math.round(hours * 60) + ' min';
+    // round once, then split, so 30 h 59.6 min reads 31 h, never 30 h 60 min
     if (hours < 48) {
-      var h = Math.floor(hours);
-      var m = Math.round((hours - h) * 60);
+      var mins = Math.round(hours * 60);
+      if (mins < 60) return mins + ' min';
+      var h = Math.floor(mins / 60), m = mins % 60;
       return m ? h + ' h ' + m + ' min' : h + ' h';
     }
-    var days = Math.floor(hours / 24);
-    var rem = Math.round(hours - days * 24);
+    var totalH = Math.round(hours);
+    var days = Math.floor(totalH / 24), rem = totalH % 24;
     return rem ? days + ' d ' + rem + ' h' : days + ' d';
   }
 
