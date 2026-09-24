@@ -34,7 +34,7 @@
 
   function tokens() {
     var names = ['bg', 'surface', 'surface-2', 'inset', 'accent', 'ok', 'warning', 'critical',
-                 'expired', 'blocked', 'freezer', 'fridge', 'room'];
+                 'expired', 'blocked', 'danger', 'freezer', 'fridge', 'room'];
     return el('div', { class: 'kit-grid tight' }, names.map(function (n) {
       return el('div', { class: 'kit-swatch' }, [
         el('i', { style: { background: 'var(--' + n + ')' } }),
@@ -62,7 +62,7 @@
       ['fg', 'surface', 'Body text'], ['fg-muted', 'surface', 'Muted text'],
       ['fg-faint', 'surface-2', 'Faint text'], ['fg', 'inset', 'Field text'],
       ['accent', 'surface', 'Accent / link'], ['accent-fg', 'accent', 'Primary button'],
-      ['on-critical', 'critical', 'Danger hover'],
+      ['on-danger', 'danger', 'Danger hover'], ['danger-fg', 'danger-bg', 'Error message'],
       ['ok-fg', 'ok-bg', 'OK chip'], ['warning-fg', 'warning-bg', 'Warning chip'],
       ['critical-fg', 'critical-bg', 'Critical chip'], ['expired-fg', 'expired-bg', 'Expired chip'],
       ['blocked-fg', 'blocked-bg', 'Blocked chip'],
@@ -118,8 +118,8 @@
       demo('Hover', { text: 'Border lights up, soft glow.' }, 'is-hover'),
       demo('Selected', { text: 'Same accent as hover, stays on.' }, 'is-selected'),
       demo('With OK LED', { status: 'ok', text: 'Steady LED.' }),
-      demo('Critical', { status: 'critical', glow: true, icon: 'alert', text: 'Pulsing LED and a red glow.' }),
-      demo('Expired', { status: 'expired', glow: true, icon: 'clock', text: 'Purple glow, pulsing LED.' }),
+      demo('Critical', { status: 'critical', glow: true, icon: 'alert', text: 'Pulsing LED and an orange glow.' }),
+      demo('Expired', { status: 'expired', glow: true, icon: 'clock', text: 'Red glow, pulsing LED.' }),
       demo('Interactive', { text: 'Hover me.', actions: [ui.button('', { kind: 'ghost', icon: 'refresh', ariaLabel: 'Refresh', size: 'sm' })] }, 'is-interactive'),
       el('div', { class: 'card' }, [
         el('div', { class: 'card-head' }, [el('h2', { text: 'Legacy .card' })]),
@@ -223,8 +223,12 @@
     return el('div', {}, [
       el('div', { class: 'kit-row' }, STATUSES.map(function (s) { return ui.statusChip(s); }).concat([ui.statusChip('neutral')])),
       el('div', { class: 'kit-row' }, [
-        ui.statusChip({ status: 'blocked', expired: true }),
-        el('span', { class: 'kit-note', style: { margin: 0 }, text: '<- a statusFor() result with expired: true shows as Expired' })]),
+        ui.statusChip({ status: 'blocked', expired: true, blocked: true, blocked_by_length: true }),
+        el('span', { class: 'kit-note', style: { margin: 0 },
+          text: '<- statusFor() result that is expired AND short on length: displayStatus() says Expired' })]),
+      el('div', { class: 'kit-row' }, [
+        ui.statusChip({ status: 'blocked', expired: false, blocked: true, blocked_by_length: true }),
+        el('span', { class: 'kit-note', style: { margin: 0 }, text: '<- short on length only: Blocked, with the lock' })]),
       el('div', { class: 'kit-row' }, CONDITIONS.map(function (c) { return ui.conditionBadge(c); })
         .concat(CONDITIONS.map(function (c) { return ui.conditionBadge(c, 'lg'); })))
     ]);
@@ -257,7 +261,7 @@
     var host = el('div', { style: { display: 'grid', gap: '12px', maxWidth: '420px' } });
     function paint() {
       ui.mount(host, data.map(function (d) {
-        return el('div', { style: { display: 'grid', gridTemplateColumns: '80px 1fr 56px', gap: '10px', alignItems: 'center' } }, [
+        return el('div', { style: { display: 'grid', gridTemplateColumns: '104px 1fr 56px', gap: '10px', alignItems: 'center' } }, [
           ui.statusChip(d[0]), ui.lifeBar(d[1], d[0], { size: d[0] === 'ok' ? 'lg' : '' }).node,
           el('span', { class: 'num', style: { textAlign: 'right', fontSize: '13px' }, text: d[1] + ' %' })]);
       }));
@@ -473,6 +477,87 @@
     ]);
   }
 
+
+  /* --- Charts ------------------------------------------------------- */
+
+  function charts() {
+    var weeks = [];
+    for (var w = 0; w < 12; w++) weeks.push('W' + (27 + w));
+    var projects = [['C4F', [22, 30, 18, 41, 36, 28, 44, 39, 31, 47, 52, 38]],
+                    ['SHIFT', [12, 8, 20, 14, 18, 24, 10, 16, 22, 18, 14, 26]],
+                    ['HORUS', [4, 10, 6, 0, 8, 12, 14, 6, 10, 4, 12, 8]]];
+    var grades = [['GX-T31 15 µm', 412, 'ok'], ['GL-102 25 µm', 268, 'ok'], ['GX-92 35 µm', 144, 'warning'],
+                  ['GZ-41 20 µm', 61, 'critical'], ['GL-103 30 µm', 18, 'expired']];
+    var lots = []; var dx = [], dy = [];
+    for (var i = 0; i < 16; i++) {
+      lots.push('L' + (140 + i));
+      dx.push(+(Math.sin(i / 2.2) * 38 + i * 2.5 - 12).toFixed(1));
+      dy.push(+(Math.cos(i / 3) * 24 - 8).toFixed(1));
+    }
+    function pick(what) {
+      return function (index, ds) { ui.toast({ message: 'Would open ' + what(index, ds) }); };
+    }
+
+    var stock = ui.chart(function (t) {
+      return { type: 'bar', data: {
+        labels: grades.map(function (g) { return g[0]; }),
+        datasets: [{ label: 'Usable metres', data: grades.map(function (g) { return g[1]; }),
+          backgroundColor: grades.map(function (g) { return t.alpha(g[2], .75); }),
+          hoverBackgroundColor: grades.map(function (g) { return t.color(g[2]); }),
+          tipColor: grades.map(function (g) { return t.color(g[2]); }) }] },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } },
+                   scales: { x: { beginAtZero: true, title: { display: true, text: 'm' } }, y: { grid: { display: false } } } } };
+    }, { height: 220, label: 'Usable stock by grade', onPick: pick(function (i) { return 'grade ' + grades[i][0]; }),
+         format: function (v) { return ui.formatNumber(v, 0) + ' m'; } });
+
+    var usage = ui.chart(function (t) {
+      return { type: 'bar', data: { labels: weeks, datasets: projects.map(function (p, i) {
+        var c = t.series(i);
+        return { label: p[0], data: p[1], stack: 'm', backgroundColor: ui.chartGradient(t, c, .95, .45),
+                 hoverBackgroundColor: t.color(c), tipColor: t.color(c) };
+      }) }, options: { scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true,
+        title: { display: true, text: 'roll-metres' } } } } };
+    }, { height: 240, label: 'Usage per week by project', onPick: pick(function (i, ds) { return projects[ds][0] + ', ' + weeks[i]; }),
+         format: function (v) { return ui.formatNumber(v, 1) + ' m'; } });
+
+    var trend = ui.chart(function (t) {
+      var limit = 50;
+      return { type: 'line', data: { labels: lots, datasets: [
+        { label: 'X shift', data: dx, borderColor: t.color('accent'), backgroundColor: ui.chartGradient(t, 'accent', .28, 0),
+          fill: 'origin', pointBackgroundColor: dx.map(function (v) { return Math.abs(v) > limit ? t.color('danger') : t.color('accent'); }) },
+        { label: 'Y shift', data: dy, borderColor: t.color('room'), pointBackgroundColor: t.color('room') },
+        { label: '+ limit', data: lots.map(function () { return limit; }), borderColor: t.alpha('ok', .6), borderDash: [5, 5],
+          borderWidth: 1, pointRadius: 0, pointHoverRadius: 0, tension: 0 },
+        { label: '- limit', data: lots.map(function () { return -limit; }), borderColor: t.alpha('ok', .6), borderDash: [5, 5],
+          borderWidth: 1, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: '-1', backgroundColor: t.alpha('ok', .06) }
+      ] }, options: { scales: { y: { title: { display: true, text: 'µm' } }, x: { grid: { display: false } } } } };
+    }, { height: 260, label: 'PET2EDGE shift trend', onPick: pick(function (i) { return 'lot ' + lots[i]; }),
+         format: function (v) { return ui.formatNumber(v, 1) + ' µm'; } });
+
+    var donut = ui.chart(function (t) {
+      var parts = [['Room', 46, 'room'], ['Fridge', 31, 'fridge'], ['Freezer', 9, 'freezer'], ['Thaw penalty', 14, 'warning']];
+      return { type: 'doughnut', data: { labels: parts.map(function (p) { return p[0]; }), datasets: [{
+        label: 'Life lost', data: parts.map(function (p) { return p[1]; }),
+        backgroundColor: parts.map(function (p) { return t.alpha(p[2], .85); }),
+        hoverBackgroundColor: parts.map(function (p) { return t.color(p[2]); }),
+        tipColor: parts.map(function (p) { return t.color(p[2]); }) }] },
+        options: { plugins: { legend: { position: 'right' } } } };
+    }, { height: 220, label: 'Life lost by source', format: function (v) { return v + ' %'; } });
+
+    function box(title, iconName, c, sub) {
+      return ui.panel({ title: title, icon: iconName, body: [sub ? el('p', { class: 'kit-note', style: { margin: '0 0 8px' }, text: sub }) : null, c.node] }).node;
+    }
+    return el('div', {}, [
+      ui.hasChartJs() ? null : el('p', { class: 'kit-note', text: 'vendor/chart.umd.min.js was not found, so each chart shows the notice below.' }),
+      el('div', { class: 'kit-grid', style: { gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))' } }, [
+        box('Stock by grade', 'lots', stock, 'Bars in status colour. Click a bar.'),
+        box('Usage per week', 'chart', usage, 'Stacked by project, gradient fill.'),
+        box('PET2EDGE trend', 'pet2edge', trend, 'Draws in point by point; out-of-limit points in red.'),
+        box('Life lost by source', 'hourglass', donut, 'Condition colours.')
+      ])
+    ]);
+  }
+
   /* --- Loading & empty ---------------------------------------------- */
 
   function loading() {
@@ -502,7 +587,15 @@
 
   /* ------------------------------------------------------------------ */
 
+  // ui-kit.html?s=3-5 renders only sections 3..5 (0-based) - for screenshots
+  var sectionRange = (location.search.match(/[?&]s=(\d+)-(\d+)/) || []).slice(1).map(Number);
+
   function gallery() {
+    var all = gallery_();
+    return sectionRange.length ? all.slice(sectionRange[0], sectionRange[1] + 1) : all;
+  }
+
+  function gallery_() {
     return [
       section('Colour tokens', tokens()),
       section('Typography & numbers', typography()),
@@ -520,6 +613,8 @@
         labelled('Mini (32 px, static) and urgent-list rows', hourglassMinis())
       ])),
       section('Life readout', readoutsDemo(), 'Text only updates each second; nothing re-renders.'),
+      section('Charts (Chart.js, shared theme)', charts(),
+        'One theme config in ui.js: token colours, gradients, draw-in, panel-style tooltip, click to open.'),
       section('Data table', table(), 'Sticky header, hover row, selected row (accent bar). Click a row to select.'),
       section('Tabs', tabsDemo()),
       section('Dialog, toast, tooltip, menu', overlays()),
@@ -541,7 +636,7 @@
       }));
     } else {
       document.documentElement.setAttribute('data-theme', mode);
-      ui.mount(root, [section('Contrast (WCAG AA, computed from the live tokens)', contrastTable())].concat(gallery()));
+      ui.mount(root, (sectionRange.length ? [] : [section('Contrast (WCAG AA, computed from the live tokens)', contrastTable())]).concat(gallery()));
     }
     ui.stagger(root);
   }
@@ -569,6 +664,10 @@
 
   try {
     mode = localStorage.getItem('abf.kit.mode') || 'dark';
+    // ui-kit.html?mode=light (or dark | hc | all) - handy for screenshots
+    var qm = (location.search.match(/[?&]mode=(\w+)/) || [])[1];
+    if (qm) mode = qm;
+    if (/[?&]motion=reduce/.test(location.search)) document.documentElement.setAttribute('data-motion', 'reduce');
     if (localStorage.getItem('abf.kit.motion') === 'reduce') document.documentElement.setAttribute('data-motion', 'reduce');
   } catch (e) { /* private mode */ }
   bar();

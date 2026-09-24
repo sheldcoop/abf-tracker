@@ -225,6 +225,7 @@ window.ABF.app = (function () {
   function applyTheme(theme) {
     app.theme = (THEMES.indexOf(theme) === -1) ? 'dark' : theme;
     document.documentElement.setAttribute('data-theme', app.theme);
+    ui.rethemeCharts();   // canvas colours don't follow CSS on their own
   }
 
   /* Reduce motion (per user). The OS setting is honoured by CSS on its own;

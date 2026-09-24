@@ -12,7 +12,8 @@
  *
  * Motion: only transform and opacity animate (plus SVG fill/stroke).
  * Status colours are fixed per status across the whole app:
- *   OK green · Warning amber · Critical red · Expired purple · Blocked grey
+ *   OK green · Warning amber · Critical orange · Expired red · Blocked grey (+ lock)
+ * Errors and destructive actions use --danger (red), independent of status.
  * Each status has a fill colour (--ok) used for glows, bars and sand, and a
  * text colour (--ok-fg) tuned so small text passes WCAG AA on panels.
  */
@@ -44,16 +45,13 @@
 
   --ok: #22C55E;       --ok-fg: #4ADE80;       --ok-bg: rgba(34, 197, 94, .12);
   --warning: #F59E0B;  --warning-fg: #FBBF24;  --warning-bg: rgba(245, 158, 11, .12);
-  --critical: #EF4444; --critical-fg: #F87171; --critical-bg: rgba(239, 68, 68, .13);
-  --expired: #A855F7;  --expired-fg: #C084FC;  --expired-bg: rgba(168, 85, 247, .14);
+  --critical: #F97316; --critical-fg: #FB9A55; --critical-bg: rgba(249, 115, 22, .13);
+  --expired: #EF4444;  --expired-fg: #F87171;  --expired-bg: rgba(239, 68, 68, .14);
   --blocked: #64748B;  --blocked-fg: #A3B1C4;  --blocked-bg: rgba(100, 116, 139, .18);
-  --on-critical: #1A0606;      /* text on a solid critical fill */
+  --danger: #EF4444;   --danger-fg: #F87171;   --danger-bg: rgba(239, 68, 68, .13);
+  --on-danger: #1A0606;        /* text on a solid danger fill */
 
-  --ok-glow:       0 0 0 1px rgba(34, 197, 94, .4),  0 0 16px rgba(34, 197, 94, .3);
-  --warning-glow:  0 0 0 1px rgba(245, 158, 11, .4), 0 0 16px rgba(245, 158, 11, .3);
-  --critical-glow: 0 0 0 1px rgba(239, 68, 68, .45), 0 0 18px rgba(239, 68, 68, .38);
-  --expired-glow:  0 0 0 1px rgba(168, 85, 247, .45),0 0 18px rgba(168, 85, 247, .38);
-  --blocked-glow:  0 0 0 1px rgba(100, 116, 139, .5),0 0 12px rgba(100, 116, 139, .25);
+  --glow-ring: 40%;  --glow-blur: 32%;   /* status glow strength, per theme */
 
   --freezer: #93C5FD;  --fridge: #2DD4BF;  --room: #FB923C;
 
@@ -86,16 +84,13 @@
 
   --ok: #16A34A;       --ok-fg: #166534;       --ok-bg: rgba(22, 163, 74, .10);
   --warning: #D97706;  --warning-fg: #A34A06;  --warning-bg: rgba(217, 119, 6, .11);
-  --critical: #DC2626; --critical-fg: #B91C1C; --critical-bg: rgba(220, 38, 38, .09);
-  --expired: #9333EA;  --expired-fg: #7E22CE;  --expired-bg: rgba(147, 51, 234, .09);
+  --critical: #EA580C; --critical-fg: #B83E09; --critical-bg: rgba(234, 88, 12, .10);
+  --expired: #DC2626;  --expired-fg: #B91C1C;  --expired-bg: rgba(220, 38, 38, .09);
+  --danger: #DC2626;   --danger-fg: #B91C1C;   --danger-bg: rgba(220, 38, 38, .09);
   --blocked: #64748B;  --blocked-fg: #475569;  --blocked-bg: rgba(100, 116, 139, .12);
-  --on-critical: #FFFFFF;
+  --on-danger: #FFFFFF;
 
-  --ok-glow:       0 0 0 1px rgba(22, 163, 74, .45),  0 0 12px rgba(22, 163, 74, .2);
-  --warning-glow:  0 0 0 1px rgba(217, 119, 6, .45),  0 0 12px rgba(217, 119, 6, .2);
-  --critical-glow: 0 0 0 1px rgba(220, 38, 38, .5),   0 0 14px rgba(220, 38, 38, .25);
-  --expired-glow:  0 0 0 1px rgba(147, 51, 234, .5),  0 0 14px rgba(147, 51, 234, .25);
-  --blocked-glow:  0 0 0 1px rgba(100, 116, 139, .5), 0 0 10px rgba(100, 116, 139, .18);
+  --glow-ring: 50%;  --glow-blur: 20%;
 
   --freezer: #2563EB;  --fridge: #0F766E;  --room: #C2410C;
 
@@ -129,14 +124,13 @@
 
   --ok: #00FF88;       --ok-fg: #00FF88;       --ok-bg: #002614;
   --warning: #FFB020;  --warning-fg: #FFB020;  --warning-bg: #2B1D00;
-  --critical: #FF6060; --critical-fg: #FF7070; --critical-bg: #2B0000;
-  --expired: #D98CFF;  --expired-fg: #E2A8FF;  --expired-bg: #230033;
+  --critical: #FF9D3D; --critical-fg: #FFA64D; --critical-bg: #2B1600;
+  --expired: #FF5B5B;  --expired-fg: #FF7070;  --expired-bg: #2B0000;
+  --danger: #FF5B5B;   --danger-fg: #FF7070;   --danger-bg: #2B0000;
   --blocked: #C8C8C8;  --blocked-fg: #D8D8D8;  --blocked-bg: #1F1F1F;
-  --on-critical: #000000;
+  --on-danger: #000000;
 
-  --ok-glow: 0 0 0 2px var(--ok);             --warning-glow: 0 0 0 2px var(--warning);
-  --critical-glow: 0 0 0 2px var(--critical); --expired-glow: 0 0 0 2px var(--expired);
-  --blocked-glow: 0 0 0 2px var(--blocked);
+  --glow-ring: 100%; --glow-blur: 0%;    /* solid 1px ring, no blur */
 
   --freezer: #8FD3FF;  --fridge: #40FFE6;  --room: #FFB14D;
 
@@ -144,6 +138,17 @@
   --shadow-pop: 0 0 0 2px #FFFFFF;
   --frost: #FFFFFF;
   --scrim: rgba(0, 0, 0, .8);
+}
+
+/* Status glows, derived from each theme's own colours. Declared on every
+   theme root (not only :root) so a nested theme scope resolves its own. */
+:root, [data-theme] {
+  --ok-glow:       0 0 0 1px color-mix(in srgb, var(--ok) var(--glow-ring), transparent),       0 0 16px color-mix(in srgb, var(--ok) var(--glow-blur), transparent);
+  --warning-glow:  0 0 0 1px color-mix(in srgb, var(--warning) var(--glow-ring), transparent),  0 0 16px color-mix(in srgb, var(--warning) var(--glow-blur), transparent);
+  --critical-glow: 0 0 0 1px color-mix(in srgb, var(--critical) var(--glow-ring), transparent), 0 0 18px color-mix(in srgb, var(--critical) var(--glow-blur), transparent);
+  --expired-glow:  0 0 0 1px color-mix(in srgb, var(--expired) var(--glow-ring), transparent),  0 0 18px color-mix(in srgb, var(--expired) var(--glow-blur), transparent);
+  --blocked-glow:  0 0 0 1px color-mix(in srgb, var(--blocked) var(--glow-ring), transparent),  0 0 12px color-mix(in srgb, var(--blocked) var(--glow-blur), transparent);
+  --danger-glow:   0 0 0 1px color-mix(in srgb, var(--danger) var(--glow-ring), transparent),   0 0 18px color-mix(in srgb, var(--danger) var(--glow-blur), transparent);
 }
 
 /* Theme-independent tokens */
@@ -315,8 +320,8 @@ a { color: var(--accent); }
 .panel-body.flush { padding: 0; }
 
 /* status accent on a whole panel */
-.panel[data-status="critical"], .card[data-status="critical"] { border-color: rgba(239, 68, 68, .5); box-shadow: var(--shadow), var(--critical-glow); }
-.panel[data-status="expired"],  .card[data-status="expired"]  { border-color: rgba(168, 85, 247, .5); box-shadow: var(--shadow), var(--expired-glow); }
+.panel[data-status="critical"], .card[data-status="critical"] { border-color: color-mix(in srgb, var(--critical) 50%, transparent); box-shadow: var(--shadow), var(--critical-glow); }
+.panel[data-status="expired"],  .card[data-status="expired"]  { border-color: color-mix(in srgb, var(--expired) 50%, transparent); box-shadow: var(--shadow), var(--expired-glow); }
 
 /* --- LED ------------------------------------------------------------ */
 .led {
@@ -359,9 +364,9 @@ a { color: var(--accent); }
 }
 .btn-primary:hover { transform: translateY(-1px); box-shadow: var(--accent-glow); }
 .btn-danger {
-  background: var(--critical-bg); border-color: var(--critical); color: var(--critical-fg);
+  background: var(--danger-bg); border-color: var(--danger); color: var(--danger-fg);
 }
-.btn-danger:hover { transform: translateY(-1px); background: var(--critical); color: var(--on-critical); box-shadow: var(--critical-glow); }
+.btn-danger:hover { transform: translateY(-1px); background: var(--danger); color: var(--on-danger); box-shadow: var(--danger-glow); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--fg-muted); }
 .btn-ghost:hover { color: var(--fg); background: var(--accent-soft); box-shadow: none; }
 
@@ -395,7 +400,7 @@ a { color: var(--accent); }
 
 /* --- Segmented control (radio group) -------------------------------- */
 .seg {
-  display: inline-flex; padding: 3px; gap: 2px;
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px;
   background: var(--inset); border: 1px solid var(--line);
   border-radius: calc(var(--radius) + 2px);
 }
@@ -456,11 +461,11 @@ a { color: var(--accent); }
   transition: transform var(--t-slow) var(--ease-out), background-color var(--t) ease;
 }
 .ifield.is-valid .ifield-box::after   { background: var(--ok); transform: scaleX(1); }
-.ifield.is-invalid .ifield-box::after { background: var(--critical); transform: scaleX(1); }
-.ifield.is-invalid .ifield-box { border-color: var(--critical); }
-.ifield.is-valid .ifield-box { border-color: rgba(34, 197, 94, .55); }
+.ifield.is-invalid .ifield-box::after { background: var(--danger); transform: scaleX(1); }
+.ifield.is-invalid .ifield-box { border-color: var(--danger); }
+.ifield.is-valid .ifield-box { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
 .ifield-msg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-faint); min-height: 0; }
-.ifield.is-invalid .ifield-msg { color: var(--critical-fg); animation: rise var(--t) var(--ease-out); }
+.ifield.is-invalid .ifield-msg { color: var(--danger-fg); animation: rise var(--t) var(--ease-out); }
 .ifield.is-valid .ifield-msg { color: var(--ok-fg); }
 .ifield.is-disabled { opacity: .5; }
 .ifield.is-disabled .ifield-box { cursor: not-allowed; }
@@ -485,8 +490,8 @@ select.input:focus-visible, input.input:focus-visible, textarea.input:focus-visi
 }
 .field input[type="number"], .field input.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .field .hint { color: var(--fg-faint); font-size: 12px; }
-.field .error { color: var(--critical-fg); font-size: 12px; }
-.field.invalid input, .field.invalid textarea, .field.invalid select { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
+.field .error { color: var(--danger-fg); font-size: 12px; }
+.field.invalid input, .field.invalid textarea, .field.invalid select { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 select option { background: var(--surface-2); color: var(--fg); }
 
 /* checkbox and switch */
@@ -530,13 +535,15 @@ select option { background: var(--surface-2); color: var(--fg); }
   border: 1px solid transparent; white-space: nowrap; line-height: 18px;
 }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.chip.ok       { background: var(--ok-bg);       color: var(--ok-fg);       border-color: rgba(34, 197, 94, .45); }
-.chip.warning  { background: var(--warning-bg);  color: var(--warning-fg);  border-color: rgba(245, 158, 11, .45); }
-.chip.critical { background: var(--critical-bg); color: var(--critical-fg); border-color: rgba(239, 68, 68, .5); box-shadow: 0 0 12px rgba(239, 68, 68, .22); }
-.chip.expired  { background: var(--expired-bg);  color: var(--expired-fg);  border-color: rgba(168, 85, 247, .5); box-shadow: 0 0 12px rgba(168, 85, 247, .22); }
-.chip.blocked  { background: var(--blocked-bg);  color: var(--blocked-fg);  border-color: rgba(100, 116, 139, .55); }
+.chip.ok       { background: var(--ok-bg);       color: var(--ok-fg);       border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.chip.warning  { background: var(--warning-bg);  color: var(--warning-fg);  border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.chip.critical { background: var(--critical-bg); color: var(--critical-fg); border-color: color-mix(in srgb, var(--critical) 50%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--critical) 22%, transparent); }
+.chip.expired  { background: var(--expired-bg);  color: var(--expired-fg);  border-color: color-mix(in srgb, var(--expired) 50%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--expired) 22%, transparent); }
+.chip.blocked  { background: var(--blocked-bg);  color: var(--blocked-fg);  border-color: color-mix(in srgb, var(--blocked) 55%, transparent); }
 .chip.neutral  { background: var(--surface-3);   color: var(--fg-muted);    border-color: var(--line); }
 .chip.critical::before, .chip.expired::before { animation: pulse 1.6s ease-in-out infinite; }
+.chip.has-icon::before { display: none; }
+.chip > svg { flex: none; }
 [data-theme="hc"] .chip { box-shadow: none; border-color: currentColor; }
 
 /* condition badge */
@@ -581,8 +588,8 @@ a.kpi-tile:hover, button.kpi-tile:hover { transform: translateY(-2px); border-co
 .kpi-tile.expired  { --kpi-c: var(--expired);  --kpi-fg: var(--expired-fg); }
 .kpi-tile.blocked  { --kpi-c: var(--blocked);  --kpi-fg: var(--blocked-fg); }
 .kpi-tile.critical.is-live, .kpi-tile.expired.is-live { box-shadow: var(--shadow), var(--kpi-glow, none); }
-.kpi-tile.critical.is-live { --kpi-glow: var(--critical-glow); border-color: rgba(239, 68, 68, .5); }
-.kpi-tile.expired.is-live  { --kpi-glow: var(--expired-glow);  border-color: rgba(168, 85, 247, .5); }
+.kpi-tile.critical.is-live { --kpi-glow: var(--critical-glow); border-color: color-mix(in srgb, var(--critical) 50%, transparent); }
+.kpi-tile.expired.is-live  { --kpi-glow: var(--expired-glow);  border-color: color-mix(in srgb, var(--expired) 50%, transparent); }
 .kpi-tile.is-zero .kpi-tile-value { color: var(--fg-faint); }
 .kpi-tile.is-zero { --kpi-c: var(--line-strong); }
 
@@ -679,9 +686,9 @@ dialog.modal::backdrop {
 @keyframes toast-in  { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateX(24px); } }
 .toast > svg { flex: none; margin-top: 1px; }
-.toast.success { color: var(--ok-fg);       border-color: rgba(34, 197, 94, .45); }
-.toast.error   { color: var(--critical-fg); border-color: rgba(239, 68, 68, .55); box-shadow: var(--shadow-pop), var(--critical-glow); }
-.toast.warning { color: var(--warning-fg);  border-color: rgba(245, 158, 11, .5); }
+.toast.success { color: var(--ok-fg);       border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.toast.error   { color: var(--danger-fg); border-color: color-mix(in srgb, var(--danger) 55%, transparent); box-shadow: var(--shadow-pop), var(--danger-glow); }
+.toast.warning { color: var(--warning-fg);  border-color: color-mix(in srgb, var(--warning) 50%, transparent); }
 .toast .toast-text { color: var(--fg); flex: 1; font-size: 13px; }
 .toast .toast-actions { display: flex; gap: 10px; margin-top: 8px; }
 .toast button.link {
@@ -747,6 +754,20 @@ dialog.modal::backdrop {
 .tip-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
 .tip-row { display: flex; justify-content: space-between; gap: 16px; color: var(--fg-muted); }
 .tip-row b { color: var(--fg); font-family: var(--font-mono); font-weight: 600; }
+
+.tip-key { display: inline-flex; align-items: center; gap: 6px; }
+.tip-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.tip-hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 11px; color: var(--accent); }
+
+/* --- Chart box ------------------------------------------------------ */
+.chart-box { position: relative; width: 100%; min-width: 0; }
+.chart-box canvas { display: block; }
+.chart-missing {
+  height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
+  border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--fg-muted);
+  font-size: 13px; text-align: left; padding: 16px;
+}
+.chart-missing b { display: block; color: var(--fg); }
 
 /* --- Popover menu --------------------------------------------------- */
 .menu {
@@ -928,7 +949,7 @@ dialog.modal::backdrop {
 /* --- Forced states, so ui-kit.html can show hover/focus/press at rest -- */
 .btn.is-hover { border-color: var(--line-hi); background: var(--surface-3); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 .btn-primary.is-hover { transform: translateY(-1px); box-shadow: var(--accent-glow); }
-.btn-danger.is-hover { transform: translateY(-1px); background: var(--critical); color: var(--on-critical); box-shadow: var(--critical-glow); }
+.btn-danger.is-hover { transform: translateY(-1px); background: var(--danger); color: var(--on-danger); box-shadow: var(--danger-glow); }
 .btn-ghost.is-hover { color: var(--fg); background: var(--accent-soft); }
 .btn.is-active, .btn-primary.is-active, .btn-danger.is-active, .btn-ghost.is-active { transform: scale(.97); }
 .btn.is-focus, .btn-primary.is-focus, .btn-danger.is-focus, .btn-ghost.is-focus { outline: var(--focus-w) solid var(--accent); outline-offset: 2px; }
@@ -1037,7 +1058,7 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
 .user-btn:active { transform: scale(.97); }
 .user-name { font-weight: 600; font-size: 13px; }
 
-#saveStateBtn { color: var(--critical-fg); }
+#saveStateBtn { color: var(--danger-fg); }
 
 .body { display: flex; flex: 1; min-height: 0; }
 
@@ -1072,7 +1093,7 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
   font-size: 11px; font-weight: 700; line-height: 18px;
 }
 .nav-badge.warning  { background: var(--warning-bg);  color: var(--warning-fg); }
-.nav-badge.critical { background: var(--critical-bg); color: var(--critical-fg); box-shadow: 0 0 10px rgba(239, 68, 68, .35); }
+.nav-badge.critical { background: var(--critical-bg); color: var(--critical-fg); box-shadow: 0 0 10px color-mix(in srgb, var(--critical) 35%, transparent); }
 .nav-badge.expired  { background: var(--expired-bg);  color: var(--expired-fg); }
 .nav-badge.blocked  { background: var(--blocked-bg);  color: var(--blocked-fg); }
 
@@ -1216,7 +1237,7 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
 .roll-stat { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; }
 .roll-stat-label { font-size: 13px; color: var(--fg-muted); }
 .roll-stat-value { font-weight: 600; font-variant-numeric: tabular-nums; }
-.roll-stat-value.negative { color: var(--critical-fg); }
+.roll-stat-value.negative { color: var(--danger-fg); }
 
 /* Timeline bar */
 .timeline-bar {
@@ -1328,13 +1349,13 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
 .p2e-panel { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 3; }
 .p2e-target { fill: none; stroke: var(--fg-faint); stroke-width: 2; stroke-dasharray: 10 8; }
 .p2e-film { fill: var(--accent-soft); fill-opacity: .55; stroke: var(--accent); stroke-width: 3; }
-.p2e-film.bad { stroke: var(--critical); fill: var(--critical-bg); fill-opacity: .45; }
+.p2e-film.bad { stroke: var(--danger); fill: var(--danger-bg); fill-opacity: .45; }
 .p2e-arrow { stroke: var(--critical); stroke-width: 4; stroke-linecap: round; }
 .p2e-arrow-head { fill: var(--critical); }
 .p2e-centre { fill: var(--fg-faint); }
 .p2e-val { font-size: 17px; font-weight: 700; font-family: inherit; }
 .p2e-val.good { fill: var(--ok); }
-.p2e-val.bad { fill: var(--critical-fg); }
+.p2e-val.bad { fill: var(--danger-fg); }
 .p2e-hint { fill: var(--fg-faint); font-size: 22px; font-family: inherit; }
 
 /* the 8 inputs */
@@ -1353,12 +1374,12 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
   background: var(--surface); color: var(--fg);
 }
 .p2e-input.good { border-color: var(--ok); }
-.p2e-input.bad { border-color: var(--critical-fg); background: var(--critical-bg); color: var(--critical-fg); font-weight: 600; }
+.p2e-input.bad { border-color: var(--danger-fg); background: var(--danger-bg); color: var(--danger-fg); font-weight: 600; }
 
 .p2e-fails { margin-top: 12px; display: grid; gap: 4px; }
 .p2e-fail {
-  padding: 6px 10px; border-left: 3px solid var(--critical);
-  background: var(--critical-bg); color: var(--critical-fg);
+  padding: 6px 10px; border-left: 3px solid var(--danger);
+  background: var(--danger-bg); color: var(--danger-fg);
   font-size: 13px; font-variant-numeric: tabular-nums;
 }
 
@@ -1371,7 +1392,7 @@ table.grid tbody tr.is-hover { background: var(--accent-soft); }
 .trend-y { stroke: var(--critical); color: var(--critical-fg); }
 .trend-dot.trend-x { fill: var(--accent); }
 .trend-dot.trend-y { fill: var(--critical); }
-.trend-dot.out { stroke: var(--critical); stroke-width: 3; }
+.trend-dot.out { stroke: var(--danger); stroke-width: 3; }
 .trend-axis { fill: var(--fg-faint); font-size: 11px; font-family: inherit; }
 .trend-axis.current { fill: var(--accent); font-weight: 700; }
 .trend-legend { display: flex; gap: 16px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
@@ -1480,7 +1501,7 @@ button.slot:hover { filter: brightness(1.08); border-color: var(--accent); }
   border: none; background: none; padding: 0 0 0 4px; margin: 0;
   color: inherit; font: inherit; font-weight: 700; cursor: pointer; line-height: 1;
 }
-.chip-x:hover { color: var(--critical-fg); }
+.chip-x:hover { color: var(--danger-fg); }
 
 
 /* ------------------------------------------------------------------ *
@@ -1644,7 +1665,7 @@ table.grid td.pair-time { font-size: 15px; }
   border: none; background: none; cursor: pointer; padding: 0 6px;
   color: var(--fg-muted); font: inherit; font-size: 15px; line-height: 1;
 }
-.lot-chip-x:hover { color: var(--critical-fg); }
+.lot-chip-x:hover { color: var(--danger-fg); }
 .lot-chips-add { margin-left: auto; }
 
 /* the rail costs too much room on a tablet: the list page is there instead */

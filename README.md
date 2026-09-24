@@ -123,10 +123,10 @@ Download these by hand once and put them in `vendor/`:
 | File | Used for |
 |---|---|
 | `xlsx.full.min.js` (SheetJS) | real .xlsx workbooks instead of CSV |
-| `chart.umd.min.js` (Chart.js) | reserved for richer charts later |
+| `chart.umd.min.js` (Chart.js 4) | every chart; themed once in `ui.js` (`ui.chart`) |
 
-The app works without both: charts are drawn as inline SVG and exports fall
-back to CSV.
+The app works without both: charts show a "library not found" notice and
+exports fall back to CSV.
 
 ---
 
