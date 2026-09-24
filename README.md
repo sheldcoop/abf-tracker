@@ -17,6 +17,12 @@ the browser cache.
    write to a folder you choose. You get a clear message if you try.
 3. Click **Choose data folder** and pick the folder that holds `abf_data.json`.
    An empty folder is set up for you with sensible defaults.
+
+   The `abf_data.json` in this repo is sample data — 13 roll pairs, 28 substrate
+   lots and 160 PET2EDGE values — so you can try everything straight away.
+   Point the app at this folder to use it, or copy the file into a folder of
+   your own and point the app there. To rebuild it from the backup CSV instead,
+   run `python3 build_json.py`, which overwrites `abf_data.json` in place.
 4. Pick your name. That is the whole login; the name is recorded in every audit entry.
 
 Next time, the folder is remembered and it is one click to reconnect.
@@ -152,8 +158,8 @@ js/app.js               router, shell, user picker, alert banner, timers
 js/views/*.js           dashboard, pairs, lots, pet2edge, settings
 tests/test.html         all tests, open it in the browser
 tests/fixture_backup.js the real backup CSV, embedded for the importer tests
-abf_data.json           your data (in the folder you picked)
-backups/                daily copies, last 30
+abf_data.json           the data file (sample data is committed here)
+backups/                daily copies, last 30 (not in version control)
 ```
 
 Rules the code keeps to: all business math lives in `domain.js` as pure
