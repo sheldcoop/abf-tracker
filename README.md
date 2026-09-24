@@ -84,6 +84,9 @@ links through to the pair or lot. Imported runs carry the lot creation date,
 not a real time, so time-based charts leave them out unless "Include legacy
 data" is on.
 
+**Help** — the user manual inside the app (the ? button, top right): step-by-step
+guides for every task, searchable, printable as PDF.
+
 **Settings** (admin PIN) — users, grade families, film widths, projects,
 build-ups, lifetime profiles, thresholds, storage locations, **Health**
 (everything that looks wrong in the file), import/export, the audit log, the
@@ -157,7 +160,7 @@ exports fall back to CSV.
 |---|---|
 | `/` | jump to search (pairs, lots and Edge Offset) |
 | `?` | the list of shortcuts (also under your name, top right) |
-| `g` then `d` `p` `l` `e` `a` `s` | go to Dashboard, Roll Pairs, Substrate Lots, Edge Offset, Analytics, Settings |
+| `g` then `d` `p` `l` `e` `a` `s` `h` | go to Dashboard, Roll Pairs, Substrate Lots, Edge Offset, Analytics, Settings, Help |
 | `[` | collapse or expand the side menu (remembered per user) |
 | `Ctrl+Z` | undo the last change (for 10 s; the Undo button next to the save lamp does the same) |
 | `m` | on a pair: Move |
@@ -194,7 +197,7 @@ js/ui/charts.js         Chart.js wrapper with the shared theme
 ui-kit.html             every component in every state and theme, for review
 js/ui-kit.js            builds ui-kit.html from mock data
 js/app.js               router, shell, user picker, alert banner, timers
-js/views/*.js           dashboard, pairs, lots, pet2edge, analytics, settings
+js/views/*.js           dashboard, pairs, lots, pet2edge, analytics, settings, help
 tests/test.html         all tests, open it in the browser
 tests/fixture_backup.js the real backup CSV, embedded for the importer tests
 tests/preview.html      dev: the real app on the fixture, in memory

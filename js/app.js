@@ -18,11 +18,11 @@ window.ABF.app = (function () {
 
   var THEMES = ['dark', 'light', 'hc'];
 
-  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings'];
-  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's' };
+  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings', 'help'];
+  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's', help: 'h' };
   var NAV_LABEL = {
     dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
-    pet2edge: 'Edge Offset', analytics: 'Analytics', settings: 'Settings'
+    pet2edge: 'Edge Offset', analytics: 'Analytics', settings: 'Settings', help: 'Help'
   };
 
   var app = {
@@ -198,6 +198,7 @@ window.ABF.app = (function () {
     ui.mount(document.getElementById('brandMark'), ui.icon('logo', 20));
     ui.mount(document.getElementById('searchIcon'), ui.icon('search', 16));
     ui.mount(document.getElementById('keysBtn'), ui.icon('keyboard', 18));
+    ui.mount(document.getElementById('helpBtn'), ui.icon('help', 18));
     ui.mount(document.getElementById('userCaret'), ui.icon('chevron_down', 14));
 
     ROUTES.forEach(function (name) {
@@ -715,7 +716,7 @@ window.ABF.app = (function () {
     var motion = ui.toggle({ kind: 'switch', label: 'Reduce motion', checked: !!app.reduceMotion,
                              onChange: function (on) { setReduceMotion(on); } });
     var home = ui.el('select', { class: 'input menu-select', 'aria-label': 'Start page' },
-      ROUTES.filter(function (r) { return r !== 'settings'; }).map(function (r) {
+      ROUTES.filter(function (r) { return r !== 'settings' && r !== 'help'; }).map(function (r) {
         return ui.el('option', { value: r, text: NAV_LABEL[r], selected: r === readHome(uid) });
       }));
     home.addEventListener('change', function () {
@@ -748,7 +749,7 @@ window.ABF.app = (function () {
 
   var KEYS = [
     ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
-               ['g e', 'Edge Offset'], ['g a', 'Analytics'], ['g s', 'Settings']]],
+               ['g e', 'Edge Offset'], ['g a', 'Analytics'], ['g s', 'Settings'], ['g h', 'Help']]],
     ['Anywhere', [['/', 'Search pairs, lots and Edge Offset'], ['?', 'This list'], ['Ctrl+Z', 'Undo the last change (for 10 s)'], ['[', 'Collapse or expand the side menu'],
                   ['Esc', 'Close a dialog or menu, clear the search']]],
     ['On a pair', [['m', 'Move the pair']]],
