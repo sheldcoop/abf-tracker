@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "revision": 15,
-  "saved_ts": "2026-09-23T23:36:28.190Z",
+  "revision": 17,
+  "saved_ts": "2026-09-24T12:32:40.481Z",
   "saved_by": "usr_prince",
   "users": [
     {
@@ -2275,14 +2275,14 @@
       "roll_id": "ABF-260719-04-T",
       "condition": "fridge",
       "start_ts": "2026-08-18T17:00:00.000Z",
-      "end_ts": null,
+      "end_ts": "2026-09-24T12:32:00.000Z",
       "thaw_penalty": 0,
       "note": "",
       "kind": "legacy",
       "voided": false,
       "void_reason": null,
       "created_by": "usr_prince",
-      "version": 1
+      "version": 2
     },
     {
       "id": "ABF-260110-05-B_open",
@@ -2423,6 +2423,34 @@
       "void_reason": null,
       "created_by": "usr_prince",
       "version": 2
+    },
+    {
+      "id": "per_mufii2xi_89f0",
+      "roll_id": "ABF-260719-04-T",
+      "condition": "room",
+      "start_ts": "2026-09-24T12:32:00.000Z",
+      "end_ts": "2026-09-24T12:32:00.000Z",
+      "thaw_penalty": 0,
+      "note": "",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "usr_prince",
+      "version": 2
+    },
+    {
+      "id": "per_mufiibdp_1239",
+      "roll_id": "ABF-260719-04-T",
+      "condition": "fridge",
+      "start_ts": "2026-09-24T12:32:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "usr_prince",
+      "version": 1
     }
   ],
   "substrate_lots": [
@@ -5799,6 +5827,54 @@
       "old_value": false,
       "new_value": true,
       "reason": "Just"
+    },
+    {
+      "id": "aud_mufii2xi_bae8",
+      "ts": "2026-09-24T12:32:29.526Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "ABF-260719-04-T_open",
+      "action": "update",
+      "field": "end_ts",
+      "old_value": null,
+      "new_value": "2026-09-24T12:32:00.000Z",
+      "reason": null
+    },
+    {
+      "id": "aud_mufii2xi_b314",
+      "ts": "2026-09-24T12:32:29.526Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "per_mufii2xi_89f0",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "room",
+      "reason": null
+    },
+    {
+      "id": "aud_mufiibdo_23fd",
+      "ts": "2026-09-24T12:32:40.476Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "per_mufii2xi_89f0",
+      "action": "update",
+      "field": "end_ts",
+      "old_value": null,
+      "new_value": "2026-09-24T12:32:00.000Z",
+      "reason": null
+    },
+    {
+      "id": "aud_mufiibdp_1d23",
+      "ts": "2026-09-24T12:32:40.477Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "per_mufiibdp_1239",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "fridge",
+      "reason": null
     }
   ],
   "legacy_id_map": [
