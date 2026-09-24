@@ -121,7 +121,7 @@ window.ABF.views.lots = (function () {
           ui.el('td', { class: 'strong', text: shortLabel('projects', lot.project_id) }),
           ui.el('td', { text: shortLabel('buildups', lot.buildup_id) }),
           ui.el('td', {}, [
-            ui.el('div', { text: lot.name }),
+            ui.el('div', { class: 'lot-name' }, [ui.panelGlyph(), ui.el('span', { class: 'mono', text: lot.name })]),
             lot.legacy_name ? ui.el('span', { class: 'chip neutral', text: 'legacy' }) : null,
             lot.archived ? ui.el('span', { class: 'chip neutral', text: 'archived' }) : null
           ]),
@@ -311,7 +311,7 @@ window.ABF.views.lots = (function () {
     var runs = activeRuns(data, { lot_id: lot.id });
     var used = runs.reduce(function (s, r) { return s + (r.length_used_m || 0); }, 0);
 
-    main.appendChild(ui.pageHead(
+    var head = ui.pageHead(
       lot.name + (lot.archived ? '  (archived)' : ''),
       lot.description || 'Substrate lot', ui.el('div', { class: 'head-actions' }, [
       ui.el('a', { class: 'btn', href: '#/lots', text: 'All lots' }),
@@ -322,7 +322,11 @@ window.ABF.views.lots = (function () {
             [ui.icon(lot.archived ? 'restore' : 'archive', 16), lot.archived ? 'Restore' : 'Archive']),
       lot.archived ? null : ui.el('button', { class: 'btn-primary', type: 'button',
                         onclick: function () { showRunDialog(lot); } }, [ui.icon('plus', 16), 'Add usage run'])
-    ])));
+    ]));
+    var h1 = head.querySelector('h1');
+    h1.classList.add('lot-title', 'mono');
+    h1.insertBefore(ui.panelGlyph({ size: 'lg' }), h1.firstChild);
+    main.appendChild(head);
 
     // Facts
     main.appendChild(ui.el('div', { class: 'card' }, [
@@ -362,7 +366,11 @@ window.ABF.views.lots = (function () {
         ui.el('tbody', {}, runs.map(function (run) {
           return ui.el('tr', {}, [
             ui.el('td', { text: ui.formatTs(run.run_ts) }),
-            ui.el('td', {}, ui.el('a', { href: '#/pairs/' + encodeURIComponent(run.pair_id), text: run.pair_id })),
+            ui.el('td', {}, (function () {
+              var s = window.ABF.summaries.forPair(run.pair_id);
+              return ui.el('a', { class: 'run-pair', href: '#/pairs/' + encodeURIComponent(run.pair_id),
+                                  title: run.pair_id }, s ? ui.pairPlate(s, { size: 'mini' }) : run.pair_id);
+            })()),
             ui.el('td', { text: rollsLabel(run.rolls_affected) }),
             ui.el('td', { class: 'num', text: ui.formatNumber(run.panels) }),
             ui.el('td', { class: 'num', text: ui.formatNumber(run.setups) }),

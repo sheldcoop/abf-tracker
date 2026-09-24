@@ -1,7 +1,8 @@
 /**
  * ABF Tracker v2 - ui/roll.js
  *
- * The ABF film roll, drawn as what it is: a roll seen end-on. A plastic
+ * The materials, drawn as what they are. ui.panelGlyph: a quartered copper
+ * panel for substrate lots. The ABF film roll, drawn as what it is: a roll seen end-on. A plastic
  * core with spokes and the position letter, wound film around it, and the
  * film tail paying out at the bottom. The wound radius is the real
  * remaining length (area-true: a half-used roll has half the film area),
@@ -158,6 +159,24 @@
     return el('span', { class: 'pair-plate' + (o.size ? ' ' + o.size : '') + (summary.split ? ' split' : '') }, tags);
   }
 
+  /**
+   * A copper panel, quartered, as a small glyph for substrate lots.
+   * status tints the edge (e.g. PET2EDGE pass/fail), or null for plain.
+   */
+  function panelGlyph(o) {
+    o = o || {};
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'panel-glyph' + (o.status ? ' ' + displayStatus(o.status) : '') + (o.size ? ' ' + o.size : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    [[2, 2], [12.8, 2], [2, 12.8], [12.8, 12.8]].forEach(function (q) {
+      add(svg, 'rect', { x: q[0], y: q[1], width: 9.2, height: 9.2, rx: 1.6, class: 'pg-q' });
+    });
+    add(svg, 'rect', { x: 1, y: 1, width: 22, height: 22, rx: 3, class: 'pg-edge' });
+    return svg;
+  }
+
+  ui.panelGlyph = panelGlyph;
   ui.filmRoll = filmRoll;
   ui.lotTag = lotTag;
   ui.pairPlate = pairPlate;

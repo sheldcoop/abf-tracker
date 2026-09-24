@@ -36,19 +36,22 @@ window.ABF.views.settings = (function () {
 
     if (!unlocked) return renderLock(main);
 
-    main.appendChild(ui.el('div', { class: 'tab-bar' }, TABS.map(function (t) {
-      return ui.el('button', {
-        class: 'tab-btn' + (t.key === state.tab ? ' active' : ''), type: 'button',
-        onclick: function () { state.tab = t.key; window.ABF.app.route(); }
-      }, [ui.icon(t.icon, 15), t.label]);
-    })));
-
-    var body = ui.el('div');
+    var RENDER = { users: renderUsers, lists: renderLists, profiles: renderProfiles,
+      thresholds: renderThresholds, locations: renderLocations,
+      health: renderHealth, 'import': renderImport, audit: renderAudit, admin: renderAdmin };
+    var body = ui.el('div', { class: 'tab-body' });
+    function show(key) {
+      state.tab = key;
+      ui.clear(body);
+      (RENDER[key] || renderUsers)(body);
+      body.classList.remove('fade-in'); void body.offsetWidth; body.classList.add('fade-in');
+    }
+    // shared tab bar: sliding underline, arrow keys; only the body is redrawn
+    var bar = ui.tabs(TABS.map(function (t) { return { key: t.key, label: t.label, icon: t.icon }; }), show);
+    bar.setActive(state.tab);
+    main.appendChild(bar.node);
     main.appendChild(body);
-    ({ users: renderUsers, lists: renderLists, profiles: renderProfiles,
-       thresholds: renderThresholds, locations: renderLocations,
-       health: renderHealth, 'import': renderImport, audit: renderAudit, admin: renderAdmin
-     }[state.tab] || renderUsers)(body);
+    (RENDER[state.tab] || renderUsers)(body);
   }
 
   /* ================================================================== *

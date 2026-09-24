@@ -76,7 +76,12 @@ window.ABF.app = (function () {
     document.getElementById('shell').hidden = true;
     g.hidden = false;
     ui.mount(card, [
-      ui.el('div', { class: 'gate-brand' }, [ui.icon('logo', 24), ui.el('strong', { text: 'ABF Tracker v2' })]),
+      ui.el('div', { class: 'gate-brand' }, [
+        // a full roll winding in: what this tool keeps track of
+        (function () { var r = ui.filmRoll({ position: 'T', remaining_m: 1, initial_m: 1, status: 'ok', size: 'sm' });
+                       if (!ui.reducedMotion()) r.node.classList.add('enter'); return r.node; })(),
+        ui.el('strong', { text: 'ABF Tracker v2' })
+      ]),
       children
     ]);
   }

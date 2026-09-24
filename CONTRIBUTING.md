@@ -87,9 +87,14 @@ into this table.
 open tests/test.html            all domain/store/importer tests pass
 node tests/ui-smoke.js chart    every kit component builds and reacts
 node tests/contrast.js          every text token pair passes WCAG AA
+node tests/css-check.js         braces balance, every component's rules present
 open tests/preview.html         the real app on the real backup fixture
 open ui-kit.html                every component, every state, every theme
 ```
 
 `tests/preview.html` and `ui-kit.html` accept `?theme=` / `?mode=`,
-`?motion=reduce` and (kit) `?s=a-b` for headless screenshots.
+`?motion=reduce` and (kit) `?s=a-b` for headless screenshots; the preview
+also takes `?demo=1`, `?fakechart=1` and `?click=<css>` (opens a dialog).
+
+When you cut CSS with a script, cut to the next *rule* you mean, not to the
+next section marker: that is how the film-roll rules were once lost.

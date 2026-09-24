@@ -1223,21 +1223,47 @@ window.ABF.views.pairs = (function () {
       openP = store.openPeriodOfRoll(rolls[0].id);
     }
     var fromCond = openP ? openP.condition : null;
-    var condBtns = buildCondPicker(fromCond === 'freezer' ? 'room' : (fromCond === 'room' ? 'freezer' : 'room'));
+    // what each condition would leave the (worst) moving roll, in real hours
+    var profile = store.profileForGrade(pair.grade_id);
+    var moving = singleRollId ? rolls.filter(function (r) { return r.id === singleRollId; }) : rolls;
+    var hoursAt = {};
+    if (profile) {
+      domain.CONDITIONS.forEach(function (c) {
+        hoursAt[c] = Math.min.apply(null, moving.map(function (r) {
+          return domain.timeLeftAtConditionH(store.periodsOfRoll(r.id), profile, c, Date.now());
+        }));
+      });
+    }
+    var condBtns = buildCondPicker(fromCond === 'freezer' ? 'room' : (fromCond === 'room' ? 'freezer' : 'room'),
+                                   { hours: hoursAt, current: fromCond });
     var tsInput = ui.el('input', { type: 'datetime-local', value: toLocalIso(new Date()) });
     var noteInput = ui.el('textarea', { rows: 2, placeholder: 'Optional' });
     // Spec §4: the thaw penalty is a MANUAL tick shown on any exit from the
     // freezer. It must not default to on, or every move silently costs 4 h.
     var showThaw = fromCond === 'freezer';
-    var thawCheck = ui.el('input', { type: 'checkbox', id: 'moveThaw' });
-    var thawField = ui.el('label', { hidden: !showThaw }, [thawCheck, ' Apply thaw penalty (4 h room)']);
+    var thaw = ui.toggle({ label: 'Apply thaw penalty (' + ((profile && profile.thaw_penalty_room_h) || 4) + ' h room)' });
+    var thawCheck = thaw.input;
+    var thawField = thaw.node;
+    thawField.hidden = !showThaw;
     var errEl = ui.el('div', { class: 'error', hidden: true });
 
+    var summary = window.ABF.summaries.forPair(pair.id);
+    var what = singleRollId
+      ? (function () {
+          var roll = moving[0], rs = summary && summary.rolls.filter(function (x) { return x.roll_id === roll.id; })[0];
+          return ui.lotTag({ position: roll.position, lot: roll.supplier_lot_no, remaining_m: rs ? rs.remaining_m : null,
+                             initial_m: roll.initial_length_m, status: rs ? rs.status : 'ok', condition: fromCond });
+        })()
+      : ui.pairPlate(summary);
     var body = ui.el('div', {}, [
-      ui.el('p', { class: 'status-sub', text: singleRollId
-        ? 'Moving roll ' + singleRollId + ' only.'
-        : 'Moving both rolls of ' + pair.id + '.' }),
-      ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Target condition' }), condBtns.node]),
+      ui.el('div', { class: 'move-what' }, [
+        what,
+        ui.el('div', { class: 'move-from' }, [
+          ui.el('span', { class: 'fact-k', text: 'Now in' }),
+          fromCond ? ui.conditionBadge(fromCond) : ui.el('span', { class: 'hint', text: 'no condition' })
+        ])
+      ]),
+      ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Move to' }), condBtns.node]),
       ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Move time' }), tsInput]),
       thawField,
       ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Note' }), noteInput]),
@@ -1245,7 +1271,8 @@ window.ABF.views.pairs = (function () {
     ]);
 
     ui.dialog({
-      title: 'Move condition',
+      title: singleRollId ? 'Move one roll' : 'Move pair ' + pair.id,
+      icon: 'move',
       body: body,
       actions: [
         { label: 'Cancel', value: null },
@@ -1768,27 +1795,55 @@ window.ABF.views.pairs = (function () {
    * ================================================================== */
 
   /** Condition picker (three radio-style buttons). Returns {node, selected, onChange}. */
-  function buildCondPicker(defaultCond) {
+  /**
+   * Condition picker: three cards in a radio group. Each shows what the
+   * moving roll would have left there, so the choice is an informed one.
+   * Returns {node, selected(), onChange}.
+   */
+  function buildCondPicker(defaultCond, o) {
+    o = o || {};
     var chosen = defaultCond || 'freezer';
     var btns = [];
     var COND_ICON = { freezer: 'snowflake', fridge: 'thermometer', room: 'home' };
-    var node = ui.el('div', { class: 'cond-picker' });
+    var node = ui.el('div', { class: 'cond-picker', role: 'radiogroup', 'aria-label': 'Target condition' });
 
-    domain.CONDITIONS.forEach(function (c) {
+    function select(c, focus) {
+      chosen = c;
+      btns.forEach(function (b) {
+        var on = b.cond === c;
+        b.el.classList.toggle('selected', on);
+        b.el.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.el.setAttribute('tabindex', on ? '0' : '-1');
+        if (on && focus) b.el.focus();
+      });
+      if (picker.onChange) picker.onChange(c);
+    }
+
+    domain.CONDITIONS.forEach(function (c, i) {
+      var h = o.hours ? o.hours[c] : null;
       var btn = ui.el('button', {
-        class: 'cond-opt ' + c + (c === chosen ? ' selected' : ''),
-        type: 'button',
-        onclick: function () {
-          chosen = c;
-          btns.forEach(function (b) { b.el.classList.toggle('selected', b.cond === c); });
-          if (picker.onChange) picker.onChange(c);
+        class: 'cond-opt ' + c, type: 'button', role: 'radio',
+        onclick: function () { select(c); },
+        onkeydown: function (e) {
+          var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          var list = domain.CONDITIONS;
+          select(list[(list.indexOf(chosen) + d + list.length) % list.length], true);
         }
-      }, [ui.icon(COND_ICON[c], 20), ui.CONDITION_LABEL[c]]);
+      }, [
+        ui.el('span', { class: 'cond-opt-icon' }, ui.icon(COND_ICON[c], 22)),
+        ui.el('span', { class: 'cond-opt-name', text: ui.CONDITION_LABEL[c] }),
+        isFinite(h) && h !== null
+          ? ui.el('span', { class: 'cond-opt-h num', text: ui.formatDurationH(h) + ' left there' }) : null,
+        o.current === c ? ui.el('span', { class: 'cond-opt-now', text: 'now' }) : null
+      ]);
       btns.push({ el: btn, cond: c });
       node.appendChild(btn);
     });
 
     var picker = { node: node, selected: function () { return chosen; }, onChange: null };
+    select(chosen);
     return picker;
   }
 

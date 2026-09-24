@@ -15,6 +15,8 @@
  *   tests/preview.html?fakechart=1         a stand-in Chart.js that runs every chart
  *                                          config (gradients, tooltip, click) and
  *                                          reports problems in the console
+ *   tests/preview.html?click=<css>         clicks that element after load (open a
+ *                                          dialog for a screenshot), URL-encoded
  */
 (function () {
   'use strict';
@@ -88,6 +90,16 @@
       window.__fakeCharts = (window.__fakeCharts || 0) + 1;
       this.destroy = function () {};
     };
+  }
+
+  var clickSel = (q.match(/[?&]click=([^&#]+)/) || [])[1];
+  if (clickSel) {
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var n = document.querySelector(decodeURIComponent(clickSel));
+        if (n) n.click(); else console.error('preview: nothing matches ' + decodeURIComponent(clickSel));
+      }, 600);
+    });
   }
 
   store.isSupported = function () { return true; };
