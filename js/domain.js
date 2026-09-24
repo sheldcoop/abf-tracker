@@ -235,6 +235,85 @@ window.ABF.domain = (function () {
   }
 
   /* ------------------------------------------------------------------ *
+   * Pair summary
+   *
+   * Everything a screen needs about one pair, computed once: per-roll
+   * floor life, time left, length and status, and the pair-level worst of
+   * them. Every view, the alert banner and the nav badges read this, so the
+   * rules live in one place (a pair takes the worst of its rolls, spec §4).
+   *
+   * The expired and blocked-by-length flags are kept next to the worst
+   * status name, because 'blocked' alone cannot tell the two apart.
+   * ------------------------------------------------------------------ */
+
+  /**
+   * @param {Object} o
+   *   rolls:   [{roll, periods, measurements, runs}] - runs of the pair,
+   *            measurements of that roll
+   *   profile: lifetime profile, or null (grade without a profile)
+   *   settings, now_ts
+   * @returns {Object} {has_profile, status, expired, blocked_by_length,
+   *   low_length, negative, pct, time_left_h, room_eq_h, worst_roll_id,
+   *   condition, conditions, split, length_m, rolls: [...]}
+   *
+   * Without a profile, floor life reads 100 % and time left 0 h, so only
+   * the length can raise the status (the screens show "no profile").
+   */
+  function pairSummary(o) {
+    var profile = o.profile || null;
+    var settings = o.settings || {};
+    var now = o.now_ts;
+
+    var rolls = (o.rolls || []).map(function (r) {
+      var roll = r.roll;
+      var periods = r.periods || [];
+      var condition = currentCondition(periods);
+      var pct = profile ? floorLifePct(periods, profile, now) : 100;
+      var time_left_h = (profile && condition) ? timeLeftAtConditionH(periods, profile, condition, now) : null;
+      var room_eq_h = profile ? roomEquivalentHLeft(periods, profile, now) : null;
+      var len = remainingLengthM({
+        initial_length_m: roll.initial_length_m,
+        measurements: r.measurements || [],
+        runs: r.runs || [],
+        position: roll.position,
+        settings: settings
+      });
+      var status = statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: settings });
+      return {
+        roll_id: roll.id, position: roll.position, condition: condition,
+        pct: pct, time_left_h: time_left_h, room_eq_h: room_eq_h,
+        remaining_m: len.remaining_m, is_negative: !!len.is_negative,
+        status: status
+      };
+    });
+
+    var worst = null;
+    rolls.forEach(function (r) { if (!worst || r.pct < worst.pct) worst = r; });
+
+    var times = rolls.filter(function (r) { return r.time_left_h !== null; })
+                     .map(function (r) { return r.time_left_h; });
+    var conditions = rolls.map(function (r) { return r.condition; }).filter(Boolean);
+
+    return {
+      has_profile: !!profile,
+      status: rolls.length ? worstStatus(rolls.map(function (r) { return r.status; })) : 'ok',
+      expired: rolls.some(function (r) { return r.status.expired; }),
+      blocked_by_length: rolls.some(function (r) { return r.status.blocked_by_length; }),
+      low_length: rolls.some(function (r) { return r.status.low_length; }),
+      negative: rolls.some(function (r) { return r.is_negative; }),
+      pct: worst ? worst.pct : 100,
+      time_left_h: times.length ? Math.min.apply(null, times) : 0,
+      room_eq_h: worst && worst.room_eq_h !== null ? worst.room_eq_h : 0,
+      worst_roll_id: worst ? worst.roll_id : null,
+      condition: conditions[0] || null,
+      conditions: conditions,
+      split: conditions.length === 2 && conditions[0] !== conditions[1],
+      length_m: rolls.reduce(function (s, r) { return s + r.remaining_m; }, 0),
+      rolls: rolls
+    };
+  }
+
+  /* ------------------------------------------------------------------ *
    * Length (spec §8)
    * ------------------------------------------------------------------ */
 
@@ -458,6 +537,7 @@ window.ABF.domain = (function () {
     currentCondition: currentCondition,
     statusFor: statusFor,
     worstStatus: worstStatus,
+    pairSummary: pairSummary,
     lengthUsedForRunM: lengthUsedForRunM,
     runAffectsRoll: runAffectsRoll,
     remainingLengthM: remainingLengthM,

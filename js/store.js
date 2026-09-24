@@ -1805,6 +1805,7 @@ window.ABF.store = (function () {
 
   /** Save after a mutation. On failure the change stays in memory. */
   function commit() {
+    state.changeSeq = (state.changeSeq || 0) + 1;   // read caches (summaries.js) key on this
     return save().catch(function (e) {
       console.error('ABF: save failed', e);
       // The shell listens for this and offers Retry / Download as a file.
@@ -1826,6 +1827,7 @@ window.ABF.store = (function () {
       connected: !!state.dirHandle,
       loaded: !!state.data,
       revision: state.loadedRevision,
+      changeSeq: state.changeSeq || 0,
       pendingSave: state.pendingSave,
       currentUserId: state.currentUserId,
       lastError: state.lastError

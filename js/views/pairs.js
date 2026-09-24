@@ -119,34 +119,12 @@ window.ABF.views.pairs = (function () {
         if (!showArc && pair.archived) return;
         if (gv && pair.grade_id !== gv) return;
 
-        var profile = store.profileForGrade(pair.grade_id);
-        if (!profile) return;
+        var s = window.ABF.summaries.forPair(pair.id);
+        if (!s || !s.has_profile) return;
         var grade = store.byId('abf_grades', pair.grade_id);
-        var rolls = store.rollsOfPair(pair.id);
-        var worstPct = 100, worstTimeH = Infinity, worstStatus = 'ok';
-        var conditions = [], lots = [];
-        var isSplit = false;
-
-        rolls.forEach(function (roll) {
-          var periods = store.periodsOfRoll(roll.id);
-          var pct = domain.floorLifePct(periods, profile, now);
-          var cond = domain.currentCondition(periods);
-          var timeH = cond ? domain.timeLeftAtConditionH(periods, profile, cond, now) : 0;
-          var len = domain.remainingLengthM({
-            initial_length_m: roll.initial_length_m,
-            measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-            runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-            position: roll.position, settings: settings
-          });
-          var st = domain.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: settings });
-          if (pct < worstPct) worstPct = pct;
-          if (timeH < worstTimeH) worstTimeH = timeH;
-          if (domain.STATUS_ORDER.indexOf(st.status) > domain.STATUS_ORDER.indexOf(worstStatus)) worstStatus = st.status;
-          if (cond) conditions.push(cond);
-          lots.push(roll.supplier_lot_no);
-        });
-
-        if (conditions.length === 2 && conditions[0] !== conditions[1]) isSplit = true;
+        var worstPct = s.pct, worstTimeH = s.time_left_h, worstStatus = s.status;
+        var conditions = s.conditions, isSplit = s.split;
+        var lots = s.roll_records.map(function (roll) { return roll.supplier_lot_no; });
 
         /* apply filters */
         if (sv) {
@@ -163,7 +141,8 @@ window.ABF.views.pairs = (function () {
 
         rows.push({
           pair: pair, grade: grade, worstPct: worstPct, worstTimeH: worstTimeH,
-          worstStatus: worstStatus, conditions: conditions, lots: lots, isSplit: isSplit
+          worstStatus: worstStatus, conditions: conditions, lots: lots, isSplit: isSplit,
+          summary: s
         });
       });
 
@@ -204,10 +183,8 @@ window.ABF.views.pairs = (function () {
             ]),
             ui.el('span', { class: 'pair-id', text: r.pair.id })
           ]),
-          ui.el('td', {}, ui.statusChip(domain.statusFor({
-            floor_life_pct: r.worstPct,
-            remaining_length_m: Infinity, settings: settings
-          }))),
+          // the same status the list sorts and filters by (length included)
+          ui.el('td', {}, ui.statusChip(r.summary)),
           ui.el('td', { class: 'pair-grade', text: store.gradeLabel(r.pair) }),
           ui.el('td', {}, condEl),
           ui.el('td', { class: 'pair-time', text: ui.formatDurationH(r.worstTimeH) }),
@@ -497,7 +474,7 @@ window.ABF.views.pairs = (function () {
       ui.el('h1', { text: store.pairLotLabel(pair) }),
       ui.el('span', { class: 'pair-id-chip', text: pair.id,
                       title: 'The pair ID used in the audit trail' }),
-      ui.statusChip(pairStatus(pair, rolls, profile, settings, now)),
+      ui.statusChip(pairStatus(pair, rolls, profile)),
       pair.archived ? ui.el('span', { class: 'archived-badge', text: 'ARCHIVED' }) : null,
       isSplit(rolls) ? ui.el('span', { class: 'split-badge', text: 'SPLIT' }) : null,
       ui.el('div', { class: 'spacer' })
@@ -605,42 +582,12 @@ window.ABF.views.pairs = (function () {
     ]);
 
     function summarise(pair) {
-      var profile = store.profileForGrade(pair.grade_id);
-      var rolls = store.rollsOfPair(pair.id);
-      var worstTime = Infinity, statuses = [], conditions = [], metres = 0;
-
-      rolls.forEach(function (roll) {
-        var periods = store.periodsOfRoll(roll.id);
-        var pct = profile ? domain.floorLifePct(periods, profile, now) : 100;
-        var cond = domain.currentCondition(periods);
-        if (cond) {
-          conditions.push(cond);
-          // A grade with no profile and no default would throw here and take
-          // the whole page down, so the rail degrades instead.
-          if (profile) {
-            var h = domain.timeLeftAtConditionH(periods, profile, cond, now);
-            if (h < worstTime) worstTime = h;
-          }
-        }
-        var len = domain.remainingLengthM({
-          initial_length_m: roll.initial_length_m,
-          measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-          runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-          position: roll.position, settings: settings
-        });
-        metres += len.remaining_m;
-        statuses.push(domain.statusFor({ floor_life_pct: pct,
-                                         remaining_length_m: len.remaining_m, settings: settings }));
-      });
-
+      var s = window.ABF.summaries.forPair(pair.id);
       return {
-        pair: pair, profile: profile, rolls: rolls,
-        condition: conditions[0] || null,
-        split: conditions.length === 2 && conditions[0] !== conditions[1],
-        timeH: isFinite(worstTime) ? worstTime : 0,
-        metres: metres,
-        status: domain.worstStatus(statuses),
-        expired: statuses.some(function (s) { return s.expired; })
+        pair: pair, profile: s.profile, rolls: s.roll_records,
+        condition: s.condition, split: s.split,
+        timeH: s.time_left_h, metres: s.length_m,
+        status: s.status, expired: s.expired, blocked_by_length: s.blocked_by_length
       };
     }
 
@@ -743,22 +690,12 @@ window.ABF.views.pairs = (function () {
     };
   }
 
-  function pairStatus(pair, rolls, profile, settings, now) {
-    if (!profile) return { status: 'neutral' };
-    var data = store.data();
-    var statuses = rolls.map(function (roll) {
-      var periods = store.periodsOfRoll(roll.id);
-      var pct = domain.floorLifePct(periods, profile, now);
-      var len = domain.remainingLengthM({
-        initial_length_m: roll.initial_length_m,
-        measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-        runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-        position: roll.position, settings: settings
-      });
-      return domain.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: settings });
-    });
-    var worst = domain.worstStatus(statuses);
-    return statuses.filter(function (s) { return s.status === worst; })[0] || { status: worst };
+  /** The pair's status flags, from the shared summary (ui.displayStatus reads them). */
+  function pairStatus(pair, rolls, profile) {
+    var s = window.ABF.summaries.forPair(pair.id);
+    if (!profile || !s) return { status: 'neutral' };
+    return { status: s.status, expired: s.expired,
+             blocked: s.status === 'blocked', blocked_by_length: s.blocked_by_length };
   }
 
   function isSplit(rolls) {
@@ -789,11 +726,11 @@ window.ABF.views.pairs = (function () {
     var roomH = domain.roomEquivalentHLeft(periods, profile, now);
     var openP = domain.openPeriod(periods);
 
-    var statusNow = pairStatus(pair, rolls, profile, settings, now).status;
+    var statusNow = pairStatus(pair, rolls, profile);
     var pctText = ui.el('span', { class: 'pct-text', text: Math.round(worstPct) + '%' });
 
     // The hourglass carries the percentage; the countdown carries the time.
-    var glass = ui.hourglass(worstPct, statusNow);
+    var glass = ui.hourglass(worstPct, statusNow, { condition: cond });
     var ring = ui.el('div', { class: 'status-ring' }, [glass.node, pctText]);
 
     var clock = ui.countdown(timeH);

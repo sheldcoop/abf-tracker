@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABF Tracker preview</title>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+
+<!-- Gate: shown until a data folder is connected and a user is picked -->
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div id="gate" class="gate" hidden>
+  <div class="gate-card" id="gateCard"></div>
+</div>
+
+<!-- Application shell -->
+<div id="shell" class="shell" hidden>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" id="brandMark"></span>
+      <span class="brand-name">ABF Tracker</span>
+      <span class="brand-ver">v2</span>
+    </div>
+
+    <div class="search">
+      <span class="search-icon" id="searchIcon"></span>
+      <input id="search" type="search" placeholder="Search pairs, lots, supplier lots&hellip;"
+             aria-label="Search" autocomplete="off">
+      <kbd class="search-kbd">/</kbd>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn-icon" id="themeBtn" data-action="cycle-theme"
+              title="Change theme" aria-label="Change theme"></button>
+      <button class="btn-icon" id="saveStateBtn" data-action="save-state" hidden
+              title="Unsaved changes" aria-label="Unsaved changes"></button>
+      <button class="user-btn" id="userBtn" data-action="pick-user" aria-label="Change user">
+        <span class="user-avatar" id="userAvatar"></span>
+        <span class="user-name" id="userName"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Alert banner: visible on every page (spec §10) -->
+  <div id="alertBanner" class="alert-banner" role="status" hidden></div>
+  <div id="conflictBanner" class="conflict-banner" role="alert" hidden></div>
+
+  <div class="body">
+    <nav class="nav" id="nav" aria-label="Main">
+      <a class="nav-item" href="#/dashboard" data-route="dashboard"></a>
+      <a class="nav-item" href="#/pairs"     data-route="pairs"></a>
+      <a class="nav-item" href="#/lots"      data-route="lots"></a>
+      <a class="nav-item" href="#/pet2edge"  data-route="pet2edge"></a>
+      <a class="nav-item" href="#/settings"  data-route="settings"></a>
+      <div class="nav-foot">
+        <div class="nav-folder" id="navFolder"></div>
+        <div class="nav-rev" id="navRev"></div>
+      </div>
+    </nav>
+
+    <main class="main" id="main" tabindex="-1" aria-label="Main content"></main>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div id="dialogHost"></div>
+
+<!-- Classic scripts, in dependency order. No modules: they do not load from file:// -->
+<script src="../js/domain.js"></script>
+<script src="../js/store.js"></script>
+<script src="../js/summaries.js"></script>
+<script src="../vendor/chart.umd.min.js"></script>  <!-- optional: charts show a notice without it -->
+<script src="../js/ui.js"></script>
+<script src="../js/importer.js"></script>
+<script src="../js/exporter.js"></script>
+<script src="../js/views/dashboard.js"></script>
+<script src="../js/views/pairs.js"></script>
+<script src="../js/views/lots.js"></script>
+<script src="../js/views/pet2edge.js"></script>
+<script src="../js/views/settings.js"></script>
+<!-- Dev only: runs the real app on the real backup fixture, in memory.
+     Nothing is saved. Used for screenshots and manual checks. -->
+<script src="fixture_backup.js"></script>
+<script src="preview.js"></script>
+<script src="../js/app.js"></script>
+</body>
+</html>

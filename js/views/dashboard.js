@@ -53,47 +53,14 @@ window.ABF.views.dashboard = (function () {
    * ================================================================== */
 
   function summarise(data) {
-    var settings = store.settingsObject();
-    var now = Date.now();
-
-    return data.roll_pairs.filter(function (p) { return !p.archived; }).map(function (pair) {
-      var profile = store.profileForGrade(pair.grade_id);
-      var grade = store.byId('abf_grades', pair.grade_id);
-      var rolls = store.rollsOfPair(pair.id);
-
-      var worstPct = 100, worstTimeH = Infinity, statuses = [];
-      var conditions = [], lengthTotal = 0, lowLength = false, negative = false;
-
-      rolls.forEach(function (roll) {
-        var periods = store.periodsOfRoll(roll.id);
-        var pct = profile ? domain.floorLifePct(periods, profile, now) : 100;
-        var cond = domain.currentCondition(periods);
-        var timeH = (profile && cond) ? domain.timeLeftAtConditionH(periods, profile, cond, now) : 0;
-        var len = domain.remainingLengthM({
-          initial_length_m: roll.initial_length_m,
-          measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-          runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-          position: roll.position, settings: settings
-        });
-        var st = domain.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m,
-                                    settings: settings });
-        if (pct < worstPct) worstPct = pct;
-        if (timeH < worstTimeH) worstTimeH = timeH;
-        if (cond) conditions.push(cond);
-        if (st.low_length) lowLength = true;
-        if (len.is_negative) negative = true;
-        lengthTotal += len.remaining_m;
-        statuses.push(st);
-      });
-
+    // The maths lives in domain.pairSummary(), cached by summaries.js.
+    return window.ABF.summaries.active().map(function (s) {
       return {
-        pair: pair, grade: grade, profile: profile, rolls: rolls,
-        pct: worstPct, timeH: isFinite(worstTimeH) ? worstTimeH : 0,
-        status: domain.worstStatus(statuses),
-        expired: statuses.some(function (s) { return s.expired; }),
-        condition: conditions[0] || null,
-        split: conditions.length === 2 && conditions[0] !== conditions[1],
-        length_m: lengthTotal, low_length: lowLength, negative: negative
+        pair: s.pair, grade: store.byId('abf_grades', s.pair.grade_id), profile: s.profile,
+        rolls: s.roll_records, pct: s.pct, timeH: s.time_left_h,
+        status: s.status, expired: s.expired, blocked_by_length: s.blocked_by_length,
+        condition: s.condition, split: s.split,
+        length_m: s.length_m, low_length: s.low_length, negative: s.negative
       };
     });
   }

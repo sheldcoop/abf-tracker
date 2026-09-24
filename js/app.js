@@ -320,42 +320,10 @@ window.ABF.app = (function () {
    * Alert banner and nav badges (spec §10)
    * ------------------------------------------------------------------ */
 
-  /** Count pairs by status. A pair takes the worst of its two rolls. */
+  /** Count pairs by status (a pair takes the worst of its rolls). Cached in summaries.js. */
   function statusCounts() {
-    var counts = { ok: 0, warning: 0, critical: 0, blocked: 0, low_length: 0, active: 0 };
-    var data = store.data();
-    if (!data) return counts;
-    var settings = store.settingsObject();
-    var now = Date.now();
-
-    data.roll_pairs.forEach(function (pair) {
-      if (pair.archived) return;
-      counts.active++;
-      var profile = store.profileForGrade(pair.grade_id);
-      if (!profile) return;
-      var rollStatuses = [];
-      var low = false;
-
-      store.rollsOfPair(pair.id).forEach(function (roll) {
-        var periods = store.periodsOfRoll(roll.id);
-        var pct = domain.floorLifePct(periods, profile, now);
-        var len = domain.remainingLengthM({
-          initial_length_m: roll.initial_length_m,
-          measurements: data.length_measurements.filter(function (m) { return m.roll_id === roll.id; }),
-          runs: data.usage_runs.filter(function (r) { return r.pair_id === pair.id; }),
-          position: roll.position, settings: settings
-        });
-        var st = domain.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: settings });
-        if (st.low_length) low = true;
-        rollStatuses.push(st);
-      });
-
-      var worst = domain.worstStatus(rollStatuses);
-      if (worst === 'expired') worst = 'blocked';
-      if (counts[worst] !== undefined) counts[worst]++;
-      if (low) counts.low_length++;
-    });
-    return counts;
+    if (!store.data()) return { ok: 0, warning: 0, critical: 0, blocked: 0, expired: 0, low_length: 0, active: 0 };
+    return window.ABF.summaries.counts();
   }
 
   function paintAlertBanner() {

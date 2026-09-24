@@ -851,6 +851,85 @@
   near('the periods add up to what the roll has consumed', impactSum,
        D.consumedFraction(pair5Y14, STANDARD, NOW_VIENNA_0800).fraction * STANDARD.room_max_h, 6);
 
+  /* ================= pair summary ================= */
+  group('Pair summary (one place for pair status)');
+
+  var PS_NOW = at('2026-03-01T00:00:00Z');
+  function psRoll(id, pos, periods, initial_m) {
+    return { roll: { id: id, position: pos, initial_length_m: initial_m === undefined ? 100 : initial_m },
+             periods: periods, measurements: [], runs: [] };
+  }
+  function room(fromIso) { return [{ condition: 'room', start_ts: fromIso, end_ts: null }]; }
+  function fridge(fromIso) { return [{ condition: 'fridge', start_ts: fromIso, end_ts: null }]; }
+
+  // 84 h in the room = 50 % of 168 h; 160 h = 4.8 % (critical); 216 h = expired
+  var PS_SHORT = JSON.parse(JSON.stringify(SETTINGS));
+  PS_SHORT.min_usable_length_m = 5;
+  var psHalf = D.pairSummary({ rolls: [psRoll('T', 'T', room('2026-02-25T12:00:00Z')),
+                                       psRoll('B', 'B', room('2026-02-25T12:00:00Z'))],
+                               profile: STANDARD, settings: SETTINGS, now_ts: PS_NOW });
+  near('both rolls 84 h in the room: 50 % left', psHalf.pct, 50, 6);
+  eq('... status OK', psHalf.status, 'ok');
+  near('... time left is 84 h at room', psHalf.time_left_h, 84, 6);
+  eq('... not split', psHalf.split, false);
+  near('... length adds both rolls', psHalf.length_m, 200, 6);
+
+  var psSplit = D.pairSummary({ rolls: [psRoll('T', 'T', room('2026-02-22T08:00:00Z')),
+                                        psRoll('B', 'B', fridge('2026-02-26T12:00:00Z'))],
+                                profile: STANDARD, settings: SETTINGS, now_ts: PS_NOW });
+  eq('room + fridge: split', psSplit.split, true);
+  eq('the pair takes the worse roll (critical)', psSplit.status, 'critical');
+  eq('the worst roll is the room roll', psSplit.worst_roll_id, 'T');
+  eq('condition reads the first roll', psSplit.condition, 'room');
+
+  // expired top roll + a bottom roll too short: both flags survive
+  var psBoth = D.pairSummary({ rolls: [psRoll('T', 'T', room('2026-02-20T00:00:00Z'), 50),
+                                       psRoll('B', 'B', fridge('2026-02-28T00:00:00Z'), 2)],
+                               profile: STANDARD, settings: PS_SHORT, now_ts: PS_NOW });
+  eq('expired + short: worst status is blocked', psBoth.status, 'blocked');
+  eq('... expired flag is kept', psBoth.expired, true);
+  eq('... blocked-by-length flag is kept', psBoth.blocked_by_length, true);
+  near('... expired roll reads 0 %', psBoth.pct, 0, 6);
+
+  var psShort = D.pairSummary({ rolls: [psRoll('T', 'T', fridge('2026-02-28T00:00:00Z'), 2)],
+                                profile: STANDARD, settings: PS_SHORT, now_ts: PS_NOW });
+  eq('short only: blocked, not expired', psShort.status + '/' + psShort.expired, 'blocked/false');
+
+  var psNoProf = D.pairSummary({ rolls: [psRoll('T', 'T', room('2026-02-20T00:00:00Z'))],
+                                 profile: null, settings: SETTINGS, now_ts: PS_NOW });
+  eq('no profile: has_profile false', psNoProf.has_profile, false);
+  eq('no profile: floor life reads 100 %, status OK', psNoProf.pct + '/' + psNoProf.status, '100/ok');
+
+  var psNoCond = D.pairSummary({ rolls: [psRoll('T', 'T', [])], profile: STANDARD,
+                                 settings: SETTINGS, now_ts: PS_NOW });
+  eq('no open period: time left 0 h, no condition', psNoCond.time_left_h + '/' + psNoCond.condition, '0/null');
+
+  // Against the real backup: every imported pair agrees with the per-roll maths.
+  var fxPlan = built.plan;
+  var fxNow = NOW_VIENNA_0800;
+  var fxMismatch = 0, fxExpired = 0;
+  fxPlan.roll_pairs.forEach(function (pair) {
+    var rolls = fxPlan.rolls.filter(function (r) { return r.pair_id === pair.id; });
+    var runs = fxPlan.usage_runs.filter(function (u) { return u.pair_id === pair.id; });
+    var input = rolls.map(function (r) {
+      return { roll: r, runs: runs,
+               periods: fxPlan.condition_periods.filter(function (p) { return p.roll_id === r.id; }),
+               measurements: (fxPlan.length_measurements || []).filter(function (m) { return m.roll_id === r.id; }) };
+    });
+    var sum = D.pairSummary({ rolls: input, profile: STANDARD, settings: SETTINGS, now_ts: fxNow });
+    var direct = input.map(function (i) {
+      var pct = D.floorLifePct(i.periods, STANDARD, fxNow);
+      var len = D.remainingLengthM({ initial_length_m: i.roll.initial_length_m, measurements: i.measurements,
+                                     runs: runs, position: i.roll.position, settings: SETTINGS });
+      return D.statusFor({ floor_life_pct: pct, remaining_length_m: len.remaining_m, settings: SETTINGS });
+    });
+    if (sum.status !== D.worstStatus(direct)) fxMismatch++;
+    // years later every roll outside the freezer has run out
+    if (D.pairSummary({ rolls: input, profile: STANDARD, settings: SETTINGS, now_ts: at('2031-01-01T00:00:00Z') }).expired) fxExpired++;
+  });
+  eq('fixture: pairSummary matches per-roll statuses for all 11 pairs', fxMismatch, 0);
+  eq('fixture: the expired flag is reported at pair level', fxExpired > 0, true);
+
   /* ---------------- render ---------------- */
   var out = document.getElementById('out');
   groups.forEach(function (g) {
