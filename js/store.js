@@ -415,10 +415,12 @@ window.ABF.store = (function () {
         // First run in an empty folder: write the seed file.
         state.data = seedData();
         state.loadedRevision = 0;
+        resetUndo();
         return writeFile(state.data).then(function () { return state.data; });
       }
       state.data = migrate(validateAndFill(raw));
       state.loadedRevision = state.data.revision;
+      resetUndo();
       return state.data;
     });
   }
@@ -1805,8 +1807,67 @@ window.ABF.store = (function () {
    * ------------------------------------------------------------------ */
 
   /** Save after a mutation. On failure the change stays in memory. */
+  /* ------------------------------------------------------------------ *
+   * Undo: the last change can be taken back for UNDO_MS.
+   * The file as it was before each change is kept (as JSON text), so undo
+   * puts every collection back exactly - except the audit log, which only
+   * grows: the original entries stay and an "undo" entry is added.
+   * ------------------------------------------------------------------ */
+
+  var UNDO_MS = 10000;
+
+  function resetUndo() {
+    state.baseline = state.data ? JSON.stringify(state.data) : null;
+    state.auditLen = state.data ? state.data.audit_log.length : 0;
+    state.undo = null;
+  }
+
+  /** Remember what the last user change replaced (called by commit). */
+  function recordUndo() {
+    var added = state.data.audit_log.slice(state.auditLen || 0);
+    if (state.undoing || !state.baseline || !added.length) { state.undo = null; }
+    else {
+      var e = added[added.length - 1];
+      state.undo = { before: state.baseline, ts: Date.now(),
+                     label: String(e.action || 'change').replace(/_/g, ' ') + ' ' + String(e.entity || '').replace(/_/g, ' ') +
+                            (e.entity_id ? ' ' + e.entity_id : '') };
+    }
+    state.baseline = JSON.stringify(state.data);
+    state.auditLen = state.data.audit_log.length;
+  }
+
+  /** {label, ms_left} while the last change can still be undone, else null. */
+  function undoInfo() {
+    var u = state.undo;
+    if (!u) return null;
+    var left = UNDO_MS - (Date.now() - u.ts);
+    return left > 0 ? { label: u.label, ms_left: left } : null;
+  }
+
+  /** Take back the last change. Audited; cannot itself be undone. */
+  function undoLast() {
+    requireUser();
+    var info = undoInfo();
+    assert(info, 'There is nothing to undo any more (undo is possible for ' + UNDO_MS / 1000 + ' s after a change).', 'no_undo');
+    var before = JSON.parse(state.undo.before);
+    before.audit_log = state.data.audit_log;           // history only grows
+    before.revision = state.data.revision;              // keep the file bookkeeping current
+    before.saved_ts = state.data.saved_ts;
+    before.saved_by = state.data.saved_by;
+    state.data = before;
+    audit('undo', null, 'undo', null, info.label, null, 'Undo of the last change');
+    state.undoing = true;
+    var p = commit();
+    state.undoing = false;
+    return p.then(function () { return info.label; });
+  }
+
   function commit() {
+    recordUndo();
     state.changeSeq = (state.changeSeq || 0) + 1;   // read caches (summaries.js) key on this
+    if (!state.undoing) {
+      try { window.dispatchEvent(new CustomEvent('abf:committed')); } catch (ignored) { /* old browsers */ }
+    }
     return save().catch(function (e) {
       console.error('ABF: save failed', e);
       // The shell listens for this and offers Retry / Download as a file.
@@ -1840,6 +1901,9 @@ window.ABF.store = (function () {
 
   return {
     SCHEMA_VERSION: SCHEMA_VERSION,
+    UNDO_MS: UNDO_MS,
+    undoInfo: undoInfo,
+    undoLast: undoLast,
     COLLECTIONS: COLLECTIONS,
     SEED_SETTINGS: SEED_SETTINGS,
 
@@ -1923,6 +1987,7 @@ window.ABF.store = (function () {
       state.currentUserId = userId;
       state.dirHandle = { _fake: true };
       state.loadedRevision = data.revision || 0;
+      resetUndo();
       save = function () { if (onSave) onSave(); return Promise.resolve(state.loadedRevision); };
     },
 

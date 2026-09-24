@@ -159,6 +159,7 @@ exports fall back to CSV.
 | `?` | the list of shortcuts (also under your name, top right) |
 | `g` then `d` `p` `l` `e` `a` `s` | go to Dashboard, Roll Pairs, Substrate Lots, Edge Offset, Analytics, Settings |
 | `[` | collapse or expand the side menu (remembered per user) |
+| `Ctrl+Z` | undo the last change (for 10 s; the Undo button next to the save lamp does the same) |
 | `m` | on a pair: Move |
 | `Esc` | close a dialog or menu, clear the search |
 | `Tab`, `←` `→` | move through the page; arrows switch tabs and options |

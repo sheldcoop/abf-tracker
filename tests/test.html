@@ -637,6 +637,29 @@
   eq('a swap without a reason is refused',
      withStore(fakeFile(), function () { ST.swapPositions({ pair_id: 'ABF-260101-01' }); }).error !== null, true);
 
+  // Undo: the last change comes back out, the audit log keeps both entries
+  var fu = fakeFile();
+  var ru = withStore(fu, function () {
+    ST.swapPositions({ pair_id: 'ABF-260101-01', reason: 'undo test' });
+  });
+  eq('undo: offered right after a change', !!ST.undoInfo(), true);
+  var auditBefore = ST.data().audit_log.length;
+  var ru2 = { error: null };
+  try { ST.undoLast(); } catch (e) { ru2.error = e; }
+  eq('undo: runs', ru.error === null && ru2.error === null, true);
+  eq('undo: LOT-A01 is the Top again',
+     ST.data().rolls.filter(function (r) { return r.supplier_lot_no === 'LOT-A01'; })[0].position, 'T');
+  eq('undo: the swap stays in the audit log and an undo entry is added',
+     ST.data().audit_log.length === auditBefore + 1 &&
+     ST.data().audit_log.some(function (a) { return a.field === 'positions'; }) &&
+     ST.data().audit_log[ST.data().audit_log.length - 1].action === 'undo', true);
+  eq('undo: an undo cannot be undone', ST.undoInfo(), null);
+  var ru3 = null;
+  try { ST.undoLast(); } catch (e) { ru3 = e; }
+  eq('undo: a second undo is refused', ru3 !== null, true);
+  withStore(fakeFile(), function () {});
+  eq('undo: nothing to undo on a freshly loaded file', ST.undoInfo(), null);
+
   var f2 = fakeFile();
   var r2 = withStore(f2, function () { ST.unpairPair({ pair_id: 'ABF-260101-01', reason: 'these were never a pair' }); });
   eq('unpair succeeds', r2.error, null);

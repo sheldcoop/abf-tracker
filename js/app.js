@@ -244,6 +244,31 @@ window.ABF.app = (function () {
     return 'saved';
   }
 
+  /* Undo: a button next to the save lamp for 10 s after each change, and Ctrl+Z. */
+  var undoTimer = null;
+
+  function paintUndo() {
+    var btn = document.getElementById('undoBtn');
+    if (!btn) return;
+    var info = store.undoInfo();
+    clearTimeout(undoTimer);
+    btn.hidden = !info;
+    if (!info) return;
+    btn.title = 'Undo: ' + info.label + '  (Ctrl+Z)';
+    btn.setAttribute('aria-label', 'Undo the last change: ' + info.label);
+    ui.mount(btn, [ui.icon('refresh', 14), ui.el('span', { text: 'Undo' })]);
+    undoTimer = setTimeout(paintUndo, info.ms_left + 50);
+  }
+
+  function undo() {
+    if (!store.undoInfo()) return;
+    store.undoLast().then(function (label) {
+      paintUndo();
+      route();
+      ui.toast({ kind: 'success', message: 'Undone: ' + label + '.', timeout_ms: 3000 });
+    }).catch(function (e) { paintUndo(); ui.toastError('Could not undo: ' + e.message, e); });
+  }
+
   function paintSaveLed() {
     var btn = document.getElementById('saveLed');
     if (!btn || !store.data()) return;
@@ -724,7 +749,7 @@ window.ABF.app = (function () {
   var KEYS = [
     ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
                ['g e', 'Edge Offset'], ['g a', 'Analytics'], ['g s', 'Settings']]],
-    ['Anywhere', [['/', 'Search pairs, lots and Edge Offset'], ['?', 'This list'], ['[', 'Collapse or expand the side menu'],
+    ['Anywhere', [['/', 'Search pairs, lots and Edge Offset'], ['?', 'This list'], ['Ctrl+Z', 'Undo the last change (for 10 s)'], ['[', 'Collapse or expand the side menu'],
                   ['Esc', 'Close a dialog or menu, clear the search']]],
     ['On a pair', [['m', 'Move the pair']]],
     ['In lists and tabs', [['Tab', 'Next control'], ['← →', 'Switch tab or option'], ['Enter', 'Open']]]
@@ -775,6 +800,7 @@ window.ABF.app = (function () {
     'user-menu': openUserMenu,
     'show-keys': showKeys,
     'nav-collapse': toggleNav,
+    'undo': undo,
     'reload-data': reloadData,
     'save-state': function () {
       var s = store.status();
@@ -795,6 +821,7 @@ window.ABF.app = (function () {
     });
 
     window.addEventListener('hashchange', route);
+    window.addEventListener('abf:committed', function () { setTimeout(paintUndo, 0); });
 
     document.addEventListener('keydown', function (ev) {
       // "/" focuses search unless the user is already typing somewhere
@@ -807,6 +834,10 @@ window.ABF.app = (function () {
       if (ev.key === 'Escape' && ev.target.id === 'search') {
         ev.target.value = '';
         ev.target.blur();
+      }
+      if (!typing && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z') &&
+          !document.querySelector('dialog[open]') && store.undoInfo()) {
+        ev.preventDefault(); undo(); return;
       }
       if (!typing) onShortcut(ev);
     });
