@@ -186,6 +186,18 @@
         }
       };
       if (type === 'doughnut') defaults.cutout = '68%';
+      // Legend swatch = the series colour. Chart.js would take it from the
+      // first point, which is wrong when points are coloured (pass/fail) or
+      // the fill is a gradient.
+      if (scaled) {
+        defaults.plugins.legend.labels.generateLabels = function (ch) {
+          return window.Chart.defaults.plugins.legend.labels.generateLabels(ch).map(function (item) {
+            var c = (ch.data.datasets[item.datasetIndex] || {}).tipColor;
+            if (typeof c === 'string') { item.fillStyle = c; item.strokeStyle = c; }
+            return item;
+          });
+        };
+      }
       if (animate && type === 'line' && o.drawIn !== false) {
         var n = 0;
         (cfg.data.datasets || []).forEach(function (d) { n = Math.max(n, (d.data || []).length); });
