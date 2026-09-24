@@ -194,8 +194,8 @@ window.ABF.views.settings = (function () {
             ui.el('td', { class: 'num', text: String(used) }),
             ui.el('td', {}, ui.el('span', { class: 'chip ' + (g.active !== false ? 'ok' : 'neutral'),
                                             text: g.active !== false ? 'Active' : 'Hidden' })),
-            ui.el('td', {}, ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
-              onclick: function () { gradeDialog(g); } }))
+            ui.el('td', { class: 'row-actions' }, [ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
+              onclick: function () { gradeDialog(g); } }), deleteButton('abf_grades', g, g.name)])
           ]);
         }))
       ])
@@ -245,14 +245,42 @@ window.ABF.views.settings = (function () {
                 ui.el('td', { class: 'num', text: String(used) }),
                 ui.el('td', {}, ui.el('span', { class: 'chip ' + (row.active !== false ? 'ok' : 'neutral'),
                                                 text: row.active !== false ? 'Active' : 'Hidden' })),
-                ui.el('td', {}, ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
-                  onclick: function () { listEntryDialog(collection, label, row); } }))
+                ui.el('td', { class: 'row-actions' }, [ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
+                  onclick: function () { listEntryDialog(collection, label, row); } }), deleteButton(collection, row, row.code)])
               ]);
             }))
           ])
         : ui.emptyState({ icon: 'lots', title: 'No ' + title.toLowerCase() + ' yet',
             text: 'These fill the lot name: PROJECT-BUILDUP-YYMMDD-NN.' })));
     });
+  }
+
+  /**
+   * Delete for an admin list entry. Only possible while nothing uses it;
+   * otherwise the dialog says what uses it and to hide it instead.
+   */
+  function deleteButton(collection, row, name) {
+    return ui.el('button', { class: 'btn-ghost danger-text', type: 'button', text: 'Delete',
+      'aria-label': 'Delete ' + name,
+      onclick: function () {
+        var usage = store.entryUsage(collection, row.id);
+        if (usage.count) {
+          ui.dialog({ title: 'Cannot delete ' + name, icon: 'lock',
+            body: ui.el('p', { text: name + ' is still used by ' + usage.text + '. Deleting it would leave them ' +
+              'without a name. Hide it instead: Edit, then untick Active. Hidden entries stay in the history ' +
+              'but are no longer offered in lists.' }) });
+          return;
+        }
+        ui.promptReason({ title: 'Delete ' + name,
+          message: name + ' is not used anywhere. Deleting removes it for good; the audit log keeps a record. Why?'
+        }).then(function (reason) {
+          if (!reason) return;
+          store.deleteListEntry(collection, row.id, reason).then(function () {
+            ui.toast({ kind: 'success', message: name + ' deleted.' });
+            window.ABF.app.route();
+          }).catch(function (e) { ui.toastError('Could not delete: ' + e.message, e); });
+        });
+      } });
   }
 
   function setWidths(list) {
@@ -632,8 +660,8 @@ window.ABF.views.settings = (function () {
               ui.el('td', { class: 'num', text: String(used) }),
               ui.el('td', {}, ui.el('span', { class: 'chip ' + (loc.active !== false ? 'ok' : 'neutral'),
                 text: loc.active !== false ? 'Active' : 'Hidden' })),
-              ui.el('td', {}, ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
-                onclick: function () { locationDialog(loc); } }))
+              ui.el('td', { class: 'row-actions' }, [ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
+                onclick: function () { locationDialog(loc); } }), deleteButton('locations', loc, loc.name)])
             ]);
           }))
         ])

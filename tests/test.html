@@ -660,6 +660,21 @@
   withStore(fakeFile(), function () {});
   eq('undo: nothing to undo on a freshly loaded file', ST.undoInfo(), null);
 
+  // Admin delete: only while nothing uses the entry
+  var fd = fakeFile();
+  fd.projects = [{ id: 'prjA', code: 'USED', active: true }, { id: 'prjB', code: 'FREE', active: true }];
+  fd.substrate_lots[0].project_id = 'prjA';
+  var rdUsed = withStore(fd, function () { ST.deleteListEntry('projects', 'prjA', 'test'); });
+  eq('delete: a project a lot uses is refused', rdUsed.error && rdUsed.error.code, 'in_use');
+  eq('delete: usage says what uses it', ST.entryUsage('projects', 'prjA').text, '1 lot');
+  var rdFree = withStore(fd, function () { ST.deleteListEntry('projects', 'prjB', 'typo'); });
+  eq('delete: an unused project is deleted', rdFree.error === null && !ST.data().projects.some(function (p) { return p.id === 'prjB'; }), true);
+  eq('delete: audited with the reason', ST.data().audit_log.filter(function (a) { return a.action === 'delete' && a.reason === 'typo'; }).length, 1);
+  eq('delete: needs a reason', withStore(fd, function () { ST.deleteListEntry('projects', 'prjA'); }).error !== null, true);
+  var rdGrade = withStore(fakeFile(), function () {
+    ST.deleteListEntry('abf_grades', ST.data().roll_pairs[0].grade_id, 'x'); });
+  eq('delete: a grade a pair uses is refused', rdGrade.error && rdGrade.error.code, 'in_use');
+
   var f2 = fakeFile();
   var r2 = withStore(f2, function () { ST.unpairPair({ pair_id: 'ABF-260101-01', reason: 'these were never a pair' }); });
   eq('unpair succeeds', r2.error, null);

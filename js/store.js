@@ -1808,6 +1808,45 @@ window.ABF.store = (function () {
 
   /** Save after a mutation. On failure the change stays in memory. */
   /* ------------------------------------------------------------------ *
+   * Deleting admin list entries (admin only, audited)
+   * An entry can be deleted only while nothing points at it; otherwise it
+   * is hidden instead (active = false), so history never loses its names.
+   * ------------------------------------------------------------------ */
+
+  var DELETABLE = {
+    projects:  { label: 'project',  uses: [['substrate_lots', 'project_id', 'lot']] },
+    buildups:  { label: 'build-up', uses: [['substrate_lots', 'buildup_id', 'lot']] },
+    abf_grades: { label: 'grade',   uses: [['roll_pairs', 'grade_id', 'roll pair']] },
+    locations: { label: 'location', uses: [['roll_pairs', 'location_id', 'roll pair']] }
+  };
+
+  /** What still uses a list entry: {count, text} - text like "3 lots, 1 roll pair". */
+  function entryUsage(collection, id) {
+    var spec = DELETABLE[collection];
+    assert(spec, 'This list cannot be deleted from: ' + collection);
+    var count = 0, parts = [];
+    spec.uses.forEach(function (u) {
+      var n = (state.data[u[0]] || []).filter(function (r) { return r[u[1]] === id; }).length;
+      if (n) { count += n; parts.push(n + ' ' + u[2] + (n === 1 ? '' : 's')); }
+    });
+    return { count: count, text: parts.join(', ') };
+  }
+
+  function deleteListEntry(collection, id, reason) {
+    requireUser();
+    var spec = DELETABLE[collection];
+    assert(spec, 'This list cannot be deleted from: ' + collection);
+    assert(isStr(reason), 'A reason is required');
+    var row = need(collection, id, spec.label.charAt(0).toUpperCase() + spec.label.slice(1));
+    var usage = entryUsage(collection, id);
+    assert(!usage.count, 'This ' + spec.label + ' is still used by ' + usage.text +
+      '. Hide it instead (Edit, then untick Active).', 'in_use');
+    state.data[collection] = state.data[collection].filter(function (r) { return r.id !== id; });
+    audit(spec.label, id, 'delete', null, row.code || row.name || id, null, reason.trim());
+    return commit();
+  }
+
+  /* ------------------------------------------------------------------ *
    * Undo: the last change can be taken back for UNDO_MS.
    * The file as it was before each change is kept (as JSON text), so undo
    * puts every collection back exactly - except the audit log, which only
@@ -1902,6 +1941,8 @@ window.ABF.store = (function () {
   return {
     SCHEMA_VERSION: SCHEMA_VERSION,
     UNDO_MS: UNDO_MS,
+    entryUsage: entryUsage,
+    deleteListEntry: deleteListEntry,
     undoInfo: undoInfo,
     undoLast: undoLast,
     COLLECTIONS: COLLECTIONS,

@@ -1956,6 +1956,12 @@ tfoot .impact-total-row td {
   border: 1px solid var(--accent); white-space: nowrap;
 }
 
+/* table row with Edit + Delete */
+.row-actions { white-space: nowrap; }
+.row-actions > * + * { margin-left: 6px; }
+.btn-ghost.danger-text { color: var(--danger-fg); }
+.btn-ghost.danger-text:hover { background: var(--danger-bg); }
+
 /* ------------------------------------------------------------------ *
  * Analytics (M11)
  * ------------------------------------------------------------------ */
