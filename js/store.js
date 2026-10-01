@@ -622,6 +622,12 @@ window.ABF.store = (function () {
     try { return localStorage.getItem(USER_KEY); } catch (e) { return null; }
   }
 
+  /** Sign out: clear the session and forget the remembered user on this PC. */
+  function signOut() {
+    state.currentUserId = null;
+    try { localStorage.removeItem(USER_KEY); } catch (e) { /* private mode */ }
+  }
+
   function currentUser() { return findUser(state.currentUserId); }
 
   function findUser(id) {
@@ -2166,6 +2172,7 @@ window.ABF.store = (function () {
     setCurrentUser: setCurrentUser,
     currentUser: currentUser,
     rememberedUserId: rememberedUserId,
+    signOut: signOut,
 
     // mutations
     createPair: createPair,

@@ -130,10 +130,7 @@ window.ABF.app = (function () {
     if (remembered) {
       try {
         store.setCurrentUser(remembered);
-        applyTheme(readTheme(remembered));   // their theme, not the default one
-        applyMotion(readMotion(remembered));
-        applyNav(readNav(remembered));
-        return openShell();
+        return enterAs(remembered);
       } catch (e) { /* user was removed or deactivated - ask again */ }
     }
     showUserPicker();
@@ -159,13 +156,71 @@ window.ABF.app = (function () {
   function setUser(userId) {
     try {
       store.setCurrentUser(userId);
-      applyTheme(readTheme(userId));
-      applyMotion(readMotion(userId));
-      applyNav(readNav(userId));
-      openShell();
+      enterAs(userId);
     } catch (e) {
       ui.toastError(e.message, e);
     }
+  }
+
+  /** The user is known: apply their preferences, welcome first-timers, else open. */
+  function enterAs(userId) {
+    var identity = window.ABF.identity;
+    applyTheme(readTheme(userId));   // their theme, not the default one
+    applyMotion(readMotion(userId));
+    applyNav(readNav(userId));
+    if (identity && !identity.welcomed(userId)) showWelcome(userId);
+    else openShell();
+  }
+
+  /**
+   * First-visit welcome card (one per user, per PC): a greeting and the
+   * three first steps. "Let's go" folds it away into the shell.
+   */
+  var pendingWelcome = null;
+
+  function showWelcome(userId) {
+    var u = store.currentUser();
+    if (!u) return openShell();
+    pendingWelcome = userId;
+    var first = String(u.name || '').split(' ')[0] || 'there';
+    gate([
+      ui.el('div', { class: 'gate-brand' }, [
+        (function () { var r = ui.filmRoll({ position: 'T', remaining_m: 1, initial_m: 1, status: 'ok', size: 'sm' });
+                       if (!ui.reducedMotion()) r.node.classList.add('enter'); return r.node; })(),
+        ui.el('strong', { text: 'ABF Tracker v2' })
+      ]),
+      ui.el('h1', { text: 'Welcome, ' + first }),
+      ui.el('p', { class: 'gate-lead', text:
+        'Floor life, stock and centering for every ABF roll pair - at a glance. ' +
+        (u.is_admin ? 'You are an admin: users and lists live in Settings.' : 'Your name is recorded in every audit entry.') }),
+      ui.el('ol', { class: 'welcome-steps' }, [
+        ['pairs', 'Register a roll pair, Top and Bottom together'],
+        ['lots', 'Register a substrate lot: project, build-up and date name it'],
+        ['dashboard', 'Watch floor life, stock and alerts on the Dashboard']
+      ].map(function (st) {
+        return ui.el('li', {}, [ui.el('span', { class: 'welcome-step-ic' }, ui.icon(st[0], 18)),
+          ui.el('span', { text: st[1] })]);
+      })),
+      ui.el('div', { class: 'gate-actions' }, [
+        ui.el('button', { class: 'btn-primary', type: 'button', dataset: { action: 'welcome-go' } },
+              'Let\'s go')
+      ])
+    ]);
+  }
+
+  function welcomeGo() {
+    var identity = window.ABF.identity;
+    try { if (identity && pendingWelcome) identity.setWelcomed(pendingWelcome); } catch (e) {}
+    pendingWelcome = null;
+    openShell();
+  }
+
+  /** Sign out: forget this PC's user and show the picker again. */
+  function signOut() {
+    window.ABF.identity.signOut();
+    pendingWelcome = null;
+    paintUser();
+    showUserPicker();
   }
 
   /* ------------------------------------------------------------------ *
@@ -198,6 +253,7 @@ window.ABF.app = (function () {
     ui.mount(document.getElementById('brandMark'), ui.icon('logo', 20));
     ui.mount(document.getElementById('searchIcon'), ui.icon('search', 16));
     ui.mount(document.getElementById('keysBtn'), ui.icon('keyboard', 18));
+    ui.mount(document.getElementById('signOutBtn'), ui.icon('log-out', 18));
     ui.mount(document.getElementById('helpBtn'), ui.icon('help', 18));
     ui.mount(document.getElementById('userCaret'), ui.icon('chevron_down', 14));
 
@@ -797,6 +853,8 @@ window.ABF.app = (function () {
   var ACTIONS = {
     'connect': connect,
     'set-user': function (el2) { setUser(el2.dataset.userId); },
+    'sign-out': signOut,
+    'welcome-go': welcomeGo,
     'pick-user': showUserPicker,
     'user-menu': openUserMenu,
     'show-keys': showKeys,

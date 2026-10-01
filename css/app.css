@@ -1057,6 +1057,9 @@ kbd {
 }
 .gate-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; color: var(--accent); }
 
+.welcome-steps { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.welcome-steps li { display: flex; align-items: center; gap: 10px; color: var(--fg); }
+.welcome-step-ic { display: inline-flex; color: var(--accent); flex: none; }
 .user-list { display: grid; gap: 8px; }
 .user-pick {
   display: flex; align-items: center; gap: 12px; width: 100%;
