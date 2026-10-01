@@ -25,9 +25,13 @@ window.ABF.store = (function () {
 
   var COLLECTIONS = [
     'users', 'settings', 'lifetime_profiles', 'abf_grades', 'projects', 'buildups',
+    'lot_fields',
     'locations', 'roll_pairs', 'rolls', 'condition_periods', 'substrate_lots',
     'usage_runs', 'length_measurements', 'pet2edge_values', 'audit_log', 'legacy_id_map'
   ];
+
+  /** The extra-fields module (js/extra-fields.js), looked up late so script order never matters. */
+  function XF() { return window.ABF.extraFields; }
 
   /** In-memory state. `data` is the loaded file; never mutate it from a view. */
   var state = {
@@ -1283,6 +1287,7 @@ window.ABF.store = (function () {
       customer_doe_id: o.customer_doe_id || '', description: o.description || '',
       pet_tolerance_mm: isNum(o.pet_tolerance_mm) ? o.pet_tolerance_mm : getSetting('pet_default_tol_mm'),
       legacy_name: !!o.legacy_name, archived: false,
+      extra: XF().normalizeExtra(listLotFields(true), o.extra || {}),
       created_ts: nowIso(), created_by: state.currentUserId, version: 1
     };
     state.data.substrate_lots.push(lot);
@@ -1303,6 +1308,15 @@ window.ABF.store = (function () {
                   'panel_size', 'panel_material', 'customer_doe_id', 'description',
                   'pet_tolerance_mm', 'lot_date', 'archived'];
     var changed = 0;
+    // Extra (admin-defined) answers are one audited change, compared as JSON.
+    if ('extra' in o.fields) {
+      var nextExtra = XF().normalizeExtra(listLotFields(true), o.fields.extra || {});
+      if (JSON.stringify(lot.extra || {}) !== JSON.stringify(nextExtra)) {
+        audit('substrate_lot', lot.id, 'update', 'extra', lot.extra || {}, nextExtra, o.reason || null);
+        lot.extra = nextExtra;
+        changed++;
+      }
+    }
     FIELDS.forEach(function (f) {
       if (!(f in o.fields)) return;
       var next = o.fields[f];
@@ -1907,6 +1921,132 @@ window.ABF.store = (function () {
   }
 
   /* ------------------------------------------------------------------ *
+   * Lot fields: admin-defined extra fields on every substrate lot.
+   * Answers live by field ID on lot.extra; choices by choice ID, so renames
+   * never break history. A field is deleted only while no lot answers it;
+   * otherwise it is hidden (active = false) and old answers stay readable.
+   * ------------------------------------------------------------------ */
+
+  /** Lot fields in line order; hidden ones too when `all` is set. */
+  function listLotFields(all) {
+    var rows = (state.data.lot_fields || []).slice();
+    rows.sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
+    return all ? rows : rows.filter(function (f) { return f.active !== false; });
+  }
+
+  function byFieldId(id) {
+    return (state.data.lot_fields || []).filter(function (f) { return f.id === id; })[0] || null;
+  }
+
+  /** How many lots answer a field: {count} for the delete guard. */
+  function lotFieldUsage(id) {
+    var n = (state.data.substrate_lots || []).filter(function (l) {
+      return !XF().isEmptyAnswer((l.extra || {})[id]);
+    }).length;
+    return { count: n, text: n + ' lot' + (n === 1 ? '' : 's') };
+  }
+
+  /**
+   * Add or edit a lot field (admin, audited).
+   * o.fields: {label, type, required, help, unit, min, max, choiceLabels, active}.
+   * Choice labels are matched to keep their IDs stable; removed ones are kept
+   * hidden so old answers still resolve. Changing the type is refused while
+   * any lot answers the field - hide it and add a new one instead.
+   */
+  function saveLotField(o) {
+    requireUser();
+    var isEdit = !!o.id;
+    var row = isEdit ? byFieldId(o.id) : null;
+    if (isEdit) assert(row, 'Not found: ' + o.id);
+    if (isEdit) checkVersion(row, o.version, 'This field');
+
+    var d = o.fields || {};
+    var err = XF().checkFieldDef(d);
+    assert(!err, err || 'Invalid field');
+    var label = String(d.label).trim();
+    var dup = (state.data.lot_fields || []).filter(function (f) {
+      return f.label.trim().toLowerCase() === label.toLowerCase() && (!isEdit || f.id !== row.id);
+    })[0];
+    assert(!dup, 'A lot field called ' + label + ' already exists');
+
+    var type = d.type;
+    if (isEdit && row.type !== type && lotFieldUsage(row.id).count) {
+      throw StoreError('Lots already answer "' + row.label + '". Hide it and add a new field instead.',
+        'in_use');
+    }
+
+    function numOrNull(v) {
+      if (v === '' || v === null || v === undefined) return null;
+      var n = Number(v);
+      assert(isFinite(n), 'Min and max must be numbers');
+      return n;
+    }
+
+    var choices = null;
+    if (type === 'choice' || type === 'multichoice') {
+      var prev = isEdit ? (row.choices || []) : [];
+      var seen = {};
+      choices = [];
+      (d.choiceLabels || []).forEach(function (entry) {
+        var name = String((entry && typeof entry === 'object') ? entry.label : entry || '').trim();
+        var wantId = (entry && typeof entry === 'object' && entry.id) ? entry.id : null;
+        if (!name || seen[name.toLowerCase()]) return;
+        seen[name.toLowerCase()] = true;
+        // Match by ID first (a true rename keeps the ID), then by exact label.
+        var old = (wantId && prev.filter(function (c) { return c.id === wantId; })[0]) ||
+          prev.filter(function (c) { return c.label === name; })[0];
+        choices.push(old
+          ? { id: old.id, label: name, active: true }
+          : { id: newId('ch'), label: name, active: true });
+      });
+      // Removed labels stay, hidden: old answers keep resolving.
+      prev.forEach(function (c) {
+        if (!seen[c.label.toLowerCase()]) choices.push({ id: c.id, label: c.label, active: false });
+      });
+    }
+
+    var isNew = !isEdit;
+    if (isNew) {
+      var maxSort = 0;
+      (state.data.lot_fields || []).forEach(function (f) {
+        if (isNum(f.sort) && f.sort > maxSort) maxSort = f.sort;
+      });
+      row = { id: newId('lfld'), sort: maxSort + 1, version: 1 };
+    }
+    var before = JSON.stringify(row);
+    row.label = label;
+    row.type = type;
+    row.required = !!d.required;
+    row.help = String(d.help || '').trim();
+    row.unit = type === 'number' ? String(d.unit || '').trim() : '';
+    row.min = type === 'number' ? numOrNull(d.min) : null;
+    row.max = type === 'number' ? numOrNull(d.max) : null;
+    if (choices) row.choices = choices;
+    else delete row.choices;
+    if (isEdit) row.active = d.active !== false;
+    else row.active = true;
+    row.version = (row.version || 0) + (isEdit ? 1 : 0);
+    if (before === JSON.stringify(row)) throw StoreError('Nothing was changed', 'no_change');
+    if (isNew) state.data.lot_fields.push(row);
+    audit('lot_field', row.id, isEdit ? 'update' : 'create', null, null, row.label, o.reason || null);
+    return commit().then(function () { return row; });
+  }
+
+  /** Delete a lot field (admin, audited) - only while no lot answers it. */
+  function deleteLotField(id, reason) {
+    requireUser();
+    var row = byFieldId(id);
+    assert(row, 'Not found: ' + id);
+    assert(isStr(reason), 'A reason is required');
+    var usage = lotFieldUsage(id);
+    assert(!usage.count, '"' + row.label + '" is still answered by ' + usage.text +
+      '. Hide it instead (Edit, then untick Active).', 'in_use');
+    state.data.lot_fields = (state.data.lot_fields || []).filter(function (f) { return f.id !== id; });
+    audit('lot_field', id, 'delete', null, row.label, null, reason.trim());
+    return commit();
+  }
+
+  /* ------------------------------------------------------------------ *
    * Undo: the last change can be taken back for UNDO_MS.
    * The file as it was before each change is kept (as JSON text), so undo
    * puts every collection back exactly - except the audit log, which only
@@ -2042,6 +2182,10 @@ window.ABF.store = (function () {
     restorePair: restorePair,
     createLot: createLot,
     updateLot: updateLot,
+    listLotFields: listLotFields,
+    saveLotField: saveLotField,
+    deleteLotField: deleteLotField,
+    lotFieldUsage: lotFieldUsage,
     createListEntry: createListEntry,
     updateListEntry: updateListEntry,
     voidRecord: voidRecord,

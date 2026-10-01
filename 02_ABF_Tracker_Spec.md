@@ -346,6 +346,42 @@ IDs are strings. References point to IDs; never nest one collection inside anoth
 8. **Length:** `min_usable_length_m` = 0; negative remaining is clamped to 0 and flagged.
 9. **Legacy anomalies:** import as-is with warnings; fix later with audited corrections.
 
+## 19b. Decisions — Metrology-parity upgrade (DRAFT, 01.10.2026, Prince)
+
+Status: Final — accepted by Prince on 01.10.2026.
+Scope of this record: the ABF improvement plan only (fields, build-up, themes,
+welcome/login/tiles, sign-out, icons, smoke runs, shared-drive deployment). It does
+not approve any later stage; each implementation phase returns on `go`.
+
+- **D1 (settled): Build-up stays on New Lot.** The lot keeps project + build-up
+  (both required, as today in `js/views/lots.js`). Reason: the team must track
+  for which project, lot and build-up each ABF was used. The metrology precedent
+  (build-up belongs to the request, not the lot) is explicitly rejected — no
+  data migration. Inline "add build-up" without leaving the dialog is kept.
+- **D2 (settled): Admin-defined custom fields start with substrate lots only.**
+  Same module shape as metrology `extra-fields.js` (types text/longtext/number/
+  choice/multichoice/yesno/date; answers stored by field ID; rename-safe;
+  delete-only-while-unused, else hide). Roll Pairs reuse the same module later.
+  The `path` field type is dropped (no UNC paths needed).
+- **D3 (settled): Deployment is a shared drive, JSON only.** Code + data folder
+  live on the share (same pattern as metrology `docs/OFFICE_SETUP.md`: everyone
+  who uses the tool needs write access to the data folder). Consequences kept:
+  revision-conflict "reload wins" rule, daily backups (keep 30), audited
+  restore, plus the one new guard from metrology — a rotating `abf_data.prev.json`
+  against torn writes. No server, no SSO, no PIN/roles. Smoke runs are
+  engineer-style runs on the share: automated smoke in `tests/test.html` plus a
+  short `docs/TEST_RUN.md` checklist.
+- **D4 (settled 01.10.2026: option a): full three.js Home port.** The metrology
+  `scene3d.js` engine is ported (one shared WebGLRenderer, calm 30fps, hover
+  energy, off-screen pause, still-icon fallback, reduced-motion disables all),
+  reusing the identical vendored `three.min.js` r160 build (last file://-safe
+  classic build, MIT; copy the file plus its README provenance note from the
+  metrology repo — no new dependency, no download). New ABF scenes only:
+  winding roll (Pairs), hourglass (Dashboard), substrate stack (Lots),
+  edge-offset gauge (Edge Offset), bars (Analytics), gear (Settings),
+  PCB welcome (welcome card, like metrology's welcome scene). Other doors reuse
+  the still-icon fallback until they earn a scene.
+
 ## 20. Old-tool bugs and weaknesses (must not repeat)
 - Data only in one browser's localStorage, with no users and no audit trail.
 - Dummy Panel and Lot Output PET2EDGE share the same data.

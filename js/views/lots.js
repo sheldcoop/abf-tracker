@@ -84,8 +84,12 @@ window.ABF.views.lots = (function () {
         if (fProject.value === '__none__' ? lot.project_id : (fProject.value && lot.project_id !== fProject.value)) return false;
         if (fBuildup.value === '__none__' ? lot.buildup_id : (fBuildup.value && lot.buildup_id !== fBuildup.value)) return false;
         if (!query) return true;
+        var XF = window.ABF.extraFields;
         var hay = [lot.name, lot.description, shortLabel('projects', lot.project_id),
-                   shortLabel('buildups', lot.buildup_id)].join(' ').toLowerCase();
+                   shortLabel('buildups', lot.buildup_id)]
+          .concat(store.listLotFields(true).map(function (f) {
+            return XF.answerText(f, (lot.extra || {})[f.id]);
+          })).join(' ').toLowerCase();
         return hay.indexOf(query) !== -1;
       }).slice().sort(function (a, b) {
         // Group by project, then build-up, then newest first.
@@ -163,6 +167,7 @@ window.ABF.views.lots = (function () {
     var doe = ui.el('input', { type: 'text', placeholder: 'Customer / DOE ID' });
     var description = ui.el('textarea', { rows: 2 });
     var tol = ui.el('input', { type: 'number', min: '0', step: '0.1', value: settings.pet_default_tol_mm });
+    var extra = extraInputs(store.listLotFields(), {});
     var errEl = ui.el('div', { class: 'error', hidden: true });
 
     function fillList(sel, rows, empty) {
@@ -238,6 +243,7 @@ window.ABF.views.lots = (function () {
         ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Allowed Edge Offset deviation (mm)' }), tol])
       ]),
       ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Description' }), description]),
+      extra.node,
       errEl
     ]);
 
@@ -262,6 +268,8 @@ window.ABF.views.lots = (function () {
             if (parseFloat(panels.value) < 0 || parseFloat(setups.value) < 0) {
               showErr(errEl, 'Panels and setups cannot be negative'); return true;
             }
+            try { extra.getExtra(); }
+            catch (e) { showErr(errEl, e.message); return true; }
             return false;
           },
           value: function () {
@@ -279,7 +287,8 @@ window.ABF.views.lots = (function () {
               customer_doe_id: doe.value.trim(),
               description: description.value.trim(),
               pet_tolerance_mm: parseFloat(tol.value),
-              legacy_name: legacy
+              legacy_name: legacy,
+              extra: extra.getExtra()
             };
           }
         }
@@ -330,7 +339,11 @@ window.ABF.views.lots = (function () {
     h1.insertBefore(ui.panelGlyph({ size: 'lg' }), h1.firstChild);
     main.appendChild(head);
 
-    // Facts
+    // Facts, then the answered admin-defined extra fields.
+    var XF = window.ABF.extraFields;
+    var extraFacts = XF.shownFields(store.listLotFields(true), lot.extra || {})
+      .filter(function (f) { return !XF.isEmptyAnswer((lot.extra || {})[f.id]); })
+      .map(function (f) { return fact(f.label, XF.answerText(f, lot.extra[f.id])); });
     main.appendChild(ui.el('div', { class: 'card' }, [
       ui.el('div', { class: 'fact-grid' }, [
         fact('Planned panels', ui.formatNumber(lot.panels_planned)),
@@ -344,7 +357,7 @@ window.ABF.views.lots = (function () {
         fact('Project', labelOf('projects', lot.project_id)),
         fact('Build-up', labelOf('buildups', lot.buildup_id)),
         fact('Created', ui.formatTs(lot.created_ts))
-      ])
+      ].concat(extraFacts))
     ]));
 
     // Usage runs
@@ -430,6 +443,7 @@ window.ABF.views.lots = (function () {
     var doe = ui.el('input', { type: 'text', value: lot.customer_doe_id || '' });
     var description = ui.el('textarea', { rows: 2, value: lot.description || '' });
     var tol = ui.el('input', { type: 'number', min: '0', step: '0.1', value: lot.pet_tolerance_mm });
+    var extra = extraInputs(store.listLotFields(true), lot.extra || {});
     var errEl = ui.el('div', { class: 'error', hidden: true });
 
     ui.dialog({
@@ -463,6 +477,7 @@ window.ABF.views.lots = (function () {
           ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Edge Offset tolerance (mm)' }), tol])
         ]),
         ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Description' }), description]),
+        extra.node,
         errEl
       ]),
       actions: [
@@ -472,6 +487,8 @@ window.ABF.views.lots = (function () {
           validate: function () {
             errEl.hidden = true;
             if (!(parseFloat(tol.value) >= 0)) { showErr(errEl, 'Tolerance must be 0 or more'); return true; }
+            try { extra.getExtra(); }
+            catch (e) { showErr(errEl, e.message); return true; }
             return false;
           },
           value: function () {
@@ -484,7 +501,8 @@ window.ABF.views.lots = (function () {
               panel_material: panelMaterial.value.trim(),
               customer_doe_id: doe.value.trim(),
               description: description.value.trim(),
-              pet_tolerance_mm: parseFloat(tol.value)
+              pet_tolerance_mm: parseFloat(tol.value),
+              extra: extra.getExtra()
             };
           }
         }
@@ -504,6 +522,92 @@ window.ABF.views.lots = (function () {
           ui.toastError('Could not save the lot: ' + e.message, e);
         });
     });
+  }
+
+  /**
+   * Admin-defined extra fields (js/extra-fields.js) for the lot dialogs.
+   * Returns {node, getExtra}: getExtra() reads the inputs and returns stored
+   * answers, throwing the first validation message for the dialog to show.
+   */
+  function extraInputs(allFields, extra) {
+    var XF = window.ABF.extraFields;
+    var shown = XF.shownFields(allFields, extra || {});
+    var controls = shown.map(function (f) {
+      return { f: f, ctl: extraControl(f, (extra || {})[f.id]) };
+    });
+    return {
+      node: controls.length
+        ? ui.el('div', { class: 'extra-fields' }, [
+            ui.el('h3', { text: 'Extra fields' })
+          ].concat(controls.map(function (c) { return c.ctl.node; })))
+        : null,
+      getExtra: function () {
+        var raw = {};
+        controls.forEach(function (c) { raw[c.f.id] = c.ctl.get(); });
+        return XF.normalizeExtra(allFields, raw);
+      }
+    };
+  }
+
+  /**
+   * One input per field type, built on ui.field (label, hint, unit and select
+   * styling included). get() returns the raw (unnormalized) value.
+   */
+  function extraControl(f, value) {
+    var XF = window.ABF.extraFields;
+    var label = f.label + (f.required ? ' *' : '');
+    var hint = f.help || null;
+    function wrap(fld, get) { return { node: fld.node, get: get || fld.value }; }
+    switch (f.type) {
+      case 'longtext':
+        return wrap(ui.field({ label: label, hint: hint, multiline: true, rows: 2,
+          value: value || '' }));
+      case 'number': {
+        var numFld = ui.field({ label: label, hint: hint, type: 'number',
+          unit: f.unit || null,
+          min: (f.min === null || f.min === undefined) ? undefined : f.min,
+          max: (f.max === null || f.max === undefined) ? undefined : f.max,
+          value: (value === null || value === undefined) ? '' : value });
+        return { node: numFld.node, get: function () {
+          return numFld.value() === '' ? null : Number(numFld.value());
+        } };
+      }
+      case 'choice':
+        return wrap(ui.field({ label: label, hint: hint, value: value || '',
+          options: [{ value: '', label: '- none -' }]
+            .concat(XF.liveChoices(f, value).map(function (c) {
+              return { value: c.id, label: c.label + (c.active === false ? ' (hidden)' : '') };
+            })) }));
+      case 'multichoice': {
+        var boxes = XF.liveChoices(f, value).map(function (c) {
+          var box = ui.el('input', { type: 'checkbox',
+            checked: Array.isArray(value) && value.indexOf(c.id) !== -1 });
+          return { c: c, box: box };
+        });
+        return { node: ui.el('div', { class: 'ifield' }, [
+            ui.el('label', { class: 'ifield-label', text: label }),
+            ui.el('div', { class: 'check-list' }, boxes.map(function (b) {
+              return ui.el('label', { class: 'check' }, [b.box,
+                ui.el('span', { text: b.c.label + (b.c.active === false ? ' (hidden)' : '') })]);
+            })),
+            hint ? ui.el('div', { class: 'ifield-msg', text: hint }) : null
+          ]),
+          get: function () {
+            return boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.c.id; });
+          } };
+      }
+      case 'yesno':
+        return wrap(ui.field({ label: label, hint: hint,
+          value: value === true ? 'yes' : value === false ? 'no' : '',
+          options: [{ value: '', label: '- none -' }, { value: 'yes', label: 'Yes' },
+                    { value: 'no', label: 'No' }] }));
+      case 'date': {
+        var dateFld = ui.field({ label: label, hint: hint, type: 'date', value: value || '' });
+        return { node: dateFld.node, get: function () { return dateFld.value() || null; } };
+      }
+      default:
+        return wrap(ui.field({ label: label, hint: hint, type: 'text', value: value || '' }));
+    }
   }
 
   function listSelect(collection, rows, selectedId) {

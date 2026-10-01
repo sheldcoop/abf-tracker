@@ -39,6 +39,7 @@
 <div id="out"></div>
 
 <script src="../js/domain.js"></script>
+<script src="../js/extra-fields.js"></script>
 <script src="../js/store.js"></script>
 <script src="../js/importer.js"></script>
 <script src="fixture_backup.js"></script>
@@ -396,6 +397,56 @@
   near('a voided run returns its metres',
        D.remainingLengthM({ initial_length_m: 50, measurements: [], runs: voided,
                             position: 'T', settings: SETTINGS }).remaining_m, 50, 9);
+
+  /* ============ 8b. admin-defined lot fields (metrology parity) ============ */
+  group('Lot fields: definitions, answers, lot writes');
+
+  var XF = window.ABF.extraFields;
+  eq('seven field types', XF.TYPES.length, 7);
+  eq('a definition needs a label', XF.checkFieldDef({ label: ' ', type: 'text' }) !== null, true);
+  eq('a definition needs a known type', XF.checkFieldDef({ label: 'X', type: 'bogus' }) !== null, true);
+  eq('a choice needs choices',
+     XF.checkFieldDef({ label: 'X', type: 'choice', choiceLabels: [] }) !== null, true);
+  eq('min must not beat max',
+     XF.checkFieldDef({ label: 'X', type: 'number', min: 5, max: 2 }) !== null, true);
+  eq('empty and null are no answer', XF.isEmptyAnswer('') && XF.isEmptyAnswer(null), true);
+  eq('multichoice [] is no answer', XF.isEmptyAnswer([]), true);
+  eq('but No is an answer', XF.isEmptyAnswer(false), false);
+  eq('choice answers show labels',
+     XF.answerText({ type: 'choice', choices: [{ id: 'a', label: 'Early' }] }, 'a'), 'Early');
+  eq('numbers show their unit', XF.answerText({ type: 'number', unit: 'pcs' }, 4), '4 pcs');
+  eq('yes/no shows words', XF.answerText({ type: 'yesno' }, true), 'Yes');
+  eq('hidden fields with answers stay shown',
+     XF.shownFields([{ id: 'h', label: 'H', type: 'text', active: false }], { h: 'x' }).length, 1);
+  eq('hidden fields without answers stay hidden',
+     XF.shownFields([{ id: 'h', label: 'H', type: 'text', active: false }], {}).length, 0);
+
+  var ff = fakeFile();
+  var fr = withStore(ff, function() {
+    ST.saveLotField({ fields: { label: 'Customer', type: 'text', required: true } });
+  });
+  eq('a lot field is saved', fr.error, null);
+  var custField = ff.lot_fields[0];
+  eq('answers start empty', ff.substrate_lots.length, 0);
+  var frDup = withStore(ff, function() {
+    ST.saveLotField({ fields: { label: 'customer', type: 'text' } });
+  });
+  eq('a duplicate label is refused', frDup.error !== null, true);
+  var frReq = withStore(ff, function() {
+    ST.createLot({ name: 'F1', panels_planned: 0, setups_planned: 0, extra: {} });
+  });
+  eq('a required answer is enforced on create', frReq.error !== null, true);
+  var lotExtra = {};
+  lotExtra[custField.id] = 'ACME';
+  var frLot = withStore(ff, function() {
+    ST.createLot({ name: 'F1', panels_planned: 1, setups_planned: 0, extra: lotExtra });
+  });
+  eq('a lot with answers is created', frLot.error, null);
+  var frDel = withStore(ff, function() { ST.deleteLotField(custField.id, 'cleanup'); });
+  eq('a field in use cannot be deleted', frDel.error !== null, true);
+  var oldFile = ST._pure.validateAndFill({ schema_version: 2, revision: 3,
+    substrate_lots: [{ id: 'l1', name: 'OLD' }] });
+  eq('old files gain an empty lot_fields', Array.isArray(oldFile.lot_fields), true);
 
   /* ================= 9. PET2EDGE regression (real lot) ================= */
   group('PET2EDGE against real backup data (lot 607000019448 BU3)');

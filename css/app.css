@@ -2110,6 +2110,14 @@ tfoot .impact-total-row td {
 a:focus-visible .fr-spin, .lot-tag:focus-within .fr-spin { transform: rotate(120deg); }
 a:focus-visible .fr-tail { transform: translateX(6px); }
 .panel.is-interactive:focus-within { border-color: var(--line-hi); }
+/* Admin-defined extra fields (lot dialogs, Settings > Lists) */
+.extra-fields > h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .09em;
+  color: var(--fg-muted); margin: 14px 0 4px; }
+.extra-fields .ifield { margin-bottom: 10px; }
+.check-list { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.choice-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.choice-row input { flex: 1; }
+
 /* fingers: 44 px targets on coarse pointers (tablets) */
 @media (pointer: coarse) {
   .btn, .btn-primary, .btn-danger, .btn-ghost, .btn-icon, .tab-btn, .menu-item, .nav-item, .user-btn, .save-led,

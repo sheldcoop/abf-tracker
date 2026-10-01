@@ -253,6 +253,175 @@ window.ABF.views.settings = (function () {
         : ui.emptyState({ icon: 'lots', title: 'No ' + title.toLowerCase() + ' yet',
             text: 'These fill the lot name: PROJECT-BUILDUP-YYMMDD-NN.' })));
     });
+
+    // Lot fields: admin-defined extra fields asked on every lot.
+    var fields = store.listLotFields(true);
+    body.appendChild(card('Lot fields', 'lots', [
+      ui.el('button', { class: 'btn-primary', type: 'button',
+        onclick: function () { lotFieldDialog(); } }, [ui.icon('plus', 15), 'Add field'])
+    ], fields.length
+      ? ui.el('table', { class: 'grid' }, [
+          head(['Label', 'Type', 'Required', 'Lots', 'Active', '']),
+          ui.el('tbody', {}, fields.map(function (f) {
+            var usage = store.lotFieldUsage(f.id);
+            return ui.el('tr', {}, [
+              ui.el('td', { class: 'strong', text: f.label }),
+              ui.el('td', { text: window.ABF.extraFields.TYPE_LABEL[f.type] || f.type }),
+              ui.el('td', { text: f.required ? 'Yes' : 'No' }),
+              ui.el('td', { class: 'num', text: String(usage.count) }),
+              ui.el('td', {}, ui.el('span', { class: 'chip ' + (f.active !== false ? 'ok' : 'neutral'),
+                                              text: f.active !== false ? 'Active' : 'Hidden' })),
+              ui.el('td', { class: 'row-actions' }, [ui.el('button', { class: 'btn', type: 'button', text: 'Edit',
+                onclick: function () { lotFieldDialog(f); } }), lotFieldDeleteButton(f)])
+            ]);
+          }))
+        ])
+      : ui.emptyState({ icon: 'lots', title: 'No lot fields yet',
+          text: 'Lots then hold only the core fields. Add one and it is asked on every new lot.' })));
+  }
+
+  /**
+   * Delete for a lot field. Only possible while no lot answers it; otherwise
+   * the dialog says which lots do and to hide it instead.
+   */
+  function lotFieldDeleteButton(f) {
+    return ui.el('button', { class: 'btn-ghost danger-text', type: 'button', text: 'Delete',
+      'aria-label': 'Delete field ' + f.label,
+      onclick: function () {
+        var usage = store.lotFieldUsage(f.id);
+        if (usage.count) {
+          ui.dialog({ title: 'Cannot delete ' + f.label, icon: 'lock',
+            body: ui.el('p', { text: '"' + f.label + '" is still answered by ' + usage.text + '. ' +
+              'Hiding it keeps the answers readable on those lots. Delete is only for unused fields.' }) });
+          return;
+        }
+        ui.promptReason({ title: 'Delete field ' + f.label,
+          message: 'No lot answers "' + f.label + '". Deleting removes it for good; the audit log keeps a record. Why?'
+        }).then(function (reason) {
+          if (!reason) return;
+          store.deleteLotField(f.id, reason).then(function () {
+            ui.toast({ kind: 'success', message: f.label + ' deleted.' });
+            window.ABF.app.route();
+          }).catch(function (e) { ui.toastError('Could not delete: ' + e.message, e); });
+        });
+      } });
+  }
+
+  /** Add or edit a lot field. Choice rows keep their IDs, so a rename keeps history. */
+  function lotFieldDialog(f) {
+    var XF = window.ABF.extraFields;
+    var isEdit = !!(f && f.id);
+    var label = ui.el('input', { type: 'text', placeholder: 'e.g. Customer',
+                                 value: isEdit ? f.label : '' });
+    var typeSel = ui.el('select', {}, XF.TYPES.map(function (t) {
+      return ui.el('option', { value: t, text: XF.TYPE_LABEL[t],
+                               selected: isEdit && f.type === t });
+    }));
+    var required = ui.el('input', { type: 'checkbox', checked: !!(isEdit && f.required) });
+    var help = ui.el('input', { type: 'text', placeholder: 'Optional hint under the field',
+                                value: isEdit ? (f.help || '') : '' });
+    var unit = ui.el('input', { type: 'text', placeholder: 'e.g. mm',
+                                value: isEdit ? (f.unit || '') : '' });
+    var min = ui.el('input', { type: 'number',
+                               value: isEdit && f.min !== null && f.min !== undefined ? f.min : '' });
+    var max = ui.el('input', { type: 'number',
+                               value: isEdit && f.max !== null && f.max !== undefined ? f.max : '' });
+    var active = ui.el('input', { type: 'checkbox', checked: !isEdit || f.active !== false });
+    var err = ui.el('div', { class: 'error', hidden: true });
+
+    // Choice rows, one input each so renames keep their IDs.
+    var choiceBox = ui.el('div', {});
+    function choiceRow(id, text) {
+      var input = ui.el('input', { type: 'text', placeholder: 'Choice label', value: text || '' });
+      var row = ui.el('div', { class: 'choice-row' }, [input,
+        ui.el('button', { class: 'btn', type: 'button', title: 'Remove this choice',
+          onclick: function () { row.remove(); } }, '×')]);
+      row._choiceId = id || null;
+      row._input = input;
+      return row;
+    }
+    function refreshChoices() {
+      var isChoice = typeSel.value === 'choice' || typeSel.value === 'multichoice';
+      choiceWrap.hidden = !isChoice;
+      numWrap.hidden = typeSel.value !== 'number';
+    }
+    var choiceWrap = ui.el('div', { class: 'field' }, [
+      ui.el('label', { text: 'Choices' }), choiceBox,
+      ui.el('button', { class: 'btn', type: 'button',
+        onclick: function () {
+          choiceBox.appendChild(choiceRow(null, ''));
+          choiceBox.lastChild.querySelector('input').focus();
+        } }, [ui.icon('plus', 14), 'Add choice']),
+      ui.el('div', { class: 'hint', text:
+        'One label per row. Renaming a row keeps the answers; removing one keeps old answers readable. ' +
+        'Typing a removed label again restores it with its history.' })
+    ]);
+    var numWrap = ui.el('div', { class: 'form-row' }, [
+      ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Unit (optional)' }), unit]),
+      ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Min (optional)' }), min]),
+      ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Max (optional)' }), max])
+    ]);
+    (isEdit && f.choices ? f.choices.filter(function (c) { return c.active !== false; })
+                         : []).forEach(function (c) {
+      choiceBox.appendChild(choiceRow(c.id, c.label));
+    });
+    if (!isEdit || !choiceBox.children.length) choiceBox.appendChild(choiceRow(null, ''));
+    typeSel.addEventListener('change', refreshChoices);
+    refreshChoices();
+
+    ui.dialog({
+      title: (isEdit ? 'Edit field ' : 'Add lot field'),
+      body: ui.el('div', {}, [
+        ui.el('div', { class: 'form-row' }, [
+          ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Label' }), label]),
+          ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Type' }), typeSel])
+        ]),
+        ui.el('div', { class: 'field' }, [ui.el('label', {}, [required, ' Required on every lot'])]),
+        ui.el('div', { class: 'field' }, [ui.el('label', { text: 'Help (optional)' }), help]),
+        numWrap,
+        choiceWrap,
+        isEdit ? ui.el('div', { class: 'field' }, [ui.el('label', {}, [active, ' Active']),
+          ui.el('div', { class: 'hint', text:
+            'Hiding it keeps every answer already given; it just leaves the lot dialogs.' })]) : null,
+        err
+      ]),
+      actions: [
+        { label: 'Cancel', value: null },
+        { label: isEdit ? 'Save' : 'Add', kind: 'primary',
+          validate: function () {
+            err.hidden = true;
+            var def = collectFieldDef();
+            var problem = XF.checkFieldDef(def);
+            if (!label.value.trim()) { showErr(err, 'Enter a label'); return true; }
+            if (problem) { showErr(err, problem); return true; }
+            return false;
+          },
+          value: collectFieldDef }
+      ]
+    }).then(function (result) {
+      if (!result) return;
+      store.saveLotField({ id: isEdit ? f.id : undefined, version: isEdit ? f.version : undefined,
+                           fields: result, reason: 'Edited in Settings' })
+        .then(function () {
+          ui.toast({ message: isEdit ? 'Field saved.' : 'Field added to every lot dialog.', kind: 'success' });
+          window.ABF.app.route();
+        })
+        .catch(function (e) {
+          if (/Nothing was changed/.test(e.message)) return;
+          ui.toastError('Could not save: ' + e.message, e);
+        });
+    });
+
+    function collectFieldDef() {
+      var rows = Array.prototype.slice.call(choiceBox.children).map(function (row) {
+        return { id: row._choiceId, label: row._input.value.trim() };
+      }).filter(function (c) { return c.label !== ''; });
+      return { label: label.value.trim(), type: typeSel.value, required: required.checked,
+               help: help.value.trim(), unit: unit.value.trim(),
+               min: min.value === '' ? null : Number(min.value),
+               max: max.value === '' ? null : Number(max.value),
+               choiceLabels: rows, active: active.checked };
+    }
   }
 
   /**
