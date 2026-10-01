@@ -21,6 +21,7 @@ window.ABF.views.settings = (function () {
     { key: 'lists', label: 'Lists', icon: 'lots' },
     { key: 'profiles', label: 'Lifetime profiles', icon: 'clock' },
     { key: 'thresholds', label: 'Thresholds', icon: 'settings' },
+    { key: 'look', label: 'Look', icon: 'contrast' },
     { key: 'locations', label: 'Locations', icon: 'dashboard' },
     { key: 'health', label: 'Health', icon: 'alert' },
     { key: 'import', label: 'Import / export', icon: 'download' },
@@ -37,7 +38,7 @@ window.ABF.views.settings = (function () {
     if (!unlocked) return renderLock(main);
 
     var RENDER = { users: renderUsers, lists: renderLists, profiles: renderProfiles,
-      thresholds: renderThresholds, locations: renderLocations,
+      thresholds: renderThresholds, look: renderLook, locations: renderLocations,
       health: renderHealth, 'import': renderImport, audit: renderAudit, admin: renderAdmin };
     var body = ui.el('div', { class: 'tab-body' });
     function show(key) {
@@ -803,6 +804,66 @@ window.ABF.views.settings = (function () {
           });
         } })
     ])));
+  }
+
+  /* ================================================================== *
+   * Look: the office theme
+   * ================================================================== */
+
+  /**
+   * Settings > Look: the theme everyone starts with. Every theme of
+   * js/themes.js is shown as a live sample card; a click sets it as the
+   * office default (audited, no reason prompt - like the film widths).
+   * Each person can still pick their own in the user menu; that is kept
+   * on their PC. Status colours mean the same in every theme.
+   */
+  function renderLook(body) {
+    var TH = window.ABF.themes;
+    var office = store.getSetting('office_theme');
+    var officeKey = TH.byKey(office) ? office : TH.DEFAULT;
+    var mine = null;
+    try { mine = localStorage.getItem('abf.theme.' + store.status().currentUserId); } catch (e) {}
+    if (!TH.byKey(mine)) mine = null;
+
+    body.appendChild(card('Look - the office theme', 'contrast', [], [
+      ui.el('p', { class: 'status-sub', text:
+        'Everyone starts with ' + TH.byKey(officeKey).name + '. Click another card to change it for the whole office. ' +
+        'A personal pick in the user menu (Theme) always wins and is kept on that PC.' }),
+      ui.el('div', { class: 'theme-grid' }, TH.list.map(function (t) {
+        var isOffice = officeKey === t.key;
+        return ui.el('button', { class: 'theme-card' + (isOffice ? ' is-office' : ''), type: 'button',
+          'aria-pressed': isOffice ? 'true' : 'false',
+          title: isOffice ? t.name + ' is the office default' : 'Set ' + t.name + ' as the office default',
+          onclick: function () { pickOfficeTheme(t.key); } }, [
+          ui.el('span', { class: 'theme-swatches', 'aria-hidden': 'true' }, t.swatches.map(function (c) {
+            return ui.el('span', { class: 'theme-swatch', style: { background: c } });
+          })),
+          ui.el('span', { class: 'theme-name' }, [
+            ui.el('b', { text: t.name }),
+            isOffice ? ui.el('span', { class: 'chip ok', text: 'Office' }) : null,
+            mine === t.key ? ui.el('span', { class: 'chip neutral', text: 'Yours' }) : null
+          ]),
+          ui.el('span', { class: 'theme-mood', text: t.mood })
+        ]);
+      })),
+      ui.el('p', { class: 'status-sub', text:
+        'All themes live in one registry, js/themes.js (names, moods, swatches); ' +
+        'their tokens live in css/app.css. A new theme is one entry plus one token block ' +
+        '(tests/contrast.js checks it reads well).' })
+    ]));
+
+    function pickOfficeTheme(key) {
+      if (key === officeKey) return;
+      store.updateSettings({ office_theme: key === TH.DEFAULT ? null : key },
+          'Office theme set in Settings > Look')
+        .then(function () {
+          ui.toast({ kind: 'success', message:
+            'Everyone now starts with ' + TH.byKey(key).name + ' (unless they picked their own).' });
+          window.ABF.app.refreshTheme();
+          window.ABF.app.route();
+        })
+        .catch(function (e) { ui.toastError('Could not save: ' + e.message, e); });
+    }
   }
 
   /* ================================================================== *

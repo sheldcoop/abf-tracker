@@ -16,7 +16,7 @@ window.ABF.app = (function () {
   var store = window.ABF.store;
   var domain = window.ABF.domain;
 
-  var THEMES = ['dark', 'light', 'hc'];
+  function TH() { return window.ABF.themes; }
 
   var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings', 'help'];
   var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's', help: 'h' };
@@ -349,17 +349,25 @@ window.ABF.app = (function () {
 
   function themeKey(userId) { return 'abf.theme.' + (userId || 'default'); }
 
+  /** The office default (Settings > Look); the app default while no file is loaded. */
+  function officeTheme() {
+    try {
+      var v = store.data() ? store.getSetting('office_theme') : null;
+      if (TH().byKey(v)) return v;
+    } catch (e) { /* no file yet, or an old file without the setting */ }
+    return TH().DEFAULT;
+  }
+
   function readTheme(userId) {
     try {
       var v = localStorage.getItem(themeKey(userId));
-      if (THEMES.indexOf(v) !== -1) return v;   // a saved choice always wins
+      if (TH().byKey(v)) return v;   // a saved choice always wins
     } catch (e) { /* private mode */ }
-    return 'dark';                                  // Mission Control default
+    return officeTheme();
   }
 
   function applyTheme(theme) {
-    app.theme = (THEMES.indexOf(theme) === -1) ? 'dark' : theme;
-    document.documentElement.setAttribute('data-theme', app.theme);
+    app.theme = TH().apply(TH().byKey(theme) ? theme : officeTheme());
     ui.rethemeCharts();   // canvas colours don't follow CSS on their own
   }
 
@@ -766,9 +774,11 @@ window.ABF.app = (function () {
     if (!u) return;
     var s = store.status();
     var uid = s.currentUserId;
-    var themeSeg = ui.segmented({ label: 'Theme', value: app.theme, options: [
-      { value: 'dark', label: 'Dark', icon: 'moon' }, { value: 'light', label: 'Light', icon: 'sun' },
-      { value: 'hc', label: 'HC', icon: 'contrast' }], onChange: setTheme });
+    var themeIcons = { dark: 'moon', light: 'sun', hc: 'contrast' };
+    var themeSeg = ui.segmented({ label: 'Theme', value: app.theme, options: TH().list.map(function (t) {
+      return { value: t.key, label: t.name === 'High contrast' ? 'HC' : t.name,
+               icon: themeIcons[t.key] || null };
+    }), onChange: setTheme });
     var motion = ui.toggle({ kind: 'switch', label: 'Reduce motion', checked: !!app.reduceMotion,
                              onChange: function (on) { setReduceMotion(on); } });
     var home = ui.el('select', { class: 'input menu-select', 'aria-label': 'Start page' },
@@ -920,9 +930,15 @@ window.ABF.app = (function () {
     });
   }
 
+  /** Re-apply the effective theme (personal pick, else office default). */
+  function refreshTheme() {
+    applyTheme(readTheme(store.status().currentUserId));
+  }
+
   return {
     boot: boot,
     route: route,
+    refreshTheme: refreshTheme,
     reloadData: reloadData,
     reportSaveFailure: reportSaveFailure,
     paintAlertBanner: paintAlertBanner,

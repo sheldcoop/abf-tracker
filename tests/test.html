@@ -38,6 +38,7 @@
 <div id="summary">running&hellip;</div>
 <div id="out"></div>
 
+<script src="../js/themes.js"></script>
 <script src="../js/domain.js"></script>
 <script src="../js/extra-fields.js"></script>
 <script src="../js/store.js"></script>
@@ -360,6 +361,7 @@
   eq('panel height defaults to 515 mm', seedSetting('pet_panel_height_mm'), 515);
   eq('back mirrored is off by default', seedSetting('pet_back_mirrored'), false);
   eq('Standard is the default profile', seedSetting('default_profile_id'), 'prof_standard');
+  eq('no office theme by default', seedSetting('office_theme'), null);
 
   // Schema guard and file validation.
   throws('a newer schema is refused', function () { S.migrate({ schema_version: 99 }); });

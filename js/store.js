@@ -135,7 +135,8 @@ window.ABF.store = (function () {
     browser_notifications: false,
     film_widths_mm: [488, 484],
     admin_pin_hash: null,
-    last_backup_date: null
+    last_backup_date: null,
+    office_theme: null           // Settings > Look; null = the app default
   };
 
   /** Profile values come from the old tool. Never change them silently. */
@@ -1466,6 +1467,10 @@ window.ABF.store = (function () {
       if (key === 'default_profile_id') {
         var prof = need('lifetime_profiles', next, 'Lifetime profile');
         assert(prof.is_official, 'Only an official profile can be the default');
+      }
+      if (key === 'office_theme') {
+        assert(next === null || (typeof next === 'string' && next.length <= 32),
+          'office_theme must be a theme key or empty');
       }
     });
 
