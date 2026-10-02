@@ -255,6 +255,16 @@ window.ABF.app = (function () {
     paintFooter();
     startTimers();
     route();
+    noticeRecovery();
+  }
+
+  /** Once per session: the data file was torn and came back from the previous copy. */
+  function noticeRecovery() {
+    if (app.recoveryNoted || !store.status().recoveredFromPrev) return;
+    app.recoveryNoted = true;
+    ui.toast({ kind: 'warning',
+      message: 'The data file was damaged and was recovered from the previous copy. ' +
+               'Check the latest entries; the daily copies in backups/ are untouched.' });
   }
 
   /** Icons and labels that never change. */
@@ -770,7 +780,8 @@ window.ABF.app = (function () {
       document.getElementById('conflictBanner').hidden = true;
       paintFooter();
       route();
-      ui.toast({ message: 'Data reloaded.', kind: 'success' });
+      noticeRecovery();
+      if (!store.status().recoveredFromPrev) ui.toast({ message: 'Data reloaded.', kind: 'success' });
     }).catch(function (e) {
       ui.toastError('Could not reload the data file: ' + e.message, e);
     });

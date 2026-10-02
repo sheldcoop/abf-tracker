@@ -16,6 +16,7 @@ window.ABF.store = (function () {
 
   var SCHEMA_VERSION = 2;
   var DATA_FILE = 'abf_data.json';
+  var PREV_FILE = 'abf_data.prev.json';
   var BACKUP_DIR = 'backups';
   var BACKUP_KEEP = 30;
   var IDB_NAME = 'abf-tracker';
@@ -292,18 +293,42 @@ window.ABF.store = (function () {
     return idbGet().then(function (h) { return !!h; });
   }
 
-  function readDataFile() {
-    return state.dirHandle.getFileHandle(DATA_FILE)
+  /** Raw text of a file in the data folder, or null when it is missing. */
+  function readTextFile(name) {
+    return state.dirHandle.getFileHandle(name)
       .then(function (fh) { return fh.getFile(); })
       .then(function (file) { return file.text(); })
-      .then(function (text) {
-        try { return JSON.parse(text); }
-        catch (e) { throw StoreError(DATA_FILE + ' is not valid JSON. It may be damaged - restore a file from ' + BACKUP_DIR + '/.', 'bad_json'); }
-      })
       .catch(function (e) {
         if (e && e.name === 'NotFoundError') return null; // first run
         throw e;
       });
+  }
+
+  function parseDataText(text, name) {
+    try { return JSON.parse(text); }
+    catch (e) {
+      throw StoreError((name || DATA_FILE) + ' is not valid JSON. It may be damaged - restore a file from ' +
+        BACKUP_DIR + '/.', 'bad_json');
+    }
+  }
+
+  function readDataFile() {
+    return readTextFile(DATA_FILE).then(function (text) {
+      return text === null ? null : parseDataText(text, DATA_FILE);
+    });
+  }
+
+  /**
+   * Torn live file? Fall back to the previous copy (pure core, so tests
+   * can drive it without a folder). Returns {raw, recovered}.
+   */
+  function pickRecovery(liveText, prevText) {
+    try { return { raw: parseDataText(liveText, DATA_FILE), recovered: false }; }
+    catch (live) {
+      if (prevText === null || prevText === undefined) throw live;
+      try { return { raw: parseDataText(prevText, PREV_FILE), recovered: true }; }
+      catch (e) { throw live; }   // both torn: report the live file
+    }
   }
 
   /**
@@ -415,13 +440,28 @@ window.ABF.store = (function () {
   }
 
   function load() {
-    return readDataFile().then(function (raw) {
-      if (raw === null) {
+    state.recoveredFromPrev = false;
+    return readTextFile(DATA_FILE).then(function (text) {
+      if (text === null) {
         // First run in an empty folder: write the seed file.
         state.data = seedData();
         state.loadedRevision = 0;
         resetUndo();
         return writeFile(state.data).then(function () { return state.data; });
+      }
+      var raw;
+      try {
+        raw = parseDataText(text, DATA_FILE);
+      } catch (live) {
+        // The live file is torn: fall back to the previous copy, else the error.
+        return readTextFile(PREV_FILE).then(function (prevText) {
+          var pick = pickRecovery(text, prevText);
+          state.data = migrate(validateAndFill(pick.raw));
+          state.loadedRevision = state.data.revision;
+          state.recoveredFromPrev = true;
+          resetUndo();
+          return state.data;
+        });
       }
       state.data = migrate(validateAndFill(raw));
       state.loadedRevision = state.data.revision;
@@ -435,6 +475,15 @@ window.ABF.store = (function () {
       .then(function (fh) { return fh.createWritable(); })
       .then(function (w) {
         return w.write(JSON.stringify(data, null, 2)).then(function () { return w.close(); });
+      });
+  }
+
+  /** Write raw text to a named file in the data folder (the previous-copy park). */
+  function writeTextFile(name, text) {
+    return state.dirHandle.getFileHandle(name, { create: true })
+      .then(function (fh) { return fh.createWritable(); })
+      .then(function (w) {
+        return w.write(text).then(function () { return w.close(); });
       });
   }
 
@@ -543,14 +592,29 @@ window.ABF.store = (function () {
   /**
    * Save the whole file.
    * 1. Re-read it. A higher revision means someone else saved - stop.
-   * 2. Daily backup.
-   * 3. Write with revision + 1.
+   * 2. Park the replaced text as the previous copy (crash-mid-save recovery).
+   * 3. Daily backup.
+   * 4. Write with revision + 1.
+   *
+   * Right after a torn-file recovery the live file is still the torn one,
+   * so there is nothing to check or park: the previous copy already holds
+   * what was loaded. The flag clears on the first successful save.
    */
   var save = function () {
     assert(state.dirHandle, 'No data folder is connected', 'not_connected');
     assert(state.data, 'No data is loaded', 'not_loaded');
 
-    return readDataFile().then(function (onDisk) {
+    if (state.recoveredFromPrev) {
+      return dailyBackup().then(function () {
+        return writeNewRevision();
+      }).then(function (rev) {
+        state.recoveredFromPrev = false;
+        return rev;
+      });
+    }
+
+    return readTextFile(DATA_FILE).then(function (diskText) {
+      var onDisk = diskText === null ? null : parseDataText(diskText, DATA_FILE);
       if (onDisk && isNum(onDisk.revision) && onDisk.revision > state.loadedRevision) {
         state.pendingSave = true;
         throw StoreError(
@@ -560,18 +624,14 @@ window.ABF.store = (function () {
           { saved_by: onDisk.saved_by, saved_ts: onDisk.saved_ts, revision: onDisk.revision }
         );
       }
-      return dailyBackup();
+      // Park the file being replaced first: a crash between the two writes
+      // then still leaves a complete copy. A failed park fails the save.
+      var park = diskText === null
+        ? Promise.resolve()
+        : writeTextFile(PREV_FILE, diskText);
+      return park.then(function () { return dailyBackup(); });
     }).then(function () {
-      state.data.revision = state.loadedRevision + 1;
-      state.data.saved_ts = nowIso();
-      state.data.saved_by = state.currentUserId;
-      state.data.schema_version = SCHEMA_VERSION;
-      return writeFile(state.data);
-    }).then(function () {
-      state.loadedRevision = state.data.revision;
-      state.pendingSave = false;
-      state.lastError = null;
-      return state.data.revision;
+      return writeNewRevision();
     }).catch(function (e) {
       // The change stays in memory so the UI can offer Retry / Download.
       state.pendingSave = true;
@@ -579,6 +639,20 @@ window.ABF.store = (function () {
       throw e;
     });
   };
+
+  /** Stamp revision/saved-by and write the file; resolves the new revision. */
+  function writeNewRevision() {
+    state.data.revision = state.loadedRevision + 1;
+    state.data.saved_ts = nowIso();
+    state.data.saved_by = state.currentUserId;
+    state.data.schema_version = SCHEMA_VERSION;
+    return writeFile(state.data).then(function () {
+      state.loadedRevision = state.data.revision;
+      state.pendingSave = false;
+      state.lastError = null;
+      return state.data.revision;
+    });
+  }
 
   /** Retry a save that failed. The change is still in memory. */
   function retrySave() { return save(); }
@@ -2145,7 +2219,8 @@ window.ABF.store = (function () {
       savedBy: state.data ? state.data.saved_by || null : null,
       pendingSave: state.pendingSave,
       currentUserId: state.currentUserId,
-      lastError: state.lastError
+      lastError: state.lastError,
+      recoveredFromPrev: !!state.recoveredFromPrev
     };
   }
 
@@ -2246,8 +2321,21 @@ window.ABF.store = (function () {
       state.currentUserId = userId;
       state.dirHandle = { _fake: true };
       state.loadedRevision = data.revision || 0;
+      state.recoveredFromPrev = false;
       resetUndo();
-      save = function () { if (onSave) onSave(); return Promise.resolve(state.loadedRevision); };
+      // null keeps the real save (with a fake folder via _test_handle);
+      // anything else (even undefined) stubs it out, as before.
+      if (onSave !== null) {
+        if (!state.saveOriginal) state.saveOriginal = save;
+        save = function () { if (onSave) onSave(); return Promise.resolve(state.loadedRevision); };
+      } else if (state.saveOriginal) {
+        save = state.saveOriginal;
+      }
+    },
+
+    /** Test seam: point the store at a fake folder; the real save runs. */
+    _test_handle: function (handle) {
+      state.dirHandle = handle;
     },
 
     // pure helpers, exposed for tests/test.html
@@ -2267,6 +2355,7 @@ window.ABF.store = (function () {
       seedBuildups: seedBuildups,
       migrate: migrate,
       validateAndFill: validateAndFill,
+      pickRecovery: pickRecovery,
       toIso: toIso
     }
   };

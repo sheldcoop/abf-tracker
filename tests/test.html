@@ -374,6 +374,23 @@
   throws('a file with no revision is refused', function () { S.validateAndFill({ schema_version: 1 }); });
   eq('timestamps are stored as UTC ISO', S.toIso(1789495320000), '2026-09-15T18:02:00.000Z');
 
+  // Torn-write guard: the previous copy. pickRecovery(liveText, prevText).
+  function goodRev(n) {
+    var d = { schema_version: 2, revision: n };
+    window.ABF.store.COLLECTIONS.forEach(function (c) { d[c] = []; });
+    return JSON.stringify(d);
+  }
+  var TORN = '{"schema_version": 2, BROKEN';
+  var picked = S.pickRecovery(TORN, goodRev(7));
+  eq('a torn live file falls back to the previous copy', picked.recovered, true);
+  eq('...which carries its own revision', picked.raw.revision, 7);
+  eq('a good live file wins over the previous copy',
+     S.pickRecovery(goodRev(8), goodRev(7)).recovered, false);
+  eq('a good live file survives a torn previous copy',
+     S.pickRecovery(goodRev(8), TORN).recovered, false);
+  throws('two torn copies report the live file', function () { S.pickRecovery(TORN, TORN); });
+  throws('a torn live file with no previous copy reports it', function () { S.pickRecovery(TORN, null); });
+
   /* ================= 8. lot names and usage (M5) ================= */
   group('Substrate lots and usage runs (spec §3, §8)');
 
