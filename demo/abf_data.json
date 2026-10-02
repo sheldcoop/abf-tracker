@@ -1,0 +1,559 @@
+{
+  "schema_version": 2,
+  "revision": 7,
+  "saved_ts": "2026-10-02T00:47:02.788Z",
+  "saved_by": "usr_prince",
+  "users": [
+    {
+      "id": "usr_prince",
+      "name": "Prince Khurana",
+      "active": true,
+      "is_admin": true
+    }
+  ],
+  "settings": [
+    {
+      "key": "status_warning_pct",
+      "value_json": "25",
+      "version": 1
+    },
+    {
+      "key": "status_critical_pct",
+      "value_json": "10",
+      "version": 1
+    },
+    {
+      "key": "low_length_warning_m",
+      "value_json": "5",
+      "version": 1
+    },
+    {
+      "key": "min_usable_length_m",
+      "value_json": "0",
+      "version": 1
+    },
+    {
+      "key": "m_per_panel",
+      "value_json": "0.5",
+      "version": 1
+    },
+    {
+      "key": "m_per_setup",
+      "value_json": "1",
+      "version": 1
+    },
+    {
+      "key": "pet_target_tb_mm",
+      "value_json": "13",
+      "version": 1
+    },
+    {
+      "key": "pet_target_lr_mm",
+      "value_json": "11",
+      "version": 1
+    },
+    {
+      "key": "pet_default_tol_mm",
+      "value_json": "2",
+      "version": 1
+    },
+    {
+      "key": "pet_derive_lr_from_width",
+      "value_json": "false",
+      "version": 1
+    },
+    {
+      "key": "pet_panel_width_mm",
+      "value_json": "510",
+      "version": 1
+    },
+    {
+      "key": "pet_panel_height_mm",
+      "value_json": "515",
+      "version": 1
+    },
+    {
+      "key": "pet_back_mirrored",
+      "value_json": "false",
+      "version": 1
+    },
+    {
+      "key": "calc_core_id_mm",
+      "value_json": "83.8",
+      "version": 1
+    },
+    {
+      "key": "calc_abf_um",
+      "value_json": "20",
+      "version": 1
+    },
+    {
+      "key": "calc_pet_um",
+      "value_json": "52.33",
+      "version": 1
+    },
+    {
+      "key": "slots_enabled",
+      "value_json": "true",
+      "version": 1
+    },
+    {
+      "key": "max_room_h_per_thaw",
+      "value_json": "24",
+      "version": 1
+    },
+    {
+      "key": "browser_notifications",
+      "value_json": "false",
+      "version": 1
+    },
+    {
+      "key": "film_widths_mm",
+      "value_json": "[488,484]",
+      "version": 1
+    },
+    {
+      "key": "admin_pin_hash",
+      "value_json": "null",
+      "version": 1
+    },
+    {
+      "key": "last_backup_date",
+      "value_json": "\"2026-10-02\"",
+      "version": 2
+    },
+    {
+      "key": "office_theme",
+      "value_json": "null",
+      "version": 1
+    },
+    {
+      "key": "default_profile_id",
+      "value_json": "\"prof_standard\"",
+      "version": 1
+    }
+  ],
+  "lifetime_profiles": [
+    {
+      "id": "prof_standard",
+      "name": "Standard (Arrhenius)",
+      "room_max_h": 168,
+      "fridge_max_h": 2362.8,
+      "freezer_max_h": 21900,
+      "thaw_penalty_room_h": 4,
+      "source": "Engineering Arrhenius model, Ea = 70.6 kJ/mol. Values carried over from the old ABF Live Tracker.",
+      "effective_from_ts": "2026-09-23T00:00:00.000Z",
+      "is_official": true,
+      "superseded_by": null
+    },
+    {
+      "id": "prof_supplier",
+      "name": "Supplier",
+      "room_max_h": 24,
+      "fridge_max_h": 337.5,
+      "freezer_max_h": 4320,
+      "thaw_penalty_room_h": 4,
+      "source": "Supplier datasheet, to be verified. Shown as an engineering estimate only.",
+      "effective_from_ts": "2026-09-23T00:00:00.000Z",
+      "is_official": false,
+      "superseded_by": null
+    }
+  ],
+  "abf_grades": [
+    {
+      "id": "grade_gl114",
+      "name": "GL114",
+      "profile_id": "prof_standard",
+      "abf_thickness_um": 20,
+      "pet_thickness_um": 52.33,
+      "active": true
+    }
+  ],
+  "projects": [
+    {
+      "id": "prj_c4f",
+      "code": "C4F",
+      "name": "Chiplet4Future",
+      "active": true
+    },
+    {
+      "id": "prj_shift",
+      "code": "SHIFT",
+      "name": "Shift",
+      "active": true
+    },
+    {
+      "id": "prj_horus",
+      "code": "HORUS",
+      "name": "Horus",
+      "active": true
+    }
+  ],
+  "buildups": [
+    {
+      "id": "bld_bu01",
+      "code": "BU-01",
+      "active": true
+    },
+    {
+      "id": "bld_bu02",
+      "code": "BU-02",
+      "active": true
+    },
+    {
+      "id": "bld_bu03",
+      "code": "BU-03",
+      "active": true
+    },
+    {
+      "id": "bld_bu04",
+      "code": "BU-04",
+      "active": true
+    },
+    {
+      "id": "bld_bu05",
+      "code": "BU-05",
+      "active": true
+    },
+    {
+      "id": "bld_test",
+      "code": "TEST",
+      "active": true
+    },
+    {
+      "id": "bld_doe",
+      "code": "DOE",
+      "active": true
+    },
+    {
+      "id": "bld_opt",
+      "code": "OPT",
+      "active": true
+    }
+  ],
+  "lot_fields": [
+    {
+      "id": "lfld_muq8toqe_414e",
+      "sort": 1,
+      "version": 1,
+      "label": "Customer",
+      "type": "text",
+      "required": true,
+      "help": "",
+      "unit": "",
+      "min": null,
+      "max": null,
+      "active": true
+    },
+    {
+      "id": "lfld_muq8toqq_2757",
+      "sort": 2,
+      "version": 1,
+      "label": "Shift",
+      "type": "choice",
+      "required": false,
+      "help": "",
+      "unit": "",
+      "min": null,
+      "max": null,
+      "choices": [
+        {
+          "id": "ch_muq8toqq_63e",
+          "label": "Early",
+          "active": true
+        },
+        {
+          "id": "ch_muq8toqq_9091",
+          "label": "Late",
+          "active": true
+        }
+      ],
+      "active": true
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_fridge1",
+      "name": "Fridge 1",
+      "condition": "fridge",
+      "rows": 4,
+      "cols": 4,
+      "active": true
+    }
+  ],
+  "roll_pairs": [
+    {
+      "id": "ABF-260901-01",
+      "grade_id": "grade_gl114",
+      "film_width_mm": 488,
+      "abf_thickness_um": 20,
+      "pet_thickness_um": 52.33,
+      "location_id": null,
+      "slot_no": null,
+      "legacy_single": false,
+      "note": "demo pair",
+      "archived": false,
+      "archive_reason": null,
+      "archived_ts": null,
+      "created_ts": "2026-10-02T00:47:02.787Z",
+      "created_by": "usr_prince",
+      "version": 1
+    }
+  ],
+  "rolls": [
+    {
+      "id": "ABF-260901-01-T",
+      "pair_id": "ABF-260901-01",
+      "position": "T",
+      "supplier_lot_no": "5Y14-707-B02",
+      "initial_length_m": 50,
+      "archived": false,
+      "version": 1
+    },
+    {
+      "id": "ABF-260901-01-B",
+      "pair_id": "ABF-260901-01",
+      "position": "B",
+      "supplier_lot_no": "5Y14-707-B03",
+      "initial_length_m": 50,
+      "archived": false,
+      "version": 1
+    }
+  ],
+  "condition_periods": [
+    {
+      "id": "per_muq8toqr_706c",
+      "roll_id": "ABF-260901-01-T",
+      "condition": "freezer",
+      "start_ts": "2026-09-01T08:00:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "demo pair",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "usr_prince",
+      "version": 1
+    },
+    {
+      "id": "per_muq8toqr_634a",
+      "roll_id": "ABF-260901-01-B",
+      "condition": "freezer",
+      "start_ts": "2026-09-01T08:00:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "demo pair",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "usr_prince",
+      "version": 1
+    }
+  ],
+  "substrate_lots": [
+    {
+      "id": "lot_muq8toqr_a351",
+      "name": "C4F-BU-01-260901-01",
+      "project_id": "prj_c4f",
+      "buildup_id": "bld_bu01",
+      "lot_date": "2026-09-01",
+      "seq_no": 1,
+      "panels_planned": 40,
+      "setups_planned": 4,
+      "panel_size": "510x515",
+      "panel_material": "GL114",
+      "customer_doe_id": "DOE-17",
+      "description": "Demo lot for the smoke run",
+      "pet_tolerance_mm": 2,
+      "legacy_name": false,
+      "archived": false,
+      "extra": {
+        "lfld_muq8toqe_414e": "Demo customer",
+        "lfld_muq8toqq_2757": "ch_muq8toqq_63e"
+      },
+      "created_ts": "2026-10-02T00:47:02.787Z",
+      "created_by": "usr_prince",
+      "version": 1
+    },
+    {
+      "id": "lot_muq8toqr_da02",
+      "name": "C4F-BU-01-260902-01",
+      "project_id": "prj_c4f",
+      "buildup_id": "bld_bu01",
+      "lot_date": "2026-09-02",
+      "seq_no": 1,
+      "panels_planned": 20,
+      "setups_planned": 2,
+      "panel_size": "",
+      "panel_material": "",
+      "customer_doe_id": "",
+      "description": "",
+      "pet_tolerance_mm": 2,
+      "legacy_name": false,
+      "archived": false,
+      "extra": {
+        "lfld_muq8toqe_414e": "Second customer"
+      },
+      "created_ts": "2026-10-02T00:47:02.787Z",
+      "created_by": "usr_prince",
+      "version": 1
+    }
+  ],
+  "usage_runs": [
+    {
+      "id": "run_muq8toqs_5885",
+      "pair_id": "ABF-260901-01",
+      "rolls_affected": "both",
+      "lot_id": "lot_muq8toqr_a351",
+      "panels": 11,
+      "setups": 3,
+      "m_per_panel": 0.5,
+      "m_per_setup": 1,
+      "length_used_m": 8.5,
+      "run_ts": "2026-09-20T08:00:00.000Z",
+      "note": "demo run: 11 panels + 3 setups",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "usr_prince",
+      "version": 1
+    }
+  ],
+  "length_measurements": [],
+  "pet2edge_values": [],
+  "audit_log": [
+    {
+      "id": "aud_muq8toqe_3faa",
+      "ts": "2026-10-02T00:47:02.774Z",
+      "user_id": "usr_prince",
+      "entity": "lot_field",
+      "entity_id": "lfld_muq8toqe_414e",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "Customer",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqq_88c3",
+      "ts": "2026-10-02T00:47:02.786Z",
+      "user_id": "usr_prince",
+      "entity": "lot_field",
+      "entity_id": "lfld_muq8toqq_2757",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "Shift",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_4945",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "substrate_lot",
+      "entity_id": "lot_muq8toqr_a351",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "C4F-BU-01-260901-01",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_1e3",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "substrate_lot",
+      "entity_id": "lot_muq8toqr_da02",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "C4F-BU-01-260902-01",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_1d7c",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "abf_grade",
+      "entity_id": "grade_gl114",
+      "action": "create",
+      "field": "name",
+      "old_value": null,
+      "new_value": "GL114",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_14e6",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "roll_pair",
+      "entity_id": "ABF-260901-01",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "ABF-260901-01",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_5b33",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "roll",
+      "entity_id": "ABF-260901-01-T",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "ABF-260901-01-T",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_2a9a",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "per_muq8toqr_706c",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "freezer",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_f17a",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "roll",
+      "entity_id": "ABF-260901-01-B",
+      "action": "create",
+      "field": null,
+      "old_value": null,
+      "new_value": "ABF-260901-01-B",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqr_9e32",
+      "ts": "2026-10-02T00:47:02.787Z",
+      "user_id": "usr_prince",
+      "entity": "condition_period",
+      "entity_id": "per_muq8toqr_634a",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "freezer",
+      "reason": null
+    },
+    {
+      "id": "aud_muq8toqs_3cad",
+      "ts": "2026-10-02T00:47:02.788Z",
+      "user_id": "usr_prince",
+      "entity": "usage_run",
+      "entity_id": "run_muq8toqs_5885",
+      "action": "create",
+      "field": "length_used_m",
+      "old_value": null,
+      "new_value": 8.5,
+      "reason": null
+    }
+  ],
+  "legacy_id_map": []
+}

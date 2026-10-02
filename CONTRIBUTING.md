@@ -90,10 +90,16 @@ into this table.
 ## 8. Checks before you push
 
 ```
+node tests/smoke.js             the whole node suite in one go: syntax of all
+                                .js files plus fields/identity/themes/icons/
+                                scene/contrast/css/ui-smoke/recovery harnesses
 open tests/test.html            all domain/store/importer tests pass
 node tests/ui-smoke.js chart    every kit component builds and reacts
 node tests/contrast.js          every text token pair passes WCAG AA
 node tests/css-check.js         braces balance, every component's rules present
+node tests/recovery-check.js    torn-write guard: pick matrix, load fallback,
+                                park-before-write save
+node tests/make-demo.js         rebuilds demo/abf_data.json through the store
 preview.html?audit=1            accessibility audit of what is on screen (console
                                 "AUDIT ..." lines): names, labels, ids, landmarks,
                                 rendered-text contrast, focus rings, focus return
