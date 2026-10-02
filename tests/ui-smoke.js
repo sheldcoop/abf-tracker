@@ -81,3 +81,19 @@ console.log('charts built',charts,'destroyed',destroyed);if(errs)process.exitCod
 const ui=win.ABF.ui;const hg=ui.hourglass(50,'ok',{condition:'freezer'});hg.set({condition:'room'});hg.thaw();hg.set({pct:0,status:{status:'blocked',expired:true}});flush();
 console.log('hg class',hg.node.getAttribute('class'),'|',hg.node.getAttribute('aria-label'));
 const t=ui.tabs([{key:'a',label:'A'},{key:'b',label:'B'}],()=>{});flush();console.log('tabs active',t.node.querySelector('.tab-btn.active').textContent);
+// Home doors render with no store: seven links, icon + title + one line, no counts
+vm.runInContext(fs.readFileSync(path.join(ROOT,'js/views/home.js'),'utf8'),ctx,{filename:'views/home.js'});
+const homeMain=doc.createElement('main');
+win.ABF.views.home.render(homeMain);flush();
+const cards=homeMain.querySelectorAll('.home-card');
+console.log('home doors',cards.length);
+if(cards.length!==win.ABF.views.home.doors.length||cards.length!==7)process.exitCode=1;
+for(const c of cards){
+  try{
+    const href=c.getAttribute('href');
+    if(!href||href.slice(0,2)!=='#/')throw new Error('door without a page: '+c.textContent.slice(0,30));
+    if(!c.querySelector('.home-tx'))throw new Error('door without text: '+href);
+    if(/\d+ (active|pair|lot)/.test(c.textContent))throw new Error('door carries counts: '+href);
+  }catch(e){errs++;console.log('ERR home',e.message)}
+}
+if(errs)process.exitCode=1;

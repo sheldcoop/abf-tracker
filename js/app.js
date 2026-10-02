@@ -18,10 +18,11 @@ window.ABF.app = (function () {
 
   function TH() { return window.ABF.themes; }
 
-  var ROUTES = ['dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings', 'help'];
-  var NAV_KEY = { dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e', analytics: 'a', settings: 's', help: 'h' };
+  var ROUTES = ['home', 'dashboard', 'pairs', 'lots', 'pet2edge', 'analytics', 'settings', 'help'];
+  var NAV_KEY = { home: 'o', dashboard: 'd', pairs: 'p', lots: 'l', pet2edge: 'e',
+                  analytics: 'a', settings: 's', help: 'h' };
   var NAV_LABEL = {
-    dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
+    home: 'Home', dashboard: 'Dashboard', pairs: 'Roll Pairs', lots: 'Substrate Lots',
     pet2edge: 'Edge Offset', analytics: 'Analytics', settings: 'Settings', help: 'Help'
   };
 
@@ -230,8 +231,8 @@ window.ABF.app = (function () {
   function homeKey(userId) { return 'abf.home.' + (userId || 'default'); }
 
   function readHome(userId) {
-    try { var v = localStorage.getItem(homeKey(userId)); return ROUTES.indexOf(v) !== -1 ? v : 'dashboard'; }
-    catch (e) { return 'dashboard'; }
+    try { var v = localStorage.getItem(homeKey(userId)); return ROUTES.indexOf(v) !== -1 ? v : 'home'; }
+    catch (e) { return 'home'; }
   }
 
   function openShell() {
@@ -836,7 +837,7 @@ window.ABF.app = (function () {
    * ------------------------------------------------------------------ */
 
   var KEYS = [
-    ['Go to', [['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
+    ['Go to', [['g o', 'Home'], ['g d', 'Dashboard'], ['g p', 'Roll Pairs'], ['g l', 'Substrate Lots'],
                ['g e', 'Edge Offset'], ['g a', 'Analytics'], ['g s', 'Settings'], ['g h', 'Help']]],
     ['Anywhere', [['/', 'Search pairs, lots and Edge Offset'], ['?', 'This list'], ['Ctrl+Z', 'Undo the last change (for 10 s)'], ['[', 'Collapse or expand the side menu'],
                   ['Esc', 'Close a dialog or menu, clear the search']]],
