@@ -253,7 +253,10 @@ window.ABF.app = (function () {
     ui.mount(document.getElementById('brandMark'), ui.icon('logo', 20));
     ui.mount(document.getElementById('searchIcon'), ui.icon('search', 16));
     ui.mount(document.getElementById('keysBtn'), ui.icon('keyboard', 18));
-    ui.mount(document.getElementById('signOutBtn'), ui.icon('log-out', 18));
+    if (document.getElementById('signOutBtn')) {
+      ui.mount(document.getElementById('signOutBtn'), ui.icon('log-out', 18));
+    }
+    paintThemeBtn();
     ui.mount(document.getElementById('helpBtn'), ui.icon('help', 18));
     ui.mount(document.getElementById('userCaret'), ui.icon('chevron_down', 14));
 
@@ -425,6 +428,25 @@ window.ABF.app = (function () {
     applyTheme(next);
     var s = store.status();
     try { localStorage.setItem(themeKey(s.currentUserId), next); } catch (e) { /* private mode */ }
+    paintThemeBtn();
+  }
+
+  /** Topbar theme button: preview the next theme with its own icon. */
+  function paintThemeBtn() {
+    var btn = document.getElementById('themeBtn');
+    if (!btn) return;
+    var list = TH().list;
+    var next = list[(list.map(function (t) { return t.key; }).indexOf(app.theme) + 1) % list.length];
+    var icons = { dark: 'moon', light: 'sun', hc: 'contrast' };
+    ui.mount(btn, ui.icon(icons[next.key] || 'contrast', 18));
+    btn.title = 'Next theme: ' + next.name;
+    btn.setAttribute('aria-label', 'Next theme: ' + next.name);
+  }
+
+  function nextTheme() {
+    var list = TH().list;
+    var keys = list.map(function (t) { return t.key; });
+    setTheme(keys[(keys.indexOf(app.theme) + 1) % keys.length]);
   }
 
   /* ------------------------------------------------------------------ *
@@ -865,6 +887,7 @@ window.ABF.app = (function () {
     'set-user': function (el2) { setUser(el2.dataset.userId); },
     'sign-out': signOut,
     'welcome-go': welcomeGo,
+    'theme-next': nextTheme,
     'pick-user': showUserPicker,
     'user-menu': openUserMenu,
     'show-keys': showKeys,
