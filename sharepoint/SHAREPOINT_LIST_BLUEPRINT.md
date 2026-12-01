@@ -96,6 +96,10 @@ Indexes: `app_id`, `code`, `active`.
 Indexes: `app_id`, `code`, `active`.
 
 ### 7) ABF_Locations
+
+> Storage slots (fridge map) are not used in the Power Apps version. The list and the pair's
+> `slot_no` / `location_id` columns stay, so data from the HTML app loads unchanged.
+
 - `app_id` (Text, required)
 - `name` (Text, required)
 - `condition` (Choice: freezer/fridge/room)

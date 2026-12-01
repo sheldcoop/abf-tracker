@@ -1,7 +1,7 @@
 /**
  * Settings, ported from legacy js/views/settings.js with the agreed changes:
  *  - no PIN: admins are users with "Administrator" ticked, matched to the Microsoft sign-in by email;
- *  - Users tab with email; no folder backups (SharePoint keeps version history) - a JSON download instead.
+ *  - Users tab with email; no folder backups - a JSON download instead, and in JSON mode the last 10 saves.
  * Every write goes through the legacy store rules.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -475,7 +475,7 @@ function ImportTab({ data, setOpen, close }: Ctx) {
     </Card>
 
     <Card title="Download a copy of all data">
-      <p className="hint">The whole dataset as one JSON file, the same format the HTML app used. SharePoint keeps its own version history of every list item.</p>
+      <p className="hint">The whole dataset as one JSON file, the same format the HTML app used. Keep one before big changes; with sharepoint-json the last 10 saves are also kept (Admin tab).</p>
       <button type="button" className="btn" onClick={() => {
         download(JSON.stringify(data, null, 2), `abf_data_${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date())}.json`, "application/json");
         toast("success", "Copy downloaded.");

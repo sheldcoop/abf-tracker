@@ -36,6 +36,11 @@ const GO_KEYS: Record<string, ShellView> = { o: "home", d: "dashboard", p: "roll
 const readLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const writeLS = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
+const motionKey = (email: string) => `abf.motion.${email.toLowerCase()}`;
+function applyMotion(reduce: boolean) {
+  if (reduce) document.documentElement.setAttribute("data-motion", "reduce"); else document.documentElement.removeAttribute("data-motion");
+}
+
 /** Each person's start page, kept on this PC (legacy "abf.home.<user>"). Default: Home. */
 const startKey = (email: string) => `abf.home.${email.toLowerCase()}`;
 function startPage(email: string): ShellView {
@@ -94,6 +99,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   // the live clock in the status strip, and a repaint each second so countdowns and counts stay current
   useEffect(() => { const t = window.setInterval(() => setClock(clockText()), 1000); return () => window.clearInterval(t); }, []);
   useEffect(() => { applyTheme(theme); }, [theme]);
+  // Reduce motion (per person, kept on this PC; the OS setting is honoured by the CSS on its own)
+  useEffect(() => { applyMotion(readLS(motionKey(currentUser.email)) === "reduce"); }, [currentUser.email]);
   useEffect(() => {
     if (saveState !== "saved") return;
     const t = window.setTimeout(() => setSaveState("idle"), 2000);
@@ -244,6 +251,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
     const roll = ui.filmRoll({ position: initials(currentUser.name).slice(0, 1), remaining_m: 1, initial_m: 1, size: "sm" });
     ui.menu(anchor, [
       { node: [ui.el("span", { text: "Theme" }), seg.node] },
+      { node: ui.toggle({ kind: "switch", label: "Reduce motion", checked: document.documentElement.getAttribute("data-motion") === "reduce",
+        onChange: (on: boolean) => { applyMotion(on); writeLS(motionKey(currentUser.email), on ? "reduce" : "full"); } }).node },
       { node: [ui.el("span", { text: "Start page" }), home] },
       { sep: true },
       { label: "Keyboard shortcuts", icon: "keyboard", aside: "?", onClick: showKeys },

@@ -1,4 +1,4 @@
-/** Theme registry, ported from legacy js/themes.js. Colour tokens live in styles/tokens.css. */
+/** Theme registry, ported from legacy js/themes.js. Colour tokens live in styles/app.css (the original stylesheet). */
 export interface Theme { key: string; name: string; scheme: "dark" | "light"; group: string; mood: string; swatches: string[] }
 
 export const DEFAULT_THEME = "dark";

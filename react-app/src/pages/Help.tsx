@@ -48,7 +48,7 @@ const GUIDES: Guide[] = [
     steps: ["Within 10 seconds: Undo in the top bar, or Ctrl+Z.", "Later: correct or void the entry itself (Correct period, Void on a run). A reason is required.",
       "Every change, correction and undo is in Settings > Audit log: who, when, what and why."] },
   { id: "backup", title: "History and copies",
-    steps: ["SharePoint keeps a version history of every list item, so an earlier value can always be looked up.", "Settings > Import / export > Download JSON saves a copy of all data.",
+    steps: ["Every change is in Settings > Audit log, with who, when and why.", "With the single-document storage (sharepoint-json) the last 10 saves are kept: Settings > Admin > Earlier versions can put one back.", "Settings > Import / export > Download JSON saves a copy of all data.",
       "For Excel: Settings > Import / export > Export (CSV)."], link: ["Open Settings", "settings"] },
   { id: "admin", title: "Admin: users, lists, thresholds", intro: "Settings is for administrators: users ticked Administrator, matched to their Microsoft sign-in by email.",
     steps: ["Users: add people with their Microsoft email; tick Administrator for those who manage settings.", "Lists: grades, film widths, projects, build-ups, lot fields. Edit to rename or hide (untick Active).",
