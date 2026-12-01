@@ -1,0 +1,237 @@
+[
+ {
+  "title": "ABF_Users",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='active' StaticName='active' DisplayName='active' Required='TRUE' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='is_admin' StaticName='is_admin' DisplayName='is_admin' Required='TRUE' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='email' StaticName='email' DisplayName='email' Type='Text' MaxLength='255' Indexed='TRUE' />"
+  ]
+ },
+ {
+  "title": "ABF_Settings",
+  "fields": [
+   "<Field Name='setting_key' StaticName='setting_key' DisplayName='setting_key' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='value_json' StaticName='value_json' DisplayName='value_json' Required='TRUE' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+  ]
+ },
+ {
+  "title": "ABF_LifetimeProfiles",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='room_max_h' StaticName='room_max_h' DisplayName='room_max_h' Type='Number' />",
+   "<Field Name='fridge_max_h' StaticName='fridge_max_h' DisplayName='fridge_max_h' Type='Number' />",
+   "<Field Name='freezer_max_h' StaticName='freezer_max_h' DisplayName='freezer_max_h' Type='Number' />",
+   "<Field Name='thaw_penalty_room_h' StaticName='thaw_penalty_room_h' DisplayName='thaw_penalty_room_h' Type='Number' />",
+   "<Field Name='source' StaticName='source' DisplayName='source' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='effective_from_ts' StaticName='effective_from_ts' DisplayName='effective_from_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='is_official' StaticName='is_official' DisplayName='is_official' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='superseded_by' StaticName='superseded_by' DisplayName='superseded_by' Type='Text' MaxLength='255' />"
+  ]
+ },
+ {
+  "title": "ABF_Grades",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='profile_id' StaticName='profile_id' DisplayName='profile_id' Type='Text' MaxLength='255' />",
+   "<Field Name='abf_thickness_um' StaticName='abf_thickness_um' DisplayName='abf_thickness_um' Type='Number' />",
+   "<Field Name='pet_thickness_um' StaticName='pet_thickness_um' DisplayName='pet_thickness_um' Type='Number' />",
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+  ]
+ },
+ {
+  "title": "ABF_Projects",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='code' StaticName='code' DisplayName='code' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+  ]
+ },
+ {
+  "title": "ABF_Buildups",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='code' StaticName='code' DisplayName='code' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+  ]
+ },
+ {
+  "title": "ABF_Locations",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='condition' StaticName='condition' DisplayName='condition' Type='Choice'><CHOICES><CHOICE>freezer</CHOICE><CHOICE>fridge</CHOICE><CHOICE>room</CHOICE></CHOICES></Field>",
+   "<Field Name='rows' StaticName='rows' DisplayName='rows' Type='Number' Decimals='0' />",
+   "<Field Name='cols' StaticName='cols' DisplayName='cols' Type='Number' Decimals='0' />",
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+  ]
+ },
+ {
+  "title": "ABF_RollPairs",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='grade_id' StaticName='grade_id' DisplayName='grade_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='film_width_mm' StaticName='film_width_mm' DisplayName='film_width_mm' Type='Number' />",
+   "<Field Name='abf_thickness_um' StaticName='abf_thickness_um' DisplayName='abf_thickness_um' Type='Number' />",
+   "<Field Name='pet_thickness_um' StaticName='pet_thickness_um' DisplayName='pet_thickness_um' Type='Number' />",
+   "<Field Name='archived' StaticName='archived' DisplayName='archived' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='location_id' StaticName='location_id' DisplayName='location_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='slot_no' StaticName='slot_no' DisplayName='slot_no' Type='Number' Decimals='0' />",
+   "<Field Name='legacy_single' StaticName='legacy_single' DisplayName='legacy_single' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='note' StaticName='note' DisplayName='note' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='archive_reason' StaticName='archive_reason' DisplayName='archive_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='archived_ts' StaticName='archived_ts' DisplayName='archived_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_ts' StaticName='created_ts' DisplayName='created_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />"
+  ]
+ },
+ {
+  "title": "ABF_Rolls",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='pair_id' StaticName='pair_id' DisplayName='pair_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='position' StaticName='position' DisplayName='position' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE></CHOICES></Field>",
+   "<Field Name='supplier_lot_no' StaticName='supplier_lot_no' DisplayName='supplier_lot_no' Type='Text' MaxLength='255' />",
+   "<Field Name='initial_length_m' StaticName='initial_length_m' DisplayName='initial_length_m' Type='Number' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='archived' StaticName='archived' DisplayName='archived' Type='Boolean'><Default>0</Default></Field>"
+  ]
+ },
+ {
+  "title": "ABF_ConditionPeriods",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='roll_id' StaticName='roll_id' DisplayName='roll_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='condition' StaticName='condition' DisplayName='condition' Type='Choice'><CHOICES><CHOICE>freezer</CHOICE><CHOICE>fridge</CHOICE><CHOICE>room</CHOICE></CHOICES></Field>",
+   "<Field Name='start_ts' StaticName='start_ts' DisplayName='start_ts' Required='TRUE' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='end_ts' StaticName='end_ts' DisplayName='end_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='thaw_penalty' StaticName='thaw_penalty' DisplayName='thaw_penalty' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='note' StaticName='note' DisplayName='note' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",
+   "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />"
+  ]
+ },
+ {
+  "title": "ABF_SubstrateLots",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='project_id' StaticName='project_id' DisplayName='project_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='buildup_id' StaticName='buildup_id' DisplayName='buildup_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='lot_date' StaticName='lot_date' DisplayName='lot_date' Type='DateTime' Format='DateOnly' Indexed='TRUE' />",
+   "<Field Name='seq_no' StaticName='seq_no' DisplayName='seq_no' Type='Number' Decimals='0' />",
+   "<Field Name='panels_planned' StaticName='panels_planned' DisplayName='panels_planned' Type='Number' Decimals='0' />",
+   "<Field Name='setups_planned' StaticName='setups_planned' DisplayName='setups_planned' Type='Number' Decimals='0' />",
+   "<Field Name='panel_size_json' StaticName='panel_size_json' DisplayName='panel_size_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='panel_material' StaticName='panel_material' DisplayName='panel_material' Type='Text' MaxLength='255' />",
+   "<Field Name='customer_doe_id' StaticName='customer_doe_id' DisplayName='customer_doe_id' Type='Text' MaxLength='255' />",
+   "<Field Name='description' StaticName='description' DisplayName='description' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='pet_tolerance_mm' StaticName='pet_tolerance_mm' DisplayName='pet_tolerance_mm' Type='Number' />",
+   "<Field Name='legacy_name' StaticName='legacy_name' DisplayName='legacy_name' Type='Text' MaxLength='255' />",
+   "<Field Name='archived' StaticName='archived' DisplayName='archived' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='created_ts' StaticName='created_ts' DisplayName='created_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='extra_json' StaticName='extra_json' DisplayName='extra_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
+  "title": "ABF_UsageRuns",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='pair_id' StaticName='pair_id' DisplayName='pair_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='rolls_affected_json' StaticName='rolls_affected_json' DisplayName='rolls_affected_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='lot_id' StaticName='lot_id' DisplayName='lot_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='panels' StaticName='panels' DisplayName='panels' Type='Number' Decimals='0' />",
+   "<Field Name='setups' StaticName='setups' DisplayName='setups' Type='Number' Decimals='0' />",
+   "<Field Name='m_per_panel' StaticName='m_per_panel' DisplayName='m_per_panel' Type='Number' />",
+   "<Field Name='m_per_setup' StaticName='m_per_setup' DisplayName='m_per_setup' Type='Number' />",
+   "<Field Name='length_used_m' StaticName='length_used_m' DisplayName='length_used_m' Type='Number' />",
+   "<Field Name='run_ts' StaticName='run_ts' DisplayName='run_ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='note' StaticName='note' DisplayName='note' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",
+   "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+  ]
+ },
+ {
+  "title": "ABF_LengthMeasurements",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='roll_id' StaticName='roll_id' DisplayName='roll_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='method' StaticName='method' DisplayName='method' Type='Text' MaxLength='255' />",
+   "<Field Name='core_id_mm' StaticName='core_id_mm' DisplayName='core_id_mm' Type='Number' />",
+   "<Field Name='outer_d_mm' StaticName='outer_d_mm' DisplayName='outer_d_mm' Type='Number' />",
+   "<Field Name='abf_thickness_um' StaticName='abf_thickness_um' DisplayName='abf_thickness_um' Type='Number' />",
+   "<Field Name='pet_thickness_um' StaticName='pet_thickness_um' DisplayName='pet_thickness_um' Type='Number' />",
+   "<Field Name='computed_length_m' StaticName='computed_length_m' DisplayName='computed_length_m' Type='Number' />",
+   "<Field Name='measured_ts' StaticName='measured_ts' DisplayName='measured_ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='note' StaticName='note' DisplayName='note' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+  ]
+ },
+ {
+  "title": "ABF_Pet2EdgeValues",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='lot_id' StaticName='lot_id' DisplayName='lot_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='stage' StaticName='stage' DisplayName='stage' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>dummy</CHOICE><CHOICE>lot_output</CHOICE></CHOICES></Field>",
+   "<Field Name='side' StaticName='side' DisplayName='side' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>front</CHOICE><CHOICE>back</CHOICE></CHOICES></Field>",
+   "<Field Name='corner' StaticName='corner' DisplayName='corner' Type='Choice'><CHOICES><CHOICE>TL</CHOICE><CHOICE>TR</CHOICE><CHOICE>BR</CHOICE><CHOICE>BL</CHOICE></CHOICES></Field>",
+   "<Field Name='edge' StaticName='edge' DisplayName='edge' Type='Choice'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE><CHOICE>L</CHOICE><CHOICE>R</CHOICE></CHOICES></Field>",
+   "<Field Name='value_mm' StaticName='value_mm' DisplayName='value_mm' Type='Number' />",
+   "<Field Name='ts' StaticName='ts' DisplayName='ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",
+   "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+  ]
+ },
+ {
+  "title": "ABF_AuditLog",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='ts' StaticName='ts' DisplayName='ts' Required='TRUE' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='user_id' StaticName='user_id' DisplayName='user_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='entity' StaticName='entity' DisplayName='entity' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='entity_id' StaticName='entity_id' DisplayName='entity_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='action' StaticName='action' DisplayName='action' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='field_name' StaticName='field_name' DisplayName='field_name' Type='Text' MaxLength='255' />",
+   "<Field Name='old_value_json' StaticName='old_value_json' DisplayName='old_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='new_value_json' StaticName='new_value_json' DisplayName='new_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='reason' StaticName='reason' DisplayName='reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
+  "title": "ABF_LegacyIdMap",
+  "fields": [
+   "<Field Name='old_id' StaticName='old_id' DisplayName='old_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='new_entity' StaticName='new_entity' DisplayName='new_entity' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='new_id' StaticName='new_id' DisplayName='new_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />"
+  ]
+ },
+ {
+  "title": "ABF_SystemState",
+  "fields": [
+   "<Field Name='state_key' StaticName='state_key' DisplayName='state_key' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='state_value_json' StaticName='state_value_json' DisplayName='state_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='updated_ts' StaticName='updated_ts' DisplayName='updated_ts' Type='DateTime' Format='DateTime' />"
+  ]
+ }
+]

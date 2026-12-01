@@ -39,8 +39,9 @@ Below, `Text` means Single line of text unless noted.
 - `name` (Text, required)
 - `active` (Yes/No, required)
 - `is_admin` (Yes/No, required)
+- `email` (Text; matches the Microsoft sign-in)
 
-Indexes: `app_id`, `active`.
+Indexes: `app_id`, `active`, `email`.
 
 ### 2) ABF_Settings
 - `setting_key` (Text, required)
@@ -163,6 +164,7 @@ Indexes: `app_id`, `roll_id`, `start_ts`, `voided`.
 - `created_ts` (Date/Time)
 - `created_by` (Text)
 - `version` (Number, integer)
+- `extra_json` (Multiple lines text; admin-defined extra fields)
 
 Indexes: `app_id`, `name`, `project_id`, `buildup_id`, `lot_date`, `archived`.
 
