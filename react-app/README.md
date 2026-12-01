@@ -4,7 +4,7 @@ This folder contains the React + TypeScript migration target for ABF Tracker.
 
 ## Scope in this stage
 
-- React + TypeScript + Vite app scaffold
+- React + TypeScript app, bundled with webpack (the build Power Apps uploads)
 - Webpack fallback config retained
 - Runtime backend selection (`local` / `sharepoint` / `dataverse`)
 - Repository boundaries:
@@ -25,10 +25,9 @@ the behavior reference during migration.
 
 ## Scripts
 
-- `npm run dev:vite` - Vite dev server
-- `npm run build:vite` - TypeScript + Vite production build
-- `npm run dev:webpack` - Webpack dev server fallback
-- `npm run build:webpack` - TypeScript + Webpack production build
+- `npm run dev` - local dev server on http://127.0.0.1:5174 (test data from `public/abf_data.seed.json`)
+- `npm run build` - type check + production build into `dist-webpack/` (what `pac code push` uploads)
+- `npm test` - domain/service tests plus shell/rule tests
 - `npm test` - Node tests
 
 ## Runtime configuration
@@ -36,7 +35,7 @@ the behavior reference during migration.
 Use `.env` (see `.env.example`) with:
 
 - `VITE_DATA_BACKEND=local|sharepoint|dataverse`
-- `VITE_ADMIN_AUTH_BACKEND=local-pin|entra-id`
+- `VITE_DEV_USER_NAME` / `VITE_DEV_USER_EMAIL` - stand-in user for local runs. Inside Power Apps the Microsoft sign-in is used instead; admins are users with `is_admin` in the Users list, matched by email.
 - SharePoint list names and site URL
 - Dataverse environment URL/API version placeholders
 
@@ -45,3 +44,16 @@ Use `.env` (see `.env.example`) with:
 - No production secrets/tokens are stored in this app.
 - SharePoint and Dataverse adapters are explicit boundaries; authenticated
   connector wiring is required before production use.
+
+## Switching environment
+
+All environment-specific values live in two files:
+
+1. `.env` (copy from `.env.example`): data backend, SharePoint site URL, list names.
+2. `power.config.json`: Power Platform environment and connections. Do not edit by hand; run:
+   ```
+   pac auth create --environment <environment-id>
+   pac code init --environment <environment-id>
+   pac code add-data-source -a sharepointonline -t <list name> -d <site url>   # once per list
+   npm run build && pac code push
+   ```

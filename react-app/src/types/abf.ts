@@ -5,6 +5,7 @@ export interface AbfUser {
   name: string;
   active: boolean;
   is_admin: boolean;
+  email?: string;
 }
 
 export interface AbfSettingRow {

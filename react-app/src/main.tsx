@@ -3,18 +3,16 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { loadAppConfig } from "./config/app-config";
 import { createDataService } from "./services/service-factory";
-import { createAdminAuthService } from "./services/admin-auth-service";
+import { loadCurrentUser } from "./identity/current-user";
 import "./styles/app.css";
 
 const config = loadAppConfig();
+const root = createRoot(document.getElementById("root")!);
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App
-      appName={config.appName}
-      dataService={createDataService(config)}
-      adminAuthService={createAdminAuthService(config.adminAuthBackend)}
-    />
-  </StrictMode>,
-);
-
+void loadCurrentUser().then((currentUser) => {
+  root.render(
+    <StrictMode>
+      <App appName={config.appName} dataService={createDataService(config)} currentUser={currentUser} />
+    </StrictMode>,
+  );
+});

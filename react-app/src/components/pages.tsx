@@ -7,8 +7,6 @@ import type { SnapshotCounts } from "../domain/abf-domain";
 import { analyticsSnapshot, pairInsights } from "../domain/insights";
 import { lotDetailRows, pairDetailRows, rollPositionLabel } from "../domain/detail-view";
 import { shellHash } from "../shell";
-import { ABF_PA_TestService } from "../generated/services/ABF_PA_TestService";
-import type { ABF_PA_TestRead } from "../generated/models/ABF_PA_TestModel";
 
 export type WorkflowAction = "create-pair" | "edit-pair" | "move-pair" | "archive-pair" | "restore-pair" | "create-lot" | "edit-lot" | "archive-lot" | "restore-lot" | "usage" | "measurement" | "pet2edge" | "void" | "void-pair" | "void-lot" | "edit-period" | "void-period";
 export interface Pet2EdgeDraft {
@@ -51,86 +49,9 @@ export function DashboardPage({ data, counts }: PageProps) {
       <section className="panel"><div className="panel-heading"><div><h3>Floor-life and storage</h3><p className="muted">Live condition periods and pair lifecycle from the typed snapshot.</p></div></div><div className="overview-list"><div><span>Open condition periods</span><strong>{data.condition_periods.filter((p) => !p.end_ts && !p.voided).length}</strong></div><div><span>Archived pairs</span><strong>{archivedPairs}</strong></div><div><span>Expired / blocked</span><strong>{activeInsights.filter((item) => item.expired || item.status === "blocked").length}</strong></div><div><span>Usage runs</span><strong>{counts.usageRuns}</strong></div></div></section>
     </div>
     <section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p className="muted">Latest saved audit events from the repository.</p></div></div>{data.audit_log.length ? <div className="activity-list">{data.audit_log.slice(-6).reverse().map((entry) => <div className="activity-row" key={entry.id}><span className="activity-dot" /><div><strong>{entry.action}</strong><span>{entry.entity} {entry.entity_id ?? ""}</span></div><time>{String(entry.ts)}</time></div>)}</div> : <EmptyState title="No activity yet">Mutations will appear here after the first workflow action.</EmptyState>}</section>
-    <SharePointConnectionTestPanel />
   </main>;
 }
 
-function SharePointConnectionTestPanel() {
-  const [rows, setRows] = useState<ABF_PA_TestRead[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
-  const loadRows = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await ABF_PA_TestService.getAll({ top: 20 });
-      setRows(result.data ?? []);
-      setLoaded(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "SharePoint read failed.");
-      setRows([]);
-      setLoaded(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadRows();
-  }, []);
-
-  return (
-    <section className="panel">
-      <div className="panel-heading">
-        <div>
-          <h3>SharePoint Connection Test</h3>
-          <p className="muted">Temporary read-only verification against ABF_PA_Test list.</p>
-        </div>
-        <button type="button" className="secondary" onClick={() => void loadRows()} disabled={loading}>Refresh</button>
-      </div>
-      {loading ? <p className="small">Loading SharePoint test records…</p> : null}
-      {!loading && error ? <p className="error" role="alert">Error: {error}</p> : null}
-      {!loading && !error && loaded ? <p className="success" role="status">Success: loaded {rows.length} record(s).</p> : null}
-      {!loading && !error && loaded ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>AppId</th>
-                <th>Status</th>
-                <th>Quantity</th>
-                <th>EventDate</th>
-                <th>IsActive</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={String(row.ID ?? `${row.Title}-${row.AppId}`)}>
-                  <td>{row.Title}</td>
-                  <td>{row.AppId}</td>
-                  <td>{row.Status?.Value ?? "—"}</td>
-                  <td>{row.Quantity ?? "—"}</td>
-                  <td>{row.EventDate ?? "—"}</td>
-                  <td>{row.IsActive ? "Yes" : "No"}</td>
-                  <td>{row.Notes ?? "—"}</td>
-                </tr>
-              ))}
-              {!rows.length ? (
-                <tr>
-                  <td colSpan={7}>No records returned.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
-  );
-}
 
 export function RollPairsPage({ data, onAction, selectedId, statusFilter }: PageProps) {
   const selectedPair = selectedId ? data.roll_pairs.find((pair) => pair.id === selectedId) : undefined;

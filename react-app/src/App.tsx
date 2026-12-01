@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AbfData } from "./types/abf";
 import type { AbfDataService } from "./services/abf-service";
-import type { AdminAuthService } from "./services/admin-auth-service";
+import { actorIdFor, isAdmin, type CurrentUser } from "./identity/current-user";
 import type { MutationOptions } from "./services/abf-mutation-service";
 import type { AbfCondition } from "./services/roll-pair-workflow-service";
 import { snapshotCounts } from "./domain/abf-domain";
@@ -34,15 +34,13 @@ const views: Array<{ key: ViewKey; label: string }> = [
 interface AppProps {
   appName: string;
   dataService: AbfDataService;
-  adminAuthService: AdminAuthService;
+  currentUser: CurrentUser;
 }
 
-export function App({ appName, dataService, adminAuthService }: AppProps) {
+export function App({ appName, dataService, currentUser }: AppProps) {
   const [data, setData] = useState<AbfData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const [adminUnlocked, setAdminUnlocked] = useState(adminAuthService.isUnlocked());
-  const [pin, setPin] = useState("");
   const [activeView, setActiveView] = useState<ViewKey>("dashboard");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
@@ -56,7 +54,6 @@ export function App({ appName, dataService, adminAuthService }: AppProps) {
   const [workflowId, setWorkflowId] = useState<string | undefined>();
   const [workflowPet2EdgeDraft, setWorkflowPet2EdgeDraft] = useState<Pet2EdgeDraft | undefined>();
   const [workflowReason, setWorkflowReason] = useState<string | undefined>();
-  const [actorId, setActorId] = useState("system_operator");
   const [backendState, setBackendState] = useState<"loading" | "ready" | "error">("loading");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "conflict" | "error">("idle");
 
@@ -120,25 +117,8 @@ export function App({ appName, dataService, adminAuthService }: AppProps) {
 
   const counts = useMemo(() => (data ? snapshotCounts(data) : null), [data]);
 
-  async function unlockAdmin() {
-    try {
-      const ok = await adminAuthService.unlock(pin);
-      if (!ok) {
-        setError("Wrong admin PIN.");
-        return;
-      }
-      setAdminUnlocked(true);
-      setPin("");
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not unlock admin.");
-    }
-  }
-
-  function lockAdmin() {
-    adminAuthService.lock();
-    setAdminUnlocked(false);
-  }
+  const adminUnlocked = isAdmin(currentUser, data);
+  const actorId = actorIdFor(currentUser, data);
 
   function focusWorkflow(action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) {
     setWorkflowFocus(action);
@@ -160,7 +140,7 @@ export function App({ appName, dataService, adminAuthService }: AppProps) {
     <div className={`abf-app ${navCollapsed ? "nav-collapsed" : ""}`}>
       <header className="abf-header topbar">
         <div className="brand"><span className="brand-mark">ABF</span><div><p className="eyebrow">Mission control · v2</p><h1>{appName}</h1></div></div>
-        <div className="abf-badges"><span className={`save-led backend-${backendState} save-${saveState}`}><i /> Backend {backendState} · Save {saveState}</span><span className="badge">Backend: {dataService.backend}</span><label className="actor-picker">Actor<select aria-label="Active actor" value={actorId} onChange={(event) => setActorId(event.target.value)}><option value="system_operator">System Operator</option>{data?.users.filter((user) => user.active).map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label></div>
+        <div className="abf-badges"><span className={`save-led backend-${backendState} save-${saveState}`}><i /> Backend {backendState} · Save {saveState}</span><span className="badge">Backend: {dataService.backend}</span><span className="badge actor-badge" title={currentUser.email}>Signed in: {currentUser.name}{currentUser.source === "local" ? " (local)" : ""}{adminUnlocked ? " · Admin" : ""}</span></div>
       </header>
 
       <div className="global-tools"><div className="global-search-wrap"><input id="global-search" aria-label="Search pairs, lots, suppliers and PET2EDGE" placeholder="Search pairs, lots, suppliers…" value={search} onFocus={() => setSearchOpen(true)} onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }} /><kbd>/</kbd>{searchOpen && search.trim() ? <div className="search-results" role="listbox">{results.length ? results.map((result) => <button key={`${result.kind}-${result.id}-${result.label}`} type="button" onClick={() => navigate(result.view, result.id)}><b>{result.kind}</b><span>{result.label}</span><small>{result.sub}</small></button>) : <span className="small">No matching records</span>}</div> : null}</div><button type="button" className="secondary" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">{theme === "dark" ? "☀ Light" : "☾ Dark"}</button><button type="button" className="secondary" onClick={() => setNavCollapsed((value) => !value)} aria-label="Collapse navigation">[</button></div>
@@ -191,39 +171,6 @@ export function App({ appName, dataService, adminAuthService }: AppProps) {
         </>
       ) : null}
 
-      {activeView === "settings" ? <section className="card admin-card">
-        <div className="section-heading">
-          <div>
-            <h2>Administration</h2>
-            <p className="small">Administrative actions remain session-scoped and are not required for normal use.</p>
-          </div>
-          <span className="badge">{adminAuthService.backend}</span>
-        </div>
-        {!adminUnlocked ? (
-          <div className="admin-lock">
-            <input
-              type="password"
-              value={pin}
-              placeholder="Admin PIN"
-              aria-label="Admin PIN"
-              onChange={(e) => setPin(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void unlockAdmin();
-              }}
-            />
-            <button type="button" onClick={() => void unlockAdmin()}>
-              Unlock
-            </button>
-          </div>
-        ) : (
-          <div className="admin-unlocked">
-            <p>Admin is unlocked for this browser session only.</p>
-            <button type="button" onClick={lockAdmin}>
-              Lock
-            </button>
-          </div>
-        )}
-      </section> : null}
     </div>
   );
 }

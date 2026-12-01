@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "revision": 55,
-  "saved_ts": "2026-10-09T11:54:06.927Z",
-  "saved_by": "usr_prince",
+  "revision": 57,
+  "saved_ts": "2026-12-01T14:05:21.168Z",
+  "saved_by": "actor_system",
   "users": [
     {
       "id": "usr_prince",
@@ -115,8 +115,8 @@
     },
     {
       "key": "last_backup_date",
-      "value_json": "\"2026-10-09\"",
-      "version": 9
+      "value_json": "\"2026-12-01\"",
+      "version": 10
     },
     {
       "key": "default_profile_id",
@@ -2567,14 +2567,14 @@
       "roll_id": "ABF-260719-04-T",
       "condition": "fridge",
       "start_ts": "2026-09-24T12:32:00.000Z",
-      "end_ts": null,
+      "end_ts": "2026-12-01T14:05:00.000Z",
       "thaw_penalty": 0,
       "note": "",
       "kind": "normal",
       "voided": false,
       "void_reason": null,
       "created_by": "usr_prince",
-      "version": 1
+      "version": 2
     },
     {
       "id": "per_muflms9m_5f6a",
@@ -2875,28 +2875,28 @@
       "roll_id": "ABF-261001-01-T",
       "condition": "fridge",
       "start_ts": "2026-10-02T09:34:00.000Z",
-      "end_ts": null,
+      "end_ts": "2026-12-01T14:05:00.000Z",
       "thaw_penalty": 0,
       "note": "",
       "kind": "normal",
       "voided": false,
       "void_reason": null,
       "created_by": "usr_prince",
-      "version": 1
+      "version": 2
     },
     {
       "id": "per_muqrnjjo_a9c0",
       "roll_id": "ABF-261001-01-B",
       "condition": "fridge",
       "start_ts": "2026-10-02T09:34:00.000Z",
-      "end_ts": null,
+      "end_ts": "2026-12-01T14:05:00.000Z",
       "thaw_penalty": 0,
       "note": "",
       "kind": "normal",
       "voided": false,
       "void_reason": null,
       "created_by": "usr_prince",
-      "version": 1
+      "version": 2
     },
     {
       "id": "per_muv6ex56_628c",
@@ -2994,6 +2994,48 @@
       "voided": false,
       "void_reason": null,
       "created_by": "usr_prince",
+      "version": 1
+    },
+    {
+      "id": "per_mx4rr6io_29e9",
+      "roll_id": "ABF-260719-04-T",
+      "condition": "room",
+      "start_ts": "2026-12-01T14:05:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "actor_system",
+      "version": 1
+    },
+    {
+      "id": "per_mx4rrfcs_edb9",
+      "roll_id": "ABF-261001-01-T",
+      "condition": "room",
+      "start_ts": "2026-12-01T14:05:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "actor_system",
+      "version": 1
+    },
+    {
+      "id": "per_mx4rrfcs_a857",
+      "roll_id": "ABF-261001-01-B",
+      "condition": "room",
+      "start_ts": "2026-12-01T14:05:00.000Z",
+      "end_ts": null,
+      "thaw_penalty": 0,
+      "note": "",
+      "kind": "normal",
+      "voided": false,
+      "void_reason": null,
+      "created_by": "actor_system",
       "version": 1
     }
   ],
@@ -7771,6 +7813,78 @@
       "user_id": "usr_prince",
       "entity": "condition_period",
       "entity_id": "per_mv0wqi80_8b69",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "room",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rr6in_7624",
+      "ts": "2026-12-01T14:05:09.696Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_mufiibdp_1239",
+      "action": "update",
+      "field": "end_ts",
+      "old_value": null,
+      "new_value": "2026-12-01T14:05:00.000Z",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rr6io_636",
+      "ts": "2026-12-01T14:05:09.696Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_mx4rr6io_29e9",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "room",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rrfcs_536a",
+      "ts": "2026-12-01T14:05:21.148Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_muqrnjjo_3791",
+      "action": "update",
+      "field": "end_ts",
+      "old_value": null,
+      "new_value": "2026-12-01T14:05:00.000Z",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rrfcs_c309",
+      "ts": "2026-12-01T14:05:21.148Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_mx4rrfcs_edb9",
+      "action": "create",
+      "field": "condition",
+      "old_value": null,
+      "new_value": "room",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rrfcs_44dc",
+      "ts": "2026-12-01T14:05:21.148Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_muqrnjjo_a9c0",
+      "action": "update",
+      "field": "end_ts",
+      "old_value": null,
+      "new_value": "2026-12-01T14:05:00.000Z",
+      "reason": null
+    },
+    {
+      "id": "aud_mx4rrfcs_b2c",
+      "ts": "2026-12-01T14:05:21.148Z",
+      "user_id": "actor_system",
+      "entity": "condition_period",
+      "entity_id": "per_mx4rrfcs_a857",
       "action": "create",
       "field": "condition",
       "old_value": null,

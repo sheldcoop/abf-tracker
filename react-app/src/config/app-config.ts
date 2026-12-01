@@ -1,5 +1,4 @@
 import type { BackendKind } from "../repositories/abf-repository";
-import type { AdminAuthBackend } from "../services/admin-auth-service";
 
 export interface SharePointListConfig {
   users: string;
@@ -24,7 +23,6 @@ export interface SharePointListConfig {
 export interface AppRuntimeConfig {
   appName: string;
   dataBackend: BackendKind;
-  adminAuthBackend: AdminAuthBackend;
   sharePointSiteUrl: string;
   sharePointLists: SharePointListConfig;
   dataverseEnvironmentUrl: string;
@@ -45,7 +43,6 @@ export function loadAppConfig(): AppRuntimeConfig {
   return {
     appName: str("VITE_APP_NAME", "ABF Tracker"),
     dataBackend: pick("VITE_DATA_BACKEND", ["local", "sharepoint", "dataverse"] as const, "local"),
-    adminAuthBackend: pick("VITE_ADMIN_AUTH_BACKEND", ["local-pin", "entra-id"] as const, "local-pin"),
     sharePointSiteUrl: str("VITE_SHAREPOINT_SITE_URL"),
     sharePointLists: {
       users: str("VITE_SHAREPOINT_LIST_USERS", "ABF_Users"),

@@ -19,7 +19,7 @@ export class LocalAbfRepository implements AbfRepository {
     const fromStorage = readJson<AbfData>(localStorage.getItem(STORAGE_KEY));
     if (fromStorage) return fromStorage;
     try {
-      const response = await fetch("/abf_data.seed.json");
+      const response = await fetch("abf_data.seed.json");
       if (response.ok) {
         return (await response.json()) as AbfData;
       }
