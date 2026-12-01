@@ -14,6 +14,8 @@ export interface StoreApi {
    * Outside the legacy store rules on purpose; callers ask for confirmation first.
    */
   replaceAll(data: import("../types/abf").AbfData): Promise<void>;
+  /** Where the data is stored (Settings → Admin uses it for "Restore an earlier version"). */
+  dataService: import("../services/abf-service").AbfDataService;
 }
 
 export const StoreContext = createContext<StoreApi | null>(null);

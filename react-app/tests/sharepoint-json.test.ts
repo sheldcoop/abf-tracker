@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { SharePointJsonRepository, PART_CHARS } from "../src/repositories/sharepoint-json-repository";
+import { SharePointJsonRepository, PART_CHARS, KEEP_VERSIONS } from "../src/repositories/sharepoint-json-repository";
 import { MemoryListClient } from "../src/repositories/sharepoint/list-client";
 import { legacyStore } from "../src/store/abf-store";
 import type { AbfData } from "../src/types/abf";
@@ -26,7 +26,7 @@ describe("SharePoint single-document mode (in-memory list)", () => {
     expect(back.revision).toBe(1);
   });
 
-  it("each save replaces the previous revision's parts", async () => {
+  it("each save adds a revision and keeps the previous one for restoring", async () => {
     const client = new MemoryListClient();
     const repo = new SharePointJsonRepository(client, LIST, seed);
     await repo.loadData();
@@ -36,8 +36,8 @@ describe("SharePoint single-document mode (in-memory list)", () => {
     again.projects = [...again.projects, { id: "p_new", code: "NEW" }];
     await repo.saveData(again);
     const items = await client.readAll(LIST);
-    expect(items.length).toBe(n);
-    expect(new Set(items.map((i) => i.doc_rev))).toEqual(new Set([2]));
+    expect(items.length).toBe(2 * n);
+    expect(new Set(items.map((i) => i.doc_rev))).toEqual(new Set([1, 2]));
   });
 
   it("a save that stops half way leaves the previous revision readable, and the next save cleans up", async () => {
@@ -56,7 +56,25 @@ describe("SharePoint single-document mode (in-memory list)", () => {
     await repo.saveData(d);
     const back = await new SharePointJsonRepository(client, LIST, seed).loadData();
     expect(back.buildups.some((b) => b.id === "b_new")).toBe(true);
-    expect(new Set((await client.readAll(LIST)).map((i) => i.doc_rev)).size).toBe(1);
+    // the half-written revision 2 is gone; complete revisions 1 and 3 are kept
+    expect(new Set((await client.readAll(LIST)).map((i) => i.doc_rev))).toEqual(new Set([1, 3]));
+  });
+
+  it(`keeps the last ${KEEP_VERSIONS} complete saves; any of them can be loaded to restore`, async () => {
+    const client = new MemoryListClient();
+    const repo = new SharePointJsonRepository(client, LIST, seed);
+    await repo.loadData();
+    for (let i = 0; i < KEEP_VERSIONS + 4; i++) {
+      const d = await repo.loadData();
+      await repo.saveData({ ...d, saved_by: `save${i}` });
+    }
+    const versions = await repo.versions();
+    expect(versions).toHaveLength(KEEP_VERSIONS);
+    expect(versions[0].saved_by).toBe(`save${KEEP_VERSIONS + 3}`);
+    expect(new Set((await client.readAll(LIST)).map((i) => i.doc_rev)).size).toBe(KEEP_VERSIONS);
+    const old = await repo.loadVersion(versions[4].revision);
+    expect(old?.saved_by).toBe(versions[4].saved_by);
+    expect((await repo.loadData()).saved_by).toBe(`save${KEEP_VERSIONS + 3}`);
   });
 
   it("refuses to overwrite a newer save by someone else", async () => {

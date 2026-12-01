@@ -5,7 +5,8 @@
  * Every write goes through the legacy store rules.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { DataVersion } from "../repositories/abf-repository";
 import type { AbfData } from "../types/abf";
 import { CONDITIONS, remainingLengthM } from "../domain/abf-domain";
 import { settingsObject } from "../domain/insights";
@@ -557,6 +558,7 @@ function AdminTab({ data, setOpen, close }: Ctx) {
     <Card title="Who can change settings">
       <p className="hint">There is no PIN in this version. Administrators are the users with "Administrator" ticked under Users, matched to their Microsoft sign-in by email. At least one active administrator must remain.</p>
     </Card>
+    <VersionsCard data={data} setOpen={setOpen} close={close} />
     <Card title="Start fresh (for go-live)">
       <p className="hint">Removes every roll pair, roll, condition period, substrate lot, usage run, measurement, Edge Offset value and the audit log, so the test data is gone.
         Keeps users, settings, lifetime profiles, grades, projects, build-ups, locations and lot fields. Download a copy first (Import / export) if you may need the test data again.</p>
@@ -574,6 +576,32 @@ function AdminTab({ data, setOpen, close }: Ctx) {
       }}>Purge</button>
     </Card>
   </>;
+}
+
+/** JSON mode keeps the last 10 saves; an Admin can put one back (as a new save, so it can be undone the same way). */
+function VersionsCard({ data, setOpen, close }: Pick<Ctx, "data" | "setOpen" | "close">) {
+  const { dataService, replaceAll, toast } = useStore();
+  const [list, setList] = useState<DataVersion[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dataService.versions) return;
+    dataService.versions().then(setList, (e: unknown) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [dataService, data.revision]);
+  if (!dataService.versions || !dataService.loadVersion) return null;
+  const older = (list ?? []).filter((v) => v.revision !== data.revision);
+  const who = (id: string | null) => (id && data.users.find((u) => u.id === id)?.name) || id || "";
+  return <Card title="Earlier versions">
+    <p className="hint">The last 10 saves are kept. Restoring one puts it back as a new save; the current data stays in this list, so a restore can be undone.</p>
+    {err ? <p className="error">{err}</p> : null}
+    {list === null && !err ? <p className="hint">Loading…</p> : null}
+    {list && !older.length ? <p className="hint">No earlier versions yet.</p> : null}
+    {older.length ? <Table head={["Revision", "Saved", "By", ""]}>{older.map((v) => <tr key={v.revision}><td>{v.revision}</td><td>{formatTs(v.saved_ts)}</td><td>{who(v.saved_by)}</td>
+      <td><button type="button" className="btn btn-sm" onClick={() => setOpen(<Dialog title={`Restore revision ${v.revision}`} submitLabel="Restore" danger onClose={close} onSubmit={async () => {
+        const old = await dataService.loadVersion!(v.revision);
+        if (!old) return "That version is no longer there.";
+        await replaceAll(old); toast("success", `Revision ${v.revision} restored.`);
+      }}><p>The data goes back to how it was on {formatTs(v.saved_ts)}. Everything changed after that is replaced (it stays in this list).</p></Dialog>)}>Restore</button></td></tr>)}</Table> : null}
+  </Card>;
 }
 
 function StartFreshDialog({ data, onClose }: { data: AbfData; onClose: () => void }) {

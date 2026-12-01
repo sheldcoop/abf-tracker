@@ -2,12 +2,13 @@
  * App shell: top bar (save lamp, undo, user, search, theme), status strip, navigation and the
  * page for the current address. Every write goes through the legacy store rules (StoreContext).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AbfData } from "./types/abf";
 import type { AbfDataService } from "./services/abf-service";
 import { actorIdFor, isAdmin, type CurrentUser } from "./identity/current-user";
 import { settingsObject } from "./domain/insights";
 import { ToastHost, useToasts } from "./components/toast";
+import { PageErrorBoundary } from "./components/ErrorBoundary";
 import { DashboardPage } from "./pages/Dashboard";
 import { RollPairsList } from "./pages/RollPairs";
 import { PairDetail } from "./pages/PairDetail";
@@ -38,6 +39,10 @@ function startPage(email: string): ShellView {
   return v && VIEWS.some((x) => x.key === v) ? (v as ShellView) : "home";
 }
 
+/** How often the app looks for saves made on other PCs (also when the window gets focus). */
+const REFRESH_MS = 60000;
+const isConflict = (e: unknown) => e instanceof Error && /changed by|another session|revision/i.test(e.message);
+
 type SaveState = "idle" | "saving" | "saved" | "conflict" | "error";
 const SAVE_LABEL: Record<SaveState, string> = { idle: "Saved", saving: "Saving…", saved: "Saved", conflict: "Changed elsewhere - reload", error: "Not saved" };
 
@@ -60,6 +65,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   const [personal, setPersonal] = useState<string | null>(() => personalTheme(currentUser.email));
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [undo, setUndo] = useState<{ label: string; ms_left: number } | null>(null);
+  const saving = useRef(false);
   const theme = personal ?? resolveTheme(currentUser.email, data ? settingsObject(data).office_theme : null);
 
   useEffect(() => { void reload(); }, [dataService]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,19 +95,49 @@ export function App({ appName, dataService, currentUser }: AppProps) {
     return () => window.clearInterval(t);
   }, [undo]);
 
+  // every minute and when the window gets focus: pick up saves made on other PCs. Waits while a
+  // dialog is open, a save runs or a change is unsaved, so nobody loses what they are typing.
+  useEffect(() => {
+    if (dataService.backend === "local") return;
+    let checking = false;
+    const tick = async () => {
+      const cur = legacyStore().data();
+      if (checking || !cur || document.hidden || saving.current || legacyStore().status().pendingSave || document.querySelector("dialog[open]")) return;
+      checking = true;
+      try {
+        if (await dataService.hasNewer(cur.revision)) {
+          await reload({ quiet: true });
+          const by = legacyStore().data().saved_by;
+          pushToast("info", `Updated with the latest changes${by ? ` (saved by ${userName(legacyStore().data(), by)})` : ""}.`);
+        }
+      } catch { /* SharePoint briefly unreachable: try again next time */ }
+      finally { checking = false; }
+    };
+    const t = window.setInterval(() => void tick(), REFRESH_MS);
+    window.addEventListener("focus", tick);
+    return () => { window.clearInterval(t); window.removeEventListener("focus", tick); };
+  }, [dataService]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const storeApi = useMemo<StoreApi>(() => ({
     store: legacyStore(),
     toast: (kind, message) => pushToast(kind, message),
     async run(write) {
-      setSaveState("saving");
+      setSaveState("saving"); saving.current = true;
       try {
         const result = await write(legacyStore());
         setSaveState("saved");
         return result;
       } catch (e) {
-        setSaveState(e instanceof Error && /changed by|another session|revision/i.test(e.message) ? "conflict" : legacyStore().status().pendingSave ? "error" : "idle");
+        if (isConflict(e)) {
+          // someone else saved first: load their version so the person can redo the change on it
+          await reload({ quiet: true });
+          setSaveState("idle");
+          throw new Error("Someone else saved first, so your change was not saved. The latest data is now shown: please do it again.");
+        }
+        setSaveState(legacyStore().status().pendingSave ? "error" : "idle");
         throw e;
       } finally {
+        saving.current = false;
         setData({ ...legacyStore().data() });
         setUndo(legacyStore().undoInfo());
       }
@@ -113,15 +149,16 @@ export function App({ appName, dataService, currentUser }: AppProps) {
         await dataService.save({ ...next, revision: cur.revision, saved_by: actorIdFor(currentUser, cur) });
         setSaveState("saved");
       } catch (e) {
-        setSaveState(e instanceof Error && /changed by|another session|revision/i.test(e.message) ? "conflict" : "error");
+        setSaveState(isConflict(e) ? "conflict" : "error");
         throw e;
       }
       await reload();
     },
+    dataService,
   }), []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function reload() {
-    setBusy(true);
+  async function reload(opts: { quiet?: boolean } = {}) {
+    if (!opts.quiet) setBusy(true);
     try {
       const loaded = await dataService.load();
       legacyStore()._react_attach(loaded, actorIdFor(currentUser, loaded), (doc) => dataService.save(doc));
@@ -129,7 +166,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
       setSaveState("idle");
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load ABF data.");
+      if (!opts.quiet) setError(e instanceof Error ? e.message : "Failed to load ABF data.");
     } finally {
       setBusy(false);
     }
@@ -223,7 +260,11 @@ export function App({ appName, dataService, currentUser }: AppProps) {
           {navCollapsed ? v.label.slice(0, 1) : v.label}</button>)}
       </nav>
 
-      {data ? page(data) : null}
+      {data ? <PageErrorBoundary page={`${view}/${selectedId ?? ""}`}>{page(data)}</PageErrorBoundary> : null}
     </div>
   </StoreContext.Provider>;
+}
+
+function userName(d: AbfData, id: string) {
+  return (d.users ?? []).find((x) => x.id === id)?.name || id;
 }

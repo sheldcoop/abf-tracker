@@ -42,4 +42,10 @@ export interface AbfRepository {
   saveData(data: AbfData): Promise<SaveResult>;
   /** Has someone else saved since `expectedRevision` was loaded? */
   checkConflict(expectedRevision: number): Promise<ConflictResult>;
+  /** Earlier saves kept by the storage (JSON mode keeps the last 10), newest first. */
+  versions?(): Promise<DataVersion[]>;
+  /** One earlier save, to restore it. */
+  loadVersion?(revision: number): Promise<AbfData | null>;
 }
+
+export interface DataVersion { revision: number; saved_ts: string | null; saved_by: string | null }

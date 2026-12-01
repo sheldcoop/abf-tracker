@@ -25,7 +25,7 @@ Set once in `react-app/.env` (copy `react-app/.env.example` to `.env` the first 
 | `VITE_DATA_BACKEND=` | Stores the data as | Good for |
 |---|---|---|
 | `sharepoint` (**recommended**) | 18 SharePoint lists, one row per record | many users, fast saves, SharePoint views and Power BI, later move to Dataverse |
-| `sharepoint-json` | one JSON document (like `abf_data.json`) in the list `ABF_Document` | simplest set-up; fine for a few users; no reporting on the data |
+| `sharepoint-json` | one JSON document (like `abf_data.json`) in the list `ABF_Document` | simplest set-up; fine for a few users; no reporting on the data; keeps the last 10 saves, restorable in Settings → Admin |
 | `local` | this browser only | trying the app with test data |
 
 You can switch later: download a JSON copy (Settings > Import / export), change `.env`, publish,
