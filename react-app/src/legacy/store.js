@@ -1,7 +1,9 @@
 /*
  * COPY of the legacy js/store.js (the HTML app's write rules), used by the React app.
- * The only change is the `_react_attach` seam at the end, which lets React run every
- * write function against data it loaded and save through its repository layer.
+ * Changes, all marked "REACT:":
+ *  - the `_react_attach` seam at the end, which lets React run every write function
+ *    against data it loaded and save through its repository layer;
+ *  - users carry an optional `email` (matches the Microsoft sign-in).
  * Keep the rest identical to js/store.js so both apps write the same records.
  */
 /**
@@ -1707,6 +1709,7 @@ window.ABF.store = (function () {
     var dup = state.data.users.filter(function (u) { return u.name === name; })[0];
     assert(!dup, 'A user called ' + name + ' already exists');
     var user = { id: newId('usr'), name: name, active: true, is_admin: !!o.is_admin };
+    if (isStr(o.email)) user.email = o.email.trim().toLowerCase();   // REACT: Microsoft sign-in email
     state.data.users.push(user);
     audit('user', user.id, 'create', 'name', null, name, o.reason || null);
     return commit().then(function () { return user; });
@@ -1721,9 +1724,10 @@ window.ABF.store = (function () {
     // and then asserting leaves a rejected change sitting in memory, where a
     // later successful save would write it out.
     var pending = [];
-    ['name', 'active', 'is_admin'].forEach(function (f) {
+    ['name', 'active', 'is_admin', 'email'].forEach(function (f) {   // REACT: + email
       if (!(f in o.fields)) return;
       var next = o.fields[f];
+      if (f === 'email') next = isStr(next) ? next.trim().toLowerCase() : null;
       if (f === 'name') assert(isStr(next), 'Enter a name');
       if (user[f] === next) return;
       pending.push({ field: f, from: user[f], to: next });

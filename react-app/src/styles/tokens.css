@@ -14,3 +14,18 @@
   --freezer: #1d8fc4; --fridge: #6a5ad8; --room: #b9811c;
   --series-1: #1f6fd6; --series-2: #1f9d5a; --series-3: #b97900; --series-4: #9b4fd0; --series-5: #d84a63; --series-6: #1f9a9a;
 }
+:root[data-theme="copper"] {
+  --bg: #171008; --surface: #211710; --surface-2: #2A1D13; --border: rgba(224, 145, 90, .30);
+  --text: #F7EDE3; --text-muted: #C9B3A1; --accent: #E0915A;
+  --ok: #22C55E; --warning: #F59E0B; --critical: #F97316; --expired: #EF4444; --blocked: #8A7A6E; --neutral: #6E5F53;
+  --freezer: #93C5FD; --fridge: #2DD4BF; --room: #F472B6;
+  --series-1: #E0915A; --series-2: #2DD4BF; --series-3: #F59E0B; --series-4: #C084FC; --series-5: #F472B6; --series-6: #93C5FD;
+}
+:root[data-theme="hc"] {
+  --bg: #000000; --surface: #000000; --surface-2: #0B0B0B; --border: #FFFFFF;
+  --text: #FFFFFF; --text-muted: #FFFFFF; --accent: #FFDD00;
+  --ok: #00FF88; --warning: #FFB020; --critical: #FF9D3D; --expired: #FF5B5B; --blocked: #BBBBBB; --neutral: #999999;
+  --freezer: #7FD4FF; --fridge: #B9A8FF; --room: #FFD27F;
+  --series-1: #FFDD00; --series-2: #00FF88; --series-3: #FF9D3D; --series-4: #B9A8FF; --series-5: #FF5B5B; --series-6: #7FD4FF;
+}
+/* The light theme is also the default when the person's system prefers light and no theme is picked. */

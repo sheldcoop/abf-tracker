@@ -6,6 +6,8 @@
 import "../legacy/globals";
 import "../legacy/extra-fields.js";
 import "../legacy/store.js";
+import "../legacy/importer.js";
+import "../legacy/exporter.js";
 import type { AbfData } from "../types/abf";
 
 /** Shape of the legacy store we use. Functions take the same arguments as in js/store.js. */
@@ -23,3 +25,8 @@ export function legacyExtraFields() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (window as unknown as { ABF: { extraFields: any } }).ABF.extraFields;
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function legacyImporter(): any { return (window as any).ABF.importer; }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function legacyExporter(): any { return (window as any).ABF.exporter; }

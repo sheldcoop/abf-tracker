@@ -61,3 +61,19 @@ table.grid tbody tr:last-child td { border-bottom: 0; }
 .fact-value { font-weight: 600; margin-top: 2px; }
 .chip-neutral { background: var(--neutral); margin-left: 6px; }
 .lot-title { margin: 0; }
+.settings-tabs { flex-wrap: wrap; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 10px 0; }
+.settings-flags { display: grid; gap: 6px; margin: 10px 0 14px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-x { border: 0; background: none; color: inherit; cursor: pointer; margin-left: 4px; }
+.btn-ghost { border: 0; background: none; cursor: pointer; padding: 3px 8px; font: inherit; font-size: 13px; }
+.danger-text { color: var(--expired); }
+.setup-banner { padding: 10px 14px; border: 1px solid var(--warning); border-radius: 10px; background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.audit-filter { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); min-width: 260px; }
+.map-input { width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.theme-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+.theme-card.is-office { border: 2px solid var(--accent); }
+.theme-swatches { display: flex; gap: 4px; } .theme-swatch { width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgb(128 128 128 / .4); }
+.theme-name { display: flex; align-items: center; gap: 6px; }
+.theme-picker { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); }

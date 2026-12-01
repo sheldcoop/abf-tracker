@@ -8,11 +8,13 @@ import { snapshotCounts } from "./domain/abf-domain";
 import {
   HelpPage,
   type Pet2EdgeDraft,
-  SettingsPage,
   type WorkflowAction,
 } from "./components/pages";
 import { ToastHost, useToasts } from "./components/toast";
 import { DashboardPage } from "./pages/Dashboard";
+import { SettingsPage } from "./pages/Settings";
+import { settingsObject } from "./domain/insights";
+import { applyTheme, personalTheme, resolveTheme, setPersonalTheme, THEMES } from "./ui/themes";
 import { RollPairsList } from "./pages/RollPairs";
 import { PairDetail } from "./pages/PairDetail";
 import { LotDetail, LotsList } from "./pages/Lots";
@@ -52,7 +54,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem("abf-nav-collapsed") === "1");
-  const [theme, setTheme] = useState<"dark" | "light">(() => localStorage.getItem("abf-theme") === "light" ? "light" : "dark");
+  const [personal, setPersonal] = useState<string | null>(() => personalTheme(currentUser.email));
+  const theme = personal ?? resolveTheme(currentUser.email, data ? settingsObject(data).office_theme : null);
   const [workflowFocus, setWorkflowFocus] = useState<WorkflowAction | null>(null);
   const [workflowId, setWorkflowId] = useState<string | undefined>();
   const [workflowPet2EdgeDraft, setWorkflowPet2EdgeDraft] = useState<Pet2EdgeDraft | undefined>();
@@ -76,8 +79,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
 
   useEffect(() => {
     localStorage.setItem("abf-nav-collapsed", navCollapsed ? "1" : "0");
-    localStorage.setItem("abf-theme", theme);
-    document.documentElement.dataset.theme = theme;
+    applyTheme(theme);
   }, [navCollapsed, theme]);
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
         <div className="abf-badges"><span className={`save-led backend-${backendState} save-${saveState}`}><i /> Backend {backendState} · Save {saveState}</span><span className="badge">Backend: {dataService.backend}</span><span className="badge actor-badge" title={currentUser.email}>Signed in: {currentUser.name}{currentUser.source === "local" ? " (local)" : ""}{adminUnlocked ? " · Admin" : ""}</span></div>
       </header>
 
-      <div className="global-tools"><div className="global-search-wrap"><input id="global-search" aria-label="Search pairs, lots, suppliers and PET2EDGE" placeholder="Search pairs, lots, suppliers…" value={search} onFocus={() => setSearchOpen(true)} onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }} /><kbd>/</kbd>{searchOpen && search.trim() ? <div className="search-results" role="listbox">{results.length ? results.map((result) => <button key={`${result.kind}-${result.id}-${result.label}`} type="button" onClick={() => navigate(result.view, result.id)}><b>{result.kind}</b><span>{result.label}</span><small>{result.sub}</small></button>) : <span className="small">No matching records</span>}</div> : null}</div><button type="button" className="secondary" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">{theme === "dark" ? "☀ Light" : "☾ Dark"}</button><button type="button" className="secondary" onClick={() => setNavCollapsed((value) => !value)} aria-label="Collapse navigation">[</button></div>
+      <div className="global-tools"><div className="global-search-wrap"><input id="global-search" aria-label="Search pairs, lots, suppliers and PET2EDGE" placeholder="Search pairs, lots, suppliers…" value={search} onFocus={() => setSearchOpen(true)} onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }} /><kbd>/</kbd>{searchOpen && search.trim() ? <div className="search-results" role="listbox">{results.length ? results.map((result) => <button key={`${result.kind}-${result.id}-${result.label}`} type="button" onClick={() => navigate(result.view, result.id)}><b>{result.kind}</b><span>{result.label}</span><small>{result.sub}</small></button>) : <span className="small">No matching records</span>}</div> : null}</div><select className="theme-picker" aria-label="Theme (kept on this PC)" value={personal ?? ""} onChange={(e) => { const k = e.target.value || null; setPersonalTheme(currentUser.email, k); setPersonal(k); }}><option value="">Theme: office default</option>{THEMES.map((t) => <option key={t.key} value={t.key}>Theme: {t.name}</option>)}</select><button type="button" className="secondary" onClick={() => setNavCollapsed((value) => !value)} aria-label="Collapse navigation">[</button></div>
       {summary ? <div className={`alert-strip ${summary.warning + summary.critical + summary.blocked ? "attention" : ""}`} role="status"><strong>{summary.warning + summary.critical + summary.blocked ? "Attention" : "All OK"}</strong><button type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: "ok" })}>OK {summary.ok}</button><button type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: "warning" })}>Warning {summary.warning}</button><button type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: "critical" })}>Critical {summary.critical}</button><button type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: "blocked" })}>Blocked {summary.blocked}</button><button type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: "low_length" })}>Low length {summary.lowLength}</button><button type="button" className="text-button strip-active" onClick={() => navigate("roll_pairs")}>{summary.active} active</button></div> : null}
       {busy ? <p>Loading…</p> : null}
       {dataService.backend === "local" ? <div className="mode-notice" role="note"><strong>Local mode</strong><span>Data is stored in this browser only. Configure SharePoint or Dataverse for shared persistence.</span></div> : null}
@@ -190,7 +192,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
 
       {data && counts ? (
         <>
-          {renderView(activeView, data, counts, focusWorkflow, selectedId, statusFilter, dataService, reload, adminUnlocked, actorId, search)}
+          {renderView(activeView, data, counts, focusWorkflow, selectedId, statusFilter, dataService, reload, adminUnlocked, actorId, search, currentUser)}
           <WorkflowActions data={data} dataService={dataService} onRefresh={reload} focus={workflowFocus} focusId={workflowId} focusReason={workflowReason} actorId={actorId} pet2edgeDraft={workflowPet2EdgeDraft} onSaveStateChange={setSaveState} pushToast={pushToast} />
         </>
       ) : null}
@@ -493,7 +495,7 @@ function toLocalInput(value: string | number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snapshotCounts>, onAction: (action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) => void, selectedId: string | undefined, statusFilter: string | undefined, dataService: AbfDataService, onRefresh: () => Promise<void>, adminUnlocked: boolean, actorId: string, search: string) {
+function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snapshotCounts>, onAction: (action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) => void, selectedId: string | undefined, statusFilter: string | undefined, dataService: AbfDataService, onRefresh: () => Promise<void>, adminUnlocked: boolean, actorId: string, search: string, currentUser: CurrentUser) {
   switch (view) {
     case "dashboard": return <DashboardPage data={data} />;
     case "roll_pairs": { const pair = selectedId ? data.roll_pairs.find((p) => p.id === selectedId) : undefined;
@@ -501,7 +503,7 @@ function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snap
     case "substrate_lots": return selectedId ? <LotDetail data={data} lotId={selectedId} /> : <LotsList data={data} query={search} />;
     case "pet2edge": return <Pet2EdgePage data={data} selectedId={selectedId} />;
     case "analytics": return <AnalyticsPage data={data} selectedId={selectedId} />;
-    case "settings": return <SettingsPage data={data} counts={counts} dataService={dataService} onRefresh={onRefresh} adminUnlocked={adminUnlocked} actorId={actorId} />;
+    case "settings": return <SettingsPage data={data} isAdmin={adminUnlocked} currentUser={currentUser} />;
     case "help": return <HelpPage />;
   }
 }

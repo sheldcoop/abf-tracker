@@ -49,8 +49,17 @@ export function findUserRow(user: CurrentUser, data: AbfData | null) {
 /** The local stand-in is always an admin so every screen can be tested without Power Apps. */
 export function isAdmin(user: CurrentUser, data: AbfData | null): boolean {
   if (user.source === "local") return true;
+  if (needsAdminSetup(data)) return true;
   const row = findUserRow(user, data);
   return Boolean(row?.active && row.is_admin);
+}
+
+/**
+ * First-time setup: while no active admin has an email, nobody could be matched as admin,
+ * so the signed-in person is treated as one until they add their email in Settings > Users.
+ */
+export function needsAdminSetup(data: AbfData | null): boolean {
+  return Boolean(data && !data.users.some((u) => u.active && u.is_admin && u.email));
 }
 
 /** The id written to the audit log: the matching user row, or the email when there is none yet. */
