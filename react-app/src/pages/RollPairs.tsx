@@ -9,6 +9,7 @@ import { STATUS_ORDER } from "../domain/abf-domain";
 import { shellHash } from "../shell";
 import { useStore } from "../store/StoreContext";
 import { CondPicker, Dialog, Field, toLocalIso, type Condition } from "../ui/Dialog";
+import { CreateLotDialog } from "./LotDialogs";
 import { CONDITION_LABEL, displayStatus, formatDurationH, gradeLabel, pairLotLabel, STATUS_LABEL, type DisplayStatus } from "../ui/format";
 
 const PAGE = 100;
@@ -130,6 +131,7 @@ export function RegisterPairDialog({ data, onClose }: { data: AbfData; onClose: 
     top: "", bottom: "", bottomEdited: false, length: "25", custom: "", start: toLocalIso(new Date()), note: "", lot: "",
     cond: "freezer" as Condition,
   });
+  const [newLot, setNewLot] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }));
 
   function pickGrade(id: string) {
@@ -164,7 +166,8 @@ export function RegisterPairDialog({ data, onClose }: { data: AbfData; onClose: 
     window.location.hash = shellHash("roll_pairs", pair.id);
   }
 
-  return <Dialog title="Register a roll pair" submitLabel="Register" onClose={onClose} onSubmit={submit} wide>
+  return <>{newLot ? <CreateLotDialog data={data} onClose={() => setNewLot(false)} onCreated={(lot) => { set({ lot: lot.id }); setNewLot(false); }} /> : null}
+  <Dialog title="Register a roll pair" submitLabel="Register" onClose={onClose} onSubmit={submit} wide>
     <div className="form-row">
       <Field label="ABF Grade" hint="Family only, e.g. GL102"><select value={f.grade} onChange={(e) => pickGrade(e.target.value)}>
         <option value="">-- pick grade --</option>{grades.map((g) => <option key={g.id} value={g.id}>{String(g.name)}</option>)}</select></Field>
@@ -187,8 +190,9 @@ export function RegisterPairDialog({ data, onClose }: { data: AbfData; onClose: 
     </div>
     <div className="field"><span className="field-label">Start condition</span><CondPicker value={f.cond} onChange={(c) => set({ cond: c })} /></div>
     <Field label="Linked substrate lot (optional)" hint="Picking a lot records a usage run for it as soon as the pair is registered.">
-      <select value={f.lot} onChange={(e) => set({ lot: e.target.value })}><option value="">None for now</option>
-        {lots.map((l) => <option key={l.id} value={l.id}>{String(l.name)}</option>)}</select></Field>
+      <div className="input-row"><select value={f.lot} onChange={(e) => set({ lot: e.target.value })}><option value="">None for now</option>
+        {lots.map((l) => <option key={l.id} value={l.id}>{String(l.name)}</option>)}</select>
+        <button type="button" className="btn" title="Create a new substrate lot" onClick={() => setNewLot(true)}>＋</button></div></Field>
     <Field label="Note"><textarea rows={2} placeholder="Optional" value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
-  </Dialog>;
+  </Dialog></>;
 }

@@ -15,6 +15,7 @@ import {
   gradeLabel, pairLotLabel, POSITION_LABEL, rollsLabel, STATUS_LABEL, type DisplayStatus,
 } from "../ui/format";
 import { CondBadge, StatusChip } from "./RollPairs";
+import { CalculatorDialog, RunDialog } from "./LotDialogs";
 import { CorrectPeriodDialog, EditPairDialog, MoveDialog, PairingDialog, ReasonDialog, RestoreDialog, SlotDialog } from "./PairDialogs";
 
 type Profile = Record<string, number | string | boolean | null> & { id: string; name: string };
@@ -55,6 +56,7 @@ const periodsOf = (data: AbfData, rollId: string) => data.condition_periods.filt
 
 type Open =
   | { kind: "move"; rollId?: string } | { kind: "edit" } | { kind: "slot" } | { kind: "pairing" } | { kind: "archive" } | { kind: "restore" }
+  | { kind: "run" } | { kind: "calc"; rollId: string; expected: number }
   | { kind: "correct"; periodId: string } | { kind: "voidPeriod"; periodId: string } | { kind: "voidRun"; runId: string } | null;
 
 export function PairDetail({ data, pairId }: { data: AbfData; pairId: string }) {
@@ -107,7 +109,7 @@ export function PairDetail({ data, pairId }: { data: AbfData; pairId: string }) 
         </> : <button type="button" className="btn-primary" onClick={() => setOpen({ kind: "restore" })}>Restore</button>}</div>
       </div>
 
-      <LinkedLotChips data={data} pair={pair} onVoid={(runId) => setOpen({ kind: "voidRun", runId })} />
+      <LinkedLotChips data={data} pair={pair} onVoid={(runId) => setOpen({ kind: "voidRun", runId })} onLink={() => setOpen({ kind: "run" })} />
       <StatusHero data={data} pair={pair} rolls={rolls} s={s} now={now} />
       <div className="roll-cols">{rolls.map((roll) =>
         <RollCard key={roll.id} roll={roll} pair={pair} s={s} now={now} onMove={() => setOpen({ kind: "move", rollId: roll.id })} />)}</div>
@@ -120,12 +122,14 @@ export function PairDetail({ data, pairId }: { data: AbfData; pairId: string }) 
       <div className="tab-body">
         {tab === "history" ? <HistoryTab data={data} rolls={rolls} profile={profile} now={now}
           onCorrect={(id) => setOpen({ kind: "correct", periodId: id })} onVoid={(id) => setOpen({ kind: "voidPeriod", periodId: id })} /> : null}
-        {tab === "usage" ? <UsageTab data={data} pair={pair} rolls={rolls} onVoidRun={(id) => setOpen({ kind: "voidRun", runId: id })} /> : null}
+        {tab === "usage" ? <UsageTab data={data} pair={pair} rolls={rolls} onVoidRun={(id) => setOpen({ kind: "voidRun", runId: id })} onLink={() => setOpen({ kind: "run" })} onMeasure={(rollId, expected) => setOpen({ kind: "calc", rollId, expected })} /> : null}
         {tab === "changes" ? <ChangesTab data={data} pair={pair} rolls={rolls} /> : null}
       </div>
     </main>
 
     {open?.kind === "move" ? <MoveDialog data={data} pair={pair} rollId={open.rollId} onClose={close} /> : null}
+    {open?.kind === "run" ? <RunDialog data={data} pair={pair} onClose={close} /> : null}
+    {open?.kind === "calc" ? <CalculatorDialog data={data} roll={rolls.find((r) => r.id === open.rollId)!} pair={pair} expected={open.expected} onClose={close} /> : null}
     {open?.kind === "edit" ? <EditPairDialog data={data} pair={pair} rolls={rolls} onClose={close} /> : null}
     {open?.kind === "slot" ? <SlotDialog data={data} pair={pair} onClose={close} /> : null}
     {open?.kind === "pairing" ? <PairingDialog data={data} pair={pair} rolls={rolls} onClose={close} /> : null}
@@ -199,7 +203,7 @@ function Rail({ data, current, summaries, now, onClose }: { data: AbfData; curre
 
 /* ------------------------------------------------------------------ header pieces */
 
-function LinkedLotChips({ data, pair, onVoid }: { data: AbfData; pair: AbfRollPair; onVoid: (runId: string) => void }) {
+function LinkedLotChips({ data, pair, onVoid, onLink }: { data: AbfData; pair: AbfRollPair; onVoid: (runId: string) => void; onLink: () => void }) {
   const runs = data.usage_runs.filter((r) => !r.voided && r.pair_id === pair.id).sort((a, b) => String(b.run_ts).localeCompare(String(a.run_ts)));
   return <div className="lot-chips"><span className="lot-chips-label">Linked substrate lots</span>
     {!runs.length ? <span className="hint">none yet</span> : runs.map((r) => {
@@ -210,6 +214,7 @@ function LinkedLotChips({ data, pair, onVoid }: { data: AbfData; pair: AbfRollPa
         {!pair.archived ? <button type="button" className="lot-chip-x" title="Void this usage run and give the metres back" aria-label={`Void the usage run on ${name}`} onClick={() => onVoid(r.id)}>×</button> : null}
       </span>;
     })}
+    {!pair.archived ? <button type="button" className="btn btn-sm lot-chips-add" onClick={onLink}>＋ Link lot</button> : null}
   </div>;
 }
 
@@ -365,7 +370,7 @@ function HistoryTab({ data, rolls, profile, now, onCorrect, onVoid }: { data: Ab
   })}</>;
 }
 
-function UsageTab({ data, pair, rolls, onVoidRun }: { data: AbfData; pair: AbfRollPair; rolls: AbfRoll[]; onVoidRun: (id: string) => void }) {
+function UsageTab({ data, pair, rolls, onVoidRun, onLink, onMeasure }: { data: AbfData; pair: AbfRollPair; rolls: AbfRoll[]; onVoidRun: (id: string) => void; onLink: () => void; onMeasure: (rollId: string, expected: number) => void }) {
   const settings = settingsObject(data);
   const runs = data.usage_runs.filter((r) => !r.voided && r.pair_id === pair.id).sort((a, b) => String(b.run_ts).localeCompare(String(a.run_ts)));
   const measurements = data.length_measurements.filter((m) => !m.voided && rolls.some((r) => r.id === m.roll_id)).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
@@ -380,11 +385,11 @@ function UsageTab({ data, pair, rolls, onVoidRun }: { data: AbfData; pair: AbfRo
           <div className="hint num">base {formatMetres(len.base_m)}{len.base_ts ? ` (measured ${formatDate(len.base_ts)})` : " (initial)"}  −  used {formatMetres(len.used_since_base_m)}</div>
           {len.is_negative ? <span className="chip chip-expired">negative ({formatNumber(len.raw_m, 1)} m)</span>
             : len.is_blocked ? <span className="chip chip-blocked">below minimum</span> : len.is_low ? <span className="chip chip-warning">low length</span> : null}
-          <p className="hint">The length calculator opens from the Substrate Lots screen (coming with that screen).</p>
+          <button type="button" className="btn" onClick={() => onMeasure(roll.id, len.remaining_m)}>✎ Measure with calculator</button>
         </div>;
       })}</div></section>
 
-    <section className="dpanel"><header className="dpanel-head"><h3>Usage runs</h3></header><div className="dpanel-body">
+    <section className="dpanel"><header className="dpanel-head"><h3>Usage runs</h3>{!pair.archived ? <button type="button" className="btn-primary" onClick={onLink}>＋ Link lot</button> : null}</header><div className="dpanel-body">
       {!runs.length ? <div className="dempty"><strong>No usage yet</strong><p>Add a run to record the panels laminated with this pair. Both rolls are consumed equally.</p></div> :
         <div className="table-card"><table className="grid"><thead><tr><th>When</th><th>Substrate lot</th><th>Rolls</th><th>Panels</th><th>Setups</th><th>Used</th><th /></tr></thead>
           <tbody>{runs.map((r) => {

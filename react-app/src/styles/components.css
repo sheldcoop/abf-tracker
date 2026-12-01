@@ -51,3 +51,13 @@ table.grid tbody tr:last-child td { border-bottom: 0; }
 .list-more { padding: 10px; text-align: center; }
 .head-actions { display: flex; gap: 8px; }
 .num { font-variant-numeric: tabular-nums; }
+.input-row { display: flex; gap: 6px; } .input-row select, .input-row input { flex: 1; min-width: 0; }
+.name-preview, .calc-result { padding: 7px 9px; border: 1px dashed var(--border); border-radius: 8px; background: var(--surface-2); font-weight: 600; }
+.calc-result { font-size: 20px; }
+.extra-fields { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.extra-fields h3 { margin: 0; font-size: 14px; }
+.check-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.fact-value { font-weight: 600; margin-top: 2px; }
+.chip-neutral { background: var(--neutral); margin-left: 6px; }
+.lot-title { margin: 0; }
