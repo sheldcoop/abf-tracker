@@ -17,6 +17,8 @@ import {
 } from "./components/pages";
 import { ToastHost, useToasts } from "./components/toast";
 import { DashboardPage } from "./pages/Dashboard";
+import { legacyStore } from "./store/abf-store";
+import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
 
 type ViewKey = ShellView;
@@ -104,7 +106,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
       setBusy(true);
       try {
         const loaded = await dataService.load();
-        setData(loaded);
+        legacyStore()._react_attach(loaded, actorIdFor(currentUser, loaded), (doc) => dataService.save(doc));
+        setData({ ...legacyStore().data() });
         setBackendState("ready");
         setError(null);
       } catch (e) {
@@ -116,6 +119,25 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   }
 
   const counts = useMemo(() => (data ? snapshotCounts(data) : null), [data]);
+
+  const storeApi = useMemo<StoreApi>(() => ({
+    store: legacyStore(),
+    toast: (kind, message) => pushToast(kind, message),
+    async run(write) {
+      setSaveState("saving");
+      try {
+        const result = await write(legacyStore());
+        setSaveState("saved");
+        return result;
+      } catch (e) {
+        setSaveState(e instanceof Error && /changed by|another session/i.test(e.message) ? "conflict" : "error");
+        throw e;
+      } finally {
+        setData({ ...legacyStore().data() });
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
 
   const adminUnlocked = isAdmin(currentUser, data);
   const actorId = actorIdFor(currentUser, data);
@@ -137,6 +159,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   const results = data ? searchRecords(data, search) : [];
 
   return (
+    <StoreContext.Provider value={storeApi}>
     <div className={`abf-app ${navCollapsed ? "nav-collapsed" : ""}`}>
       <header className="abf-header topbar">
         <div className="brand"><span className="brand-mark">ABF</span><div><p className="eyebrow">Mission control · v2</p><h1>{appName}</h1></div></div>
@@ -172,6 +195,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
       ) : null}
 
     </div>
+    </StoreContext.Provider>
   );
 }
 
