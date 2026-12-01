@@ -11,6 +11,7 @@ import "./styles/components.css";
 import "./styles/pairs.css";
 import "./styles/pet2edge.css";
 import "./styles/analytics.css";
+import "./styles/home.css";
 
 const config = loadAppConfig();
 const root = createRoot(document.getElementById("root")!);

@@ -29,3 +29,5 @@
   --series-1: #FFDD00; --series-2: #00FF88; --series-3: #FF9D3D; --series-4: #B9A8FF; --series-5: #FF5B5B; --series-6: #7FD4FF;
 }
 /* The light theme is also the default when the person's system prefers light and no theme is picked. */
+/* Aliases the legacy scene engine reads. */
+:root { --danger: var(--expired); --line-strong: var(--border); }

@@ -52,7 +52,7 @@ const GUIDES: Guide[] = [
       "Delete works only when nothing uses the entry; otherwise hide it.", "Thresholds: warning and critical %, lengths, Edge Offset targets, max room hours per thaw.",
       "Locations and slots, lifetime profiles, Look (office theme), and Health (anything that looks wrong in the data)."], link: ["Open Settings", "settings"] },
   { id: "keys", title: "Keyboard shortcuts",
-    steps: ["/ search pairs, lots and Edge Offset.  ? the list of shortcuts.", "g then d, p, l, e, a, s, h: go to Dashboard, Roll Pairs, Lots, Edge Offset, Analytics, Settings, Help.",
+    steps: ["/ search pairs, lots and Edge Offset.  ? the list of shortcuts.", "g then o, d, p, l, e, a, s, h: go to Home, Dashboard, Roll Pairs, Lots, Edge Offset, Analytics, Settings, Help.",
       "m on a pair: Move.  [ collapse the side menu.  Ctrl+Z undo.  Esc close a dialog."] },
 ];
 

@@ -16,19 +16,27 @@ import { Pet2EdgePage } from "./pages/Pet2Edge";
 import { AnalyticsPage } from "./pages/Analytics";
 import { SettingsPage } from "./pages/Settings";
 import { HelpPage } from "./pages/Help";
+import { HomePage } from "./pages/Home";
 import { legacyStore } from "./store/abf-store";
 import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { applyTheme, personalTheme, resolveTheme, setPersonalTheme, THEMES } from "./ui/themes";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
 
 const VIEWS: Array<{ key: ShellView; label: string }> = [
-  { key: "dashboard", label: "Dashboard" }, { key: "roll_pairs", label: "Roll Pairs" }, { key: "substrate_lots", label: "Substrate Lots" },
+  { key: "home", label: "Home" }, { key: "dashboard", label: "Dashboard" }, { key: "roll_pairs", label: "Roll Pairs" }, { key: "substrate_lots", label: "Substrate Lots" },
   { key: "pet2edge", label: "Edge Offset" }, { key: "analytics", label: "Analytics" }, { key: "settings", label: "Settings" }, { key: "help", label: "Help" },
 ];
 /** "g" then a letter jumps to a page (legacy shortcut). */
-const GO_KEYS: Record<string, ShellView> = { d: "dashboard", p: "roll_pairs", l: "substrate_lots", e: "pet2edge", a: "analytics", s: "settings", h: "help" };
+const GO_KEYS: Record<string, ShellView> = { o: "home", d: "dashboard", p: "roll_pairs", l: "substrate_lots", e: "pet2edge", a: "analytics", s: "settings", h: "help" };
 const readLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const writeLS = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
+/** Each person's start page, kept on this PC (legacy "abf.home.<user>"). Default: Home. */
+const startKey = (email: string) => `abf.home.${email.toLowerCase()}`;
+function startPage(email: string): ShellView {
+  const v = readLS(startKey(email));
+  return v && VIEWS.some((x) => x.key === v) ? (v as ShellView) : "home";
+}
 
 type SaveState = "idle" | "saving" | "saved" | "conflict" | "error";
 const SAVE_LABEL: Record<SaveState, string> = { idle: "Saved", saving: "Saving…", saved: "Saved", conflict: "Changed elsewhere - reload", error: "Not saved" };
@@ -39,7 +47,12 @@ export function App({ appName, dataService, currentUser }: AppProps) {
   const [data, setData] = useState<AbfData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const [route, setRoute] = useState(() => parseShellHash(window.location.hash));
+  const [route, setRoute] = useState(() => {
+    // no page in the address: open this person's start page
+    if (!window.location.hash.replace(/^#\/?/, "")) history.replaceState(null, "", shellHash(startPage(currentUser.email)));
+    return parseShellHash(window.location.hash);
+  });
+  const [start, setStart] = useState<ShellView>(() => startPage(currentUser.email));
   const { toasts, pushToast, dismissToast } = useToasts();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -142,6 +155,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
 
   function page(d: AbfData) {
     switch (view) {
+      case "home": return <HomePage />;
       case "dashboard": return <DashboardPage data={d} />;
       case "roll_pairs": return selectedId ? <PairDetail data={d} pairId={selectedId} /> : <RollPairsList key={status ?? ""} data={d} statusFilter={status} query={search} />;
       case "substrate_lots": return selectedId ? <LotDetail data={d} lotId={selectedId} /> : <LotsList data={d} query={search} />;
@@ -175,6 +189,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
         </div>
         <select className="theme-picker" aria-label="Theme (kept on this PC)" value={personal ?? ""} onChange={(e) => { const k = e.target.value || null; setPersonalTheme(currentUser.email, k); setPersonal(k); }}>
           <option value="">Theme: office default</option>{THEMES.map((t) => <option key={t.key} value={t.key}>Theme: {t.name}</option>)}</select>
+        <select className="theme-picker" aria-label="Start page (kept on this PC)" value={start} onChange={(e) => { const v = e.target.value as ShellView; writeLS(startKey(currentUser.email), v); setStart(v); }}>
+          {VIEWS.map((v) => <option key={v.key} value={v.key}>Start: {v.label}</option>)}</select>
         <button type="button" className="secondary" onClick={() => setNavCollapsed((v) => !v)} aria-label="Collapse navigation" aria-pressed={navCollapsed}>[</button>
       </div>
 

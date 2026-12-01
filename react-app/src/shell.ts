@@ -1,15 +1,15 @@
 import { statusCounts } from "./domain/insights";
 import type { AbfData } from "./types/abf";
 
-export type ShellView = "dashboard" | "roll_pairs" | "substrate_lots" | "pet2edge" | "analytics" | "settings" | "help";
+export type ShellView = "home" | "dashboard" | "roll_pairs" | "substrate_lots" | "pet2edge" | "analytics" | "settings" | "help";
 export type SearchResult = { kind: "Pair" | "Lot" | "Supplier" | "PET2EDGE"; label: string; sub: string; view: ShellView; id?: string };
 
 const routeViews: Record<string, ShellView> = {
-  dashboard: "dashboard", pairs: "roll_pairs", roll_pairs: "roll_pairs", lots: "substrate_lots",
+  home: "home", dashboard: "dashboard", pairs: "roll_pairs", roll_pairs: "roll_pairs", lots: "substrate_lots",
   substrate_lots: "substrate_lots", pet2edge: "pet2edge", analytics: "analytics", settings: "settings", help: "help",
 };
 const viewRoutes: Record<ShellView, string> = {
-  dashboard: "dashboard", roll_pairs: "pairs", substrate_lots: "lots", pet2edge: "pet2edge",
+  home: "home", dashboard: "dashboard", roll_pairs: "pairs", substrate_lots: "lots", pet2edge: "pet2edge",
   analytics: "analytics", settings: "settings", help: "help",
 };
 
