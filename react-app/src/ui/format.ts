@@ -43,11 +43,9 @@ export function formatDurationH(hours: number): string {
   return rem ? `${days} d ${rem} h` : `${days} d`;
 }
 
-/** dd.mm.yyyy in Vienna time, like the legacy app. */
+/** dd.mm.yyyy in Vienna time (legacy ui.formatDate). */
 export function formatDate(ts: string | number | Date): string {
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "-";
-  return new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+  return formatTs(ts) === "-" ? "-" : formatTs(ts).slice(0, 10);
 }
 
 export function getSetting<T = unknown>(data: AbfData, key: string, fallback?: T): T {
@@ -105,3 +103,24 @@ export function shortLotLabels(data: AbfData): Record<string, string> {
   }
   return out;
 }
+
+/** dd.mm.yyyy hh:mm in Vienna time (legacy ui.formatTs). */
+export function formatTs(ts: string | number | Date | null | undefined): string {
+  if (!ts) return "-";
+  const d = ts instanceof Date ? ts : new Date(typeof ts === "number" ? ts : String(ts));
+  if (Number.isNaN(d.getTime())) return "-";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Vienna", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+}
+
+/** Whole days / hours / minutes / seconds of a duration in hours, for a live countdown. */
+export function countdownParts(hours: number) {
+  const total = Math.max(0, Math.floor((Number.isFinite(hours) ? hours : 0) * 3600));
+  return { days: Math.floor(total / 86400), hours: Math.floor((total % 86400) / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
+}
+
+export const POSITION_LABEL: Record<string, string> = { T: "Top", B: "Bottom", S: "Single" };
+export const rollsLabel = (affected?: string | null) =>
+  !affected || affected === "both" ? "Both" : ({ T: "Top only", B: "Bottom only", S: "Single" } as Record<string, string>)[affected] ?? affected;

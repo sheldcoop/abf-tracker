@@ -28,7 +28,7 @@ export interface AbfAuditRow {
 }
 
 export interface AbfLifetimeProfile {
-  id?: string;
+  id: string;
   grade_id?: string;
   room_max_h: number;
   fridge_max_h: number;
@@ -69,7 +69,7 @@ export interface AbfRoll {
 }
 
 export interface AbfConditionPeriod {
-  id?: string;
+  id: string;
   roll_id?: string;
   condition?: "room" | "fridge" | "freezer" | string;
   start_ts?: AbfTimestamp;
@@ -91,7 +91,7 @@ export interface AbfSubstrateLot {
 }
 
 export interface AbfUsageRun {
-  id?: string;
+  id: string;
   pair_id?: string;
   lot_id?: string;
   run_ts: AbfTimestamp;
@@ -107,7 +107,7 @@ export interface AbfUsageRun {
 }
 
 export interface AbfLengthMeasurement {
-  id?: string;
+  id: string;
   roll_id?: string;
   ts: AbfTimestamp;
   measured_length_m: number;
@@ -118,7 +118,7 @@ export interface AbfLengthMeasurement {
 }
 
 export interface AbfPet2EdgeValue {
-  id?: string;
+  id: string;
   lot_id?: string;
   stage?: "output" | "dummy" | string;
   side?: "front" | "back" | string;

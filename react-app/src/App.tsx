@@ -10,7 +10,6 @@ import {
   HelpPage,
   type Pet2EdgeDraft,
   Pet2EdgePage,
-  PairDetailPage,
   SettingsPage,
   SubstrateLotsPage,
   type WorkflowAction,
@@ -18,6 +17,7 @@ import {
 import { ToastHost, useToasts } from "./components/toast";
 import { DashboardPage } from "./pages/Dashboard";
 import { RollPairsList } from "./pages/RollPairs";
+import { PairDetail } from "./pages/PairDetail";
 import { legacyStore } from "./store/abf-store";
 import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
@@ -497,7 +497,7 @@ function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snap
   switch (view) {
     case "dashboard": return <DashboardPage data={data} />;
     case "roll_pairs": { const pair = selectedId ? data.roll_pairs.find((p) => p.id === selectedId) : undefined;
-      return pair ? <PairDetailPage data={data} pair={pair} onAction={onAction} /> : <RollPairsList key={statusFilter ?? ""} data={data} statusFilter={statusFilter} query={search} />; }
+      return pair ? <PairDetail data={data} pairId={pair.id} /> : <RollPairsList key={statusFilter ?? ""} data={data} statusFilter={statusFilter} query={search} />; }
     case "substrate_lots": return <SubstrateLotsPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
     case "pet2edge": return <Pet2EdgePage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
     case "analytics": return <AnalyticsPage data={data} counts={counts} selectedId={selectedId} />;

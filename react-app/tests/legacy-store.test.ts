@@ -35,3 +35,36 @@ describe("legacy write rules in React", () => {
     expect(() => store.createPair({ grade_id: "" })).toThrow("Pick an ABF grade");
   });
 });
+
+describe("pair detail writes (same arguments the dialogs send)", () => {
+  it("move, correct, void, archive, restore, swap, unpair", async () => {
+    const data = seed();
+    const store = legacyStore();
+    store._react_attach(data, "usr_prince", async (doc) => ({ revision: doc.revision + 1 }));
+    const pair = data.roll_pairs.find((p) => !p.archived && data.rolls.filter((r) => r.pair_id === p.id).length === 2)!;
+    const roll = data.rolls.find((r) => r.pair_id === pair.id)!;
+    const open = () => data.condition_periods.find((p) => p.roll_id === roll.id && !p.end_ts && !p.voided)!;
+    const target = open().condition === "room" ? "fridge" : "room";
+
+    await store.movePair({ pair_id: pair.id, roll_id: null, condition: target, ts: new Date().toISOString(), thaw_penalty: false, note: "" });
+    expect(open().condition).toBe(target);
+
+    const p = open();
+    await store.correctPeriod({ period_id: p.id, version: p.version, reason: "test", fields: { condition: p.condition, start_ts: p.start_ts, end_ts: null, thaw_penalty: 0, note: "fixed" } });
+    expect(open().note).toBe("fixed");
+
+    const closed = data.condition_periods.find((x) => x.roll_id === roll.id && x.end_ts && !x.voided)!;
+    await store.voidPeriod({ period_id: closed.id, reason: "test" });
+    expect(closed.voided).toBe(true);
+
+    await store.swapPositions({ pair_id: pair.id, reason: "test" });
+    await store.archivePair({ pair_id: pair.id, reason: "test" });
+    expect(pair.archived).toBe(true);
+    await store.restorePair({ pair_id: pair.id, condition: "fridge", reason: "test" });
+    expect(pair.archived).toBe(false);
+
+    const out = await store.unpairPair({ pair_id: pair.id, reason: "test" });
+    expect(data.rolls.filter((r) => r.pair_id === out.created.id)).toHaveLength(1);
+    expect(data.audit_log.filter((a) => a.reason === "test").length).toBeGreaterThan(5);
+  });
+});
