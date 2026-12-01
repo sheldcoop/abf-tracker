@@ -1,0 +1,796 @@
+[
+ {
+  "list": "ABF_Users",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required, unique key in app"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No, required"
+   },
+   {
+    "name": "is_admin",
+    "spec": "Yes/No, required"
+   },
+   {
+    "name": "email",
+    "spec": "Text; matches the Microsoft sign-in"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Settings",
+  "columns": [
+   {
+    "name": "setting_key",
+    "spec": "Text, required"
+   },
+   {
+    "name": "value_json",
+    "spec": "Multiple lines of text, plain text, required"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_LifetimeProfiles",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "room_max_h",
+    "spec": "Number"
+   },
+   {
+    "name": "fridge_max_h",
+    "spec": "Number"
+   },
+   {
+    "name": "freezer_max_h",
+    "spec": "Number"
+   },
+   {
+    "name": "thaw_penalty_room_h",
+    "spec": "Number"
+   },
+   {
+    "name": "source",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "effective_from_ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "is_official",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "superseded_by",
+    "spec": "Text, nullable, references `app_id`"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Grades",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "profile_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "abf_thickness_um",
+    "spec": "Number"
+   },
+   {
+    "name": "pet_thickness_um",
+    "spec": "Number"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Projects",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "code",
+    "spec": "Text, required"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Buildups",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "code",
+    "spec": "Text, required"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Locations",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "condition",
+    "spec": "Choice: freezer/fridge/room"
+   },
+   {
+    "name": "rows",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "cols",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_RollPairs",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "grade_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "film_width_mm",
+    "spec": "Number"
+   },
+   {
+    "name": "abf_thickness_um",
+    "spec": "Number"
+   },
+   {
+    "name": "pet_thickness_um",
+    "spec": "Number"
+   },
+   {
+    "name": "archived",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "location_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "slot_no",
+    "spec": "Number, integer, nullable"
+   },
+   {
+    "name": "legacy_single",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "note",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "archive_reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "archived_ts",
+    "spec": "Date/Time, nullable"
+   },
+   {
+    "name": "created_ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Rolls",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "pair_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "position",
+    "spec": "Choice: T/B/S"
+   },
+   {
+    "name": "supplier_lot_no",
+    "spec": "Text"
+   },
+   {
+    "name": "initial_length_m",
+    "spec": "Number"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "archived",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_ConditionPeriods",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "roll_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "condition",
+    "spec": "Choice: freezer/fridge/room"
+   },
+   {
+    "name": "start_ts",
+    "spec": "Date/Time, required"
+   },
+   {
+    "name": "end_ts",
+    "spec": "Date/Time, nullable"
+   },
+   {
+    "name": "thaw_penalty",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "note",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "voided",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "kind",
+    "spec": "Text"
+   },
+   {
+    "name": "void_reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_SubstrateLots",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "name",
+    "spec": "Text, required"
+   },
+   {
+    "name": "project_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "buildup_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "lot_date",
+    "spec": "Date only"
+   },
+   {
+    "name": "seq_no",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "panels_planned",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "setups_planned",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "panel_size_json",
+    "spec": "Multiple lines text; from `panel_size`"
+   },
+   {
+    "name": "panel_material",
+    "spec": "Text"
+   },
+   {
+    "name": "customer_doe_id",
+    "spec": "Text"
+   },
+   {
+    "name": "description",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "pet_tolerance_mm",
+    "spec": "Number"
+   },
+   {
+    "name": "legacy_name",
+    "spec": "Text"
+   },
+   {
+    "name": "archived",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "created_ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "extra_json",
+    "spec": "Multiple lines text; admin-defined extra fields"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_UsageRuns",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "pair_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "rolls_affected_json",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "lot_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "panels",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "setups",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "m_per_panel",
+    "spec": "Number"
+   },
+   {
+    "name": "m_per_setup",
+    "spec": "Number"
+   },
+   {
+    "name": "length_used_m",
+    "spec": "Number"
+   },
+   {
+    "name": "run_ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "note",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "kind",
+    "spec": "Text"
+   },
+   {
+    "name": "voided",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "void_reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_LengthMeasurements",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "roll_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "radial_thickness_mm",
+    "spec": "Number"
+   },
+   {
+    "name": "core_id_mm",
+    "spec": "Number"
+   },
+   {
+    "name": "abf_um",
+    "spec": "Number"
+   },
+   {
+    "name": "pet_um",
+    "spec": "Number"
+   },
+   {
+    "name": "measured_length_m",
+    "spec": "Number"
+   },
+   {
+    "name": "expected_length_m",
+    "spec": "Number"
+   },
+   {
+    "name": "ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "note",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "kind",
+    "spec": "Text"
+   },
+   {
+    "name": "voided",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "void_reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_Pet2EdgeValues",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "lot_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "stage",
+    "spec": "Choice: dummy/output"
+   },
+   {
+    "name": "side",
+    "spec": "Choice: front/back"
+   },
+   {
+    "name": "corner",
+    "spec": "Choice: TL/TR/BR/BL"
+   },
+   {
+    "name": "edge",
+    "spec": "Choice: tb/lr"
+   },
+   {
+    "name": "value_mm",
+    "spec": "Number"
+   },
+   {
+    "name": "ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "kind",
+    "spec": "Text"
+   },
+   {
+    "name": "voided",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "void_reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "created_by",
+    "spec": "Text"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_AuditLog",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "ts",
+    "spec": "Date/Time, required"
+   },
+   {
+    "name": "user_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "entity",
+    "spec": "Text, required"
+   },
+   {
+    "name": "entity_id",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "action",
+    "spec": "Text, required"
+   },
+   {
+    "name": "field_name",
+    "spec": "Text, nullable"
+   },
+   {
+    "name": "old_value_json",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "new_value_json",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "reason",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_LegacyIdMap",
+  "columns": [
+   {
+    "name": "old_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "new_entity",
+    "spec": "Text, required"
+   },
+   {
+    "name": "new_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_SystemState",
+  "columns": [
+   {
+    "name": "state_key",
+    "spec": "Text, required"
+   },
+   {
+    "name": "state_value_json",
+    "spec": "Multiple lines text"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "updated_ts",
+    "spec": "Date/Time"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ },
+ {
+  "list": "ABF_LotFields",
+  "columns": [
+   {
+    "name": "app_id",
+    "spec": "Text, required"
+   },
+   {
+    "name": "label",
+    "spec": "Text, required"
+   },
+   {
+    "name": "type",
+    "spec": "Text"
+   },
+   {
+    "name": "required",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "active",
+    "spec": "Yes/No"
+   },
+   {
+    "name": "sort",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "version",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "data_json",
+    "spec": "Multiple lines text; the complete record"
+   }
+  ]
+ }
+]

@@ -151,4 +151,6 @@ export interface AbfData {
   pet2edge_values: AbfPet2EdgeValue[];
   audit_log: AbfAuditRow[];
   legacy_id_map: Record<string, unknown>[];
+  /** Admin-defined extra lot fields (definitions). */
+  lot_fields?: Array<Record<string, unknown> & { id: string }>;
 }

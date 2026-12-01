@@ -12,6 +12,10 @@ This blueprint maps the current `abf_data.json` schema to SharePoint Lists with 
 
 ## Required lists (core)
 
+Every list also has a `data_json` column (Multiple lines of text) holding the complete record as the app
+stores it. The app reads and writes that column, so no field is ever lost; the other columns mirror the
+record for indexes, SharePoint views and Power BI. `Title` holds the record ID.
+
 1. **ABF_Users**
 2. **ABF_Settings**
 3. **ABF_LifetimeProfiles**
@@ -28,7 +32,8 @@ This blueprint maps the current `abf_data.json` schema to SharePoint Lists with 
 14. **ABF_Pet2EdgeValues**
 15. **ABF_AuditLog**
 16. **ABF_LegacyIdMap**
-17. **ABF_SystemState** (single-row metadata)
+17. **ABF_SystemState**
+18. **ABF_LotFields** (admin-defined extra fields on lots) (single-row metadata)
 
 ## Column mapping
 
@@ -121,7 +126,7 @@ Indexes: `app_id`, `archived`, `grade_id`, `location_id`.
 ### 9) ABF_Rolls
 - `app_id` (Text, required)
 - `pair_id` (Text, required)
-- `position` (Choice: T/B)
+- `position` (Choice: T/B/S)
 - `supplier_lot_no` (Text)
 - `initial_length_m` (Number)
 - `version` (Number, integer)
@@ -191,20 +196,21 @@ Indexes: `app_id`, `pair_id`, `lot_id`, `run_ts`, `voided`.
 ### 13) ABF_LengthMeasurements
 - `app_id` (Text, required)
 - `roll_id` (Text, required)
-- `method` (Text)
+- `radial_thickness_mm` (Number)
 - `core_id_mm` (Number)
-- `outer_d_mm` (Number)
-- `abf_thickness_um` (Number)
-- `pet_thickness_um` (Number)
-- `computed_length_m` (Number)
-- `measured_ts` (Date/Time)
+- `abf_um` (Number)
+- `pet_um` (Number)
+- `measured_length_m` (Number)
+- `expected_length_m` (Number)
+- `ts` (Date/Time)
 - `note` (Multiple lines text)
+- `kind` (Text)
 - `voided` (Yes/No)
 - `void_reason` (Multiple lines text)
 - `created_by` (Text)
 - `version` (Number, integer)
 
-Indexes: `app_id`, `roll_id`, `measured_ts`, `voided`.
+Indexes: `app_id`, `roll_id`, `ts`, `voided`.
 
 ### 14) ABF_Pet2EdgeValues
 - `app_id` (Text, required)
@@ -251,6 +257,17 @@ Indexes: composite uniqueness in app (`old_id` + `new_entity`), plus `new_id`.
 - `updated_ts` (Date/Time)
 
 Indexes: `state_key`.
+
+### 18) ABF_LotFields
+- `app_id` (Text, required)
+- `label` (Text, required)
+- `type` (Text)
+- `required` (Yes/No)
+- `active` (Yes/No)
+- `sort` (Number, integer)
+- `version` (Number, integer)
+
+Indexes: `app_id`.
 
 ---
 

@@ -46,15 +46,22 @@ def field_xml(name, spec, required, indexed):
     return xml
 
 lists = []
+columns = []
 for title, body in re.findall(r"### \d+\) (ABF_\w+)\n(.*?)(?=\n### |\n---)", md, re.S):
     lines = re.findall(r"^- `(\w+)` \((.*)\)$", body, re.M)
     lines += [re.match(r"- `(\w+)` \((.*)\)", l).groups() for l in EXTRA.get(title, [])]
     idx_line = re.search(r"^Indexes:(.*)$", body, re.M)
     indexed = set(re.findall(r"`(\w+)`", idx_line.group(1))) if idx_line else set()
     indexed |= set(EXTRA_INDEX.get(title, []))
+    lines.append(("data_json", "Multiple lines text; the complete record"))
     fields = [field_xml(n, spec, "required" in spec.lower(), n in indexed) for n, spec in lines]
     lists.append({"title": title, "fields": fields})
+    columns.append({"list": title, "columns": [{"name": n, "spec": spec} for n, spec in lines]})
 
 out = ROOT / "sharepoint" / "abf-lists.json"
 out.write_text(json.dumps(lists, indent=1))
+# The app reads the same column list (mirror columns it fills on every save).
+gen = ROOT / "react-app" / "src" / "repositories" / "sharepoint" / "columns.generated.json"
+gen.parent.mkdir(parents=True, exist_ok=True)
+gen.write_text(json.dumps(columns, indent=1))
 print(f"{len(lists)} lists, {sum(len(l['fields']) for l in lists)} columns -> {out}")

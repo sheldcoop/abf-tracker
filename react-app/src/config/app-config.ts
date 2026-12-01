@@ -18,6 +18,7 @@ export interface SharePointListConfig {
   audit_log: string;
   legacy_id_map: string;
   system_state: string;
+  lot_fields: string;
 }
 
 export interface AppRuntimeConfig {
@@ -62,6 +63,7 @@ export function loadAppConfig(): AppRuntimeConfig {
       audit_log: str("VITE_SHAREPOINT_LIST_AUDIT_LOG", "ABF_AuditLog"),
       legacy_id_map: str("VITE_SHAREPOINT_LIST_LEGACY_ID_MAP", "ABF_LegacyIdMap"),
       system_state: str("VITE_SHAREPOINT_LIST_SYSTEM_STATE", "ABF_SystemState"),
+      lot_fields: str("VITE_SHAREPOINT_LIST_LOT_FIELDS", "ABF_LotFields"),
     },
     dataverseEnvironmentUrl: str("VITE_DATAVERSE_ENVIRONMENT_URL"),
     dataverseApiVersion: str("VITE_DATAVERSE_API_VERSION", "v9.2"),

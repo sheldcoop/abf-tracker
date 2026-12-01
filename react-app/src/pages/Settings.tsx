@@ -433,7 +433,7 @@ function HealthTab({ data }: { data: AbfData }) {
 /* ------------------------------------------------------------------ import / export */
 
 function ImportTab({ data, setOpen, close }: Ctx) {
-  const { run, store, toast } = useStore();
+  const { run, store, toast, replaceAll } = useStore();
   const [parsed, setParsed] = useState<any>(null);
   const [mapping, setMapping] = useState<any[]>([]);
   const [built, setBuilt] = useState<any>(null);
@@ -494,6 +494,28 @@ function ImportTab({ data, setOpen, close }: Ctx) {
       <div style={{ marginTop: 12 }}><button type="button" className="btn-primary" onClick={() => exportKeys(null)}>⭳ Export everything</button></div>
     </Card>
 
+    <Card title="Load a JSON file (replaces all data)">
+      <p className="hint">Use this once to fill the SharePoint lists from <span className="mono">abf_data.json</span> (the HTML app's data file), or to put back a copy downloaded below. Everything currently stored is replaced by the file.</p>
+      <Field label="Data file (.json)"><input type="file" accept=".json,application/json" onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const p = store._pure;
+            const next = p.migrate(p.validateAndFill(JSON.parse(String(reader.result))));
+            const n = (k: string) => (next[k] ?? []).length;
+            setOpen(<Dialog title="Replace all data?" submitLabel="Replace all data" danger onClose={close} onSubmit={async () => {
+              await replaceAll(next); toast("success", "Data loaded from the file.");
+            }}><p>The file holds {n("roll_pairs")} pairs, {n("substrate_lots")} lots, {n("usage_runs")} usage runs, {n("pet2edge_values")} Edge Offset values and {n("audit_log")} audit entries.
+              Everything currently stored ({data.roll_pairs.length} pairs, {data.substrate_lots.length} lots) is replaced.</p></Dialog>);
+          } catch (ex) { toast("error", `That file could not be read: ${(ex as Error).message}`); }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      }} /></Field>
+    </Card>
+
     <Card title="Download a copy of all data">
       <p className="hint">The whole dataset as one JSON file, the same format the HTML app used. SharePoint keeps its own version history of every list item.</p>
       <button type="button" className="btn" onClick={() => {
@@ -535,6 +557,11 @@ function AdminTab({ data, setOpen, close }: Ctx) {
     <Card title="Who can change settings">
       <p className="hint">There is no PIN in this version. Administrators are the users with "Administrator" ticked under Users, matched to their Microsoft sign-in by email. At least one active administrator must remain.</p>
     </Card>
+    <Card title="Start fresh (for go-live)">
+      <p className="hint">Removes every roll pair, roll, condition period, substrate lot, usage run, measurement, Edge Offset value and the audit log, so the test data is gone.
+        Keeps users, settings, lifetime profiles, grades, projects, build-ups, locations and lot fields. Download a copy first (Import / export) if you may need the test data again.</p>
+      <button type="button" className="btn-danger" onClick={() => setOpen(<StartFreshDialog data={data} onClose={close} />)}>Start fresh…</button>
+    </Card>
     <Card title="Purge archived pairs">
       <p className="hint">{archived} archived pair(s). Purging deletes them and their rolls, periods, usage runs and measurements for good. This is the only delete in the app; the audit entry stays.</p>
       <Field label="Older than (days)"><input type="number" min="0" step="1" style={{ maxWidth: 200 }} value={days} onChange={(e) => setDays(e.target.value)} /></Field>
@@ -547,4 +574,17 @@ function AdminTab({ data, setOpen, close }: Ctx) {
       }}>Purge</button>
     </Card>
   </>;
+}
+
+function StartFreshDialog({ data, onClose }: { data: AbfData; onClose: () => void }) {
+  const { replaceAll, toast } = useStore();
+  const [typed, setTyped] = useState("");
+  return <Dialog title="Start fresh" submitLabel="Remove all test data" danger onClose={onClose} onSubmit={async () => {
+    if (typed.trim().toUpperCase() !== "START FRESH") return 'Type START FRESH to confirm';
+    await replaceAll({ ...data, roll_pairs: [], rolls: [], condition_periods: [], substrate_lots: [], usage_runs: [], length_measurements: [], pet2edge_values: [], audit_log: [], legacy_id_map: [] });
+    toast("success", "Test data removed. The lists, users and settings are kept.");
+  }}>
+    <p>This removes {data.roll_pairs.length} pairs, {data.substrate_lots.length} lots and {data.audit_log.length} audit entries for good. It cannot be undone in the app.</p>
+    <Field label='Type "START FRESH" to confirm'><input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+  </Dialog>;
 }

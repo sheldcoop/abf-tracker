@@ -9,6 +9,11 @@ export interface StoreApi {
    */
   run<T>(write: (store: LegacyStore) => Promise<T> | T): Promise<T>;
   toast(kind: "success" | "error" | "info", message: string): void;
+  /**
+   * Replaces the whole dataset (JSON import, start fresh): saved through the repository, then reloaded.
+   * Outside the legacy store rules on purpose; callers ask for confirmation first.
+   */
+  replaceAll(data: import("../types/abf").AbfData): Promise<void>;
 }
 
 export const StoreContext = createContext<StoreApi | null>(null);

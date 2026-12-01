@@ -106,6 +106,18 @@ export function App({ appName, dataService, currentUser }: AppProps) {
         setUndo(legacyStore().undoInfo());
       }
     },
+    async replaceAll(next) {
+      setSaveState("saving");
+      try {
+        const cur = legacyStore().data();
+        await dataService.save({ ...next, revision: cur.revision, saved_by: actorIdFor(currentUser, cur) });
+        setSaveState("saved");
+      } catch (e) {
+        setSaveState(e instanceof Error && /changed by|another session|revision/i.test(e.message) ? "conflict" : "error");
+        throw e;
+      }
+      await reload();
+    },
   }), []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function reload() {

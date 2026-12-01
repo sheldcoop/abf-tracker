@@ -6,7 +6,8 @@
    "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
    "<Field Name='active' StaticName='active' DisplayName='active' Required='TRUE' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
    "<Field Name='is_admin' StaticName='is_admin' DisplayName='is_admin' Required='TRUE' Type='Boolean'><Default>0</Default></Field>",
-   "<Field Name='email' StaticName='email' DisplayName='email' Type='Text' MaxLength='255' Indexed='TRUE' />"
+   "<Field Name='email' StaticName='email' DisplayName='email' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -14,7 +15,8 @@
   "fields": [
    "<Field Name='setting_key' StaticName='setting_key' DisplayName='setting_key' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='value_json' StaticName='value_json' DisplayName='value_json' Required='TRUE' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
-   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -29,7 +31,8 @@
    "<Field Name='source' StaticName='source' DisplayName='source' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='effective_from_ts' StaticName='effective_from_ts' DisplayName='effective_from_ts' Type='DateTime' Format='DateTime' />",
    "<Field Name='is_official' StaticName='is_official' DisplayName='is_official' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
-   "<Field Name='superseded_by' StaticName='superseded_by' DisplayName='superseded_by' Type='Text' MaxLength='255' />"
+   "<Field Name='superseded_by' StaticName='superseded_by' DisplayName='superseded_by' Type='Text' MaxLength='255' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -40,7 +43,8 @@
    "<Field Name='profile_id' StaticName='profile_id' DisplayName='profile_id' Type='Text' MaxLength='255' />",
    "<Field Name='abf_thickness_um' StaticName='abf_thickness_um' DisplayName='abf_thickness_um' Type='Number' />",
    "<Field Name='pet_thickness_um' StaticName='pet_thickness_um' DisplayName='pet_thickness_um' Type='Number' />",
-   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -49,7 +53,8 @@
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='code' StaticName='code' DisplayName='code' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='name' StaticName='name' DisplayName='name' Required='TRUE' Type='Text' MaxLength='255' />",
-   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -57,7 +62,8 @@
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='code' StaticName='code' DisplayName='code' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
-   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -68,7 +74,8 @@
    "<Field Name='condition' StaticName='condition' DisplayName='condition' Type='Choice'><CHOICES><CHOICE>freezer</CHOICE><CHOICE>fridge</CHOICE><CHOICE>room</CHOICE></CHOICES></Field>",
    "<Field Name='rows' StaticName='rows' DisplayName='rows' Type='Number' Decimals='0' />",
    "<Field Name='cols' StaticName='cols' DisplayName='cols' Type='Number' Decimals='0' />",
-   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>"
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -88,7 +95,8 @@
    "<Field Name='archive_reason' StaticName='archive_reason' DisplayName='archive_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='archived_ts' StaticName='archived_ts' DisplayName='archived_ts' Type='DateTime' Format='DateTime' />",
    "<Field Name='created_ts' StaticName='created_ts' DisplayName='created_ts' Type='DateTime' Format='DateTime' />",
-   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />"
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -96,11 +104,12 @@
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='pair_id' StaticName='pair_id' DisplayName='pair_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
-   "<Field Name='position' StaticName='position' DisplayName='position' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE></CHOICES></Field>",
+   "<Field Name='position' StaticName='position' DisplayName='position' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE><CHOICE>S</CHOICE></CHOICES></Field>",
    "<Field Name='supplier_lot_no' StaticName='supplier_lot_no' DisplayName='supplier_lot_no' Type='Text' MaxLength='255' />",
    "<Field Name='initial_length_m' StaticName='initial_length_m' DisplayName='initial_length_m' Type='Number' />",
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
-   "<Field Name='archived' StaticName='archived' DisplayName='archived' Type='Boolean'><Default>0</Default></Field>"
+   "<Field Name='archived' StaticName='archived' DisplayName='archived' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -117,7 +126,8 @@
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
    "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",
    "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
-   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />"
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -141,7 +151,8 @@
    "<Field Name='created_ts' StaticName='created_ts' DisplayName='created_ts' Type='DateTime' Format='DateTime' />",
    "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
-   "<Field Name='extra_json' StaticName='extra_json' DisplayName='extra_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+   "<Field Name='extra_json' StaticName='extra_json' DisplayName='extra_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -162,7 +173,8 @@
    "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
    "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
-   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -170,18 +182,20 @@
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='roll_id' StaticName='roll_id' DisplayName='roll_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
-   "<Field Name='method' StaticName='method' DisplayName='method' Type='Text' MaxLength='255' />",
+   "<Field Name='radial_thickness_mm' StaticName='radial_thickness_mm' DisplayName='radial_thickness_mm' Type='Number' />",
    "<Field Name='core_id_mm' StaticName='core_id_mm' DisplayName='core_id_mm' Type='Number' />",
-   "<Field Name='outer_d_mm' StaticName='outer_d_mm' DisplayName='outer_d_mm' Type='Number' />",
-   "<Field Name='abf_thickness_um' StaticName='abf_thickness_um' DisplayName='abf_thickness_um' Type='Number' />",
-   "<Field Name='pet_thickness_um' StaticName='pet_thickness_um' DisplayName='pet_thickness_um' Type='Number' />",
-   "<Field Name='computed_length_m' StaticName='computed_length_m' DisplayName='computed_length_m' Type='Number' />",
-   "<Field Name='measured_ts' StaticName='measured_ts' DisplayName='measured_ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='abf_um' StaticName='abf_um' DisplayName='abf_um' Type='Number' />",
+   "<Field Name='pet_um' StaticName='pet_um' DisplayName='pet_um' Type='Number' />",
+   "<Field Name='measured_length_m' StaticName='measured_length_m' DisplayName='measured_length_m' Type='Number' />",
+   "<Field Name='expected_length_m' StaticName='expected_length_m' DisplayName='expected_length_m' Type='Number' />",
+   "<Field Name='ts' StaticName='ts' DisplayName='ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
    "<Field Name='note' StaticName='note' DisplayName='note' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",
    "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
    "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
-   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -199,7 +213,8 @@
    "<Field Name='voided' StaticName='voided' DisplayName='voided' Type='Boolean' Indexed='TRUE'><Default>0</Default></Field>",
    "<Field Name='void_reason' StaticName='void_reason' DisplayName='void_reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
-   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />"
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -214,7 +229,8 @@
    "<Field Name='field_name' StaticName='field_name' DisplayName='field_name' Type='Text' MaxLength='255' />",
    "<Field Name='old_value_json' StaticName='old_value_json' DisplayName='old_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='new_value_json' StaticName='new_value_json' DisplayName='new_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
-   "<Field Name='reason' StaticName='reason' DisplayName='reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+   "<Field Name='reason' StaticName='reason' DisplayName='reason' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -222,7 +238,8 @@
   "fields": [
    "<Field Name='old_id' StaticName='old_id' DisplayName='old_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='new_entity' StaticName='new_entity' DisplayName='new_entity' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
-   "<Field Name='new_id' StaticName='new_id' DisplayName='new_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />"
+   "<Field Name='new_id' StaticName='new_id' DisplayName='new_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
  {
@@ -231,7 +248,21 @@
    "<Field Name='state_key' StaticName='state_key' DisplayName='state_key' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='state_value_json' StaticName='state_value_json' DisplayName='state_value_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
-   "<Field Name='updated_ts' StaticName='updated_ts' DisplayName='updated_ts' Type='DateTime' Format='DateTime' />"
+   "<Field Name='updated_ts' StaticName='updated_ts' DisplayName='updated_ts' Type='DateTime' Format='DateTime' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
+  "title": "ABF_LotFields",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='label' StaticName='label' DisplayName='label' Required='TRUE' Type='Text' MaxLength='255' />",
+   "<Field Name='type' StaticName='type' DisplayName='type' Type='Text' MaxLength='255' />",
+   "<Field Name='required' StaticName='required' DisplayName='required' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='active' StaticName='active' DisplayName='active' Type='Boolean'><Default>0</Default></Field>",
+   "<Field Name='sort' StaticName='sort' DisplayName='sort' Type='Number' Decimals='0' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  }
 ]
