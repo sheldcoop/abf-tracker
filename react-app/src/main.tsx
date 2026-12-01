@@ -4,7 +4,9 @@ import { App } from "./App";
 import { loadAppConfig } from "./config/app-config";
 import { createDataService } from "./services/service-factory";
 import { loadCurrentUser } from "./identity/current-user";
+import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/dashboard.css";
 
 const config = loadAppConfig();
 const root = createRoot(document.getElementById("root")!);

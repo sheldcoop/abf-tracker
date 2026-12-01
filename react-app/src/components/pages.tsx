@@ -31,26 +31,6 @@ function EmptyState({ title, children }: { title: string; children: ReactNode })
   return <div className="empty-state"><span className="empty-icon">◌</span><strong>{title}</strong><p>{children}</p></div>;
 }
 
-export function DashboardPage({ data, counts }: PageProps) {
-  const insights = pairInsights(data);
-  const activeInsights = insights.filter(({ pair }) => !pair.archived);
-  const activePairs = activeInsights.map(({ pair }) => pair);
-  const archivedPairs = data.roll_pairs.length - activePairs.length;
-  const attention = activeInsights.filter((item) => item.status !== "ok" || item.low_length).sort((a, b) => a.time_left_h - b.time_left_h);
-  const floorLife = activeInsights.length ? activeInsights.reduce((sum, item) => sum + item.pct, 0) / activeInsights.length : 0;
-  const kpis = [["Active pairs", activePairs.length, "ok"], ["Needs attention", attention.length, attention.length ? "warning" : "ok"], ["Avg floor life", `${floorLife.toFixed(0)}%`, floorLife < 25 ? "warning" : "ok"], ["Substrate lots", counts.lots, "info"]];
-  return <main className="page-stack">
-    <PageTitle eyebrow="Mission control" title="Dashboard" description="A live view of ABF stock, floor life and production readiness." action={<span className="save-led"><i /> Revision {data.revision}</span>} />
-    <section className="kpi-grid">{kpis.map(([label, value, status]) => <div className="kpi-card" key={String(label)}><span className="kpi-label">{label}</span><strong>{value}</strong><StatusBadge value={String(status === "info" ? "Tracked" : status === "ok" ? "All clear" : "Review")} /></div>)}</section>
-    <div className="dashboard-grid">
-      <section className="panel"><div className="panel-heading"><div><h3>Needs attention</h3><p className="muted">Computed from floor-life, length and the configured domain thresholds.</p></div><span className="count-pill">{attention.length}</span></div>
-        {attention.length ? <div className="urgent-list">{attention.slice(0, 8).map((item) => <div className="urgent-row" key={item.pair.id}><div><strong>{item.pair.id}</strong><span>{item.pair.top_lot ?? "Top"} / {item.pair.bottom_lot ?? "Bottom"} · {item.pct.toFixed(0)}% life · {item.length_m.toFixed(1)} m</span></div><StatusBadge value={item.expired ? "Expired" : item.status === "blocked" ? "Blocked" : item.low_length ? "Low length" : item.status} /></div>)}</div> : <EmptyState title="No urgent pairs">All active pairs are above the configured floor-life and length thresholds.</EmptyState>}
-      </section>
-      <section className="panel"><div className="panel-heading"><div><h3>Floor-life and storage</h3><p className="muted">Live condition periods and pair lifecycle from the typed snapshot.</p></div></div><div className="overview-list"><div><span>Open condition periods</span><strong>{data.condition_periods.filter((p) => !p.end_ts && !p.voided).length}</strong></div><div><span>Archived pairs</span><strong>{archivedPairs}</strong></div><div><span>Expired / blocked</span><strong>{activeInsights.filter((item) => item.expired || item.status === "blocked").length}</strong></div><div><span>Usage runs</span><strong>{counts.usageRuns}</strong></div></div></section>
-    </div>
-    <section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p className="muted">Latest saved audit events from the repository.</p></div></div>{data.audit_log.length ? <div className="activity-list">{data.audit_log.slice(-6).reverse().map((entry) => <div className="activity-row" key={entry.id}><span className="activity-dot" /><div><strong>{entry.action}</strong><span>{entry.entity} {entry.entity_id ?? ""}</span></div><time>{String(entry.ts)}</time></div>)}</div> : <EmptyState title="No activity yet">Mutations will appear here after the first workflow action.</EmptyState>}</section>
-  </main>;
-}
 
 
 export function RollPairsPage({ data, onAction, selectedId, statusFilter }: PageProps) {

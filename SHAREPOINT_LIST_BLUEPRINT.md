@@ -209,7 +209,7 @@ Indexes: `app_id`, `roll_id`, `measured_ts`, `voided`.
 ### 14) ABF_Pet2EdgeValues
 - `app_id` (Text, required)
 - `lot_id` (Text, required)
-- `stage` (Choice: dummy/lot_output)
+- `stage` (Choice: dummy/output)
 - `side` (Choice: front/back)
 - `corner` (Choice: TL/TR/BR/BL)
 - `edge` (Choice: T/B/L/R)

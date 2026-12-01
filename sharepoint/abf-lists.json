@@ -189,7 +189,7 @@
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='lot_id' StaticName='lot_id' DisplayName='lot_id' Required='TRUE' Type='Text' MaxLength='255' Indexed='TRUE' />",
-   "<Field Name='stage' StaticName='stage' DisplayName='stage' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>dummy</CHOICE><CHOICE>lot_output</CHOICE></CHOICES></Field>",
+   "<Field Name='stage' StaticName='stage' DisplayName='stage' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>dummy</CHOICE><CHOICE>output</CHOICE></CHOICES></Field>",
    "<Field Name='side' StaticName='side' DisplayName='side' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>front</CHOICE><CHOICE>back</CHOICE></CHOICES></Field>",
    "<Field Name='corner' StaticName='corner' DisplayName='corner' Type='Choice'><CHOICES><CHOICE>TL</CHOICE><CHOICE>TR</CHOICE><CHOICE>BR</CHOICE><CHOICE>BL</CHOICE></CHOICES></Field>",
    "<Field Name='edge' StaticName='edge' DisplayName='edge' Type='Choice'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE><CHOICE>L</CHOICE><CHOICE>R</CHOICE></CHOICES></Field>",

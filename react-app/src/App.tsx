@@ -7,7 +7,6 @@ import type { AbfCondition } from "./services/roll-pair-workflow-service";
 import { snapshotCounts } from "./domain/abf-domain";
 import {
   AnalyticsPage,
-  DashboardPage,
   HelpPage,
   type Pet2EdgeDraft,
   Pet2EdgePage,
@@ -17,6 +16,7 @@ import {
   type WorkflowAction,
 } from "./components/pages";
 import { ToastHost, useToasts } from "./components/toast";
+import { DashboardPage } from "./pages/Dashboard";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
 
 type ViewKey = ShellView;
@@ -470,7 +470,7 @@ function toLocalInput(value: string | number): string {
 
 function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snapshotCounts>, onAction: (action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) => void, selectedId: string | undefined, statusFilter: string | undefined, dataService: AbfDataService, onRefresh: () => Promise<void>, adminUnlocked: boolean, actorId: string) {
   switch (view) {
-    case "dashboard": return <DashboardPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
+    case "dashboard": return <DashboardPage data={data} />;
     case "roll_pairs": return <RollPairsPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} statusFilter={statusFilter} />;
     case "substrate_lots": return <SubstrateLotsPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
     case "pet2edge": return <Pet2EdgePage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;

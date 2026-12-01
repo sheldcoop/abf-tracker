@@ -1,0 +1,16 @@
+/* Colour tokens. Dark is the default (Mission Control); [data-theme="light"] overrides.
+   Charts read these through cssColor(), so one palette serves screens and charts. */
+:root {
+  --bg: #0f131a; --surface: #161c26; --surface-2: #1d2532; --border: #2a3343;
+  --text: #e6eaf1; --text-muted: #96a0b2; --accent: #4f9dff;
+  --ok: #2fbf71; --warning: #e8a317; --critical: #f0642c; --expired: #e5484d; --blocked: #7d8696; --neutral: #5b6475;
+  --freezer: #5ac8fa; --fridge: #8b7cf6; --room: #f2b84b;
+  --series-1: #4f9dff; --series-2: #2fbf71; --series-3: #e8a317; --series-4: #c56cf0; --series-5: #ff7a90; --series-6: #3cc8c8;
+}
+:root[data-theme="light"] {
+  --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f0f3f8; --border: #d8dee8;
+  --text: #1b1f27; --text-muted: #5b6474; --accent: #1f6fd6;
+  --ok: #1f9d5a; --warning: #b97900; --critical: #d24f14; --expired: #c9302c; --blocked: #6b7383; --neutral: #8a93a3;
+  --freezer: #1d8fc4; --fridge: #6a5ad8; --room: #b9811c;
+  --series-1: #1f6fd6; --series-2: #1f9d5a; --series-3: #b97900; --series-4: #9b4fd0; --series-5: #d84a63; --series-6: #1f9a9a;
+}
