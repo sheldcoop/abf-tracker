@@ -32,13 +32,14 @@ export type AbfCollection =
   | "audit_log"
   | "legacy_id_map";
 
+/**
+ * Where the dataset lives. The app loads the whole dataset once, the legacy store rules change it
+ * in memory, and saveData writes it back (a backend may write only the rows that changed).
+ */
 export interface AbfRepository {
   readonly backend: BackendKind;
   loadData(): Promise<AbfData>;
   saveData(data: AbfData): Promise<SaveResult>;
-  createRecord(collection: AbfCollection, record: Record<string, unknown>): Promise<void>;
-  updateRecord(collection: AbfCollection, id: string, patch: Record<string, unknown>): Promise<void>;
-  archiveRecord(collection: AbfCollection, id: string, reason: string): Promise<void>;
+  /** Has someone else saved since `expectedRevision` was loaded? */
   checkConflict(expectedRevision: number): Promise<ConflictResult>;
-  loadAuditHistory(limit?: number): Promise<AbfData["audit_log"]>;
 }

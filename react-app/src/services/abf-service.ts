@@ -9,7 +9,6 @@ export interface AbfDataService {
   readonly backend: BackendKind;
   load(): Promise<AbfData>;
   save(data: AbfData): Promise<AbfData>;
-  loadAudit(limit?: number): Promise<AbfData["audit_log"]>;
 }
 
 export class RepositoryAbfDataService implements AbfDataService {
@@ -33,7 +32,4 @@ export class RepositoryAbfDataService implements AbfDataService {
     return { ...data, revision: saved.revision, saved_ts: saved.saved_ts, saved_by: saved.saved_by };
   }
 
-  loadAudit(limit = 200): Promise<AbfData["audit_log"]> {
-    return this.repository.loadAuditHistory(limit);
-  }
 }

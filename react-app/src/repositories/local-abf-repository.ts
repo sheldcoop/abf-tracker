@@ -1,5 +1,5 @@
 import type { AbfData } from "../types/abf";
-import type { AbfCollection, AbfRepository, ConflictResult, SaveResult } from "./abf-repository";
+import type { AbfRepository, ConflictResult, SaveResult } from "./abf-repository";
 
 const STORAGE_KEY = "abf-tracker.react.data";
 
@@ -39,30 +39,6 @@ export class LocalAbfRepository implements AbfRepository {
     return { revision: saved.revision, saved_ts: saved.saved_ts, saved_by: saved.saved_by ?? "actor_system" };
   }
 
-  async createRecord(collection: AbfCollection, record: Record<string, unknown>): Promise<void> {
-    const data = await this.loadData();
-    const rows = data[collection] as Record<string, unknown>[];
-    rows.push(record);
-    await this.saveData(data);
-  }
-
-  async updateRecord(collection: AbfCollection, id: string, patch: Record<string, unknown>): Promise<void> {
-    const data = await this.loadData();
-    const rows = data[collection] as Record<string, unknown>[];
-    const idx = rows.findIndex((r) => r.id === id || r.app_id === id || r.key === id || r.setting_key === id);
-    if (idx === -1) throw new Error(`Record ${id} not found in ${collection}.`);
-    rows[idx] = { ...rows[idx], ...patch };
-    await this.saveData(data);
-  }
-
-  async archiveRecord(collection: AbfCollection, id: string, reason: string): Promise<void> {
-    await this.updateRecord(collection, id, {
-      archived: true,
-      archive_reason: reason,
-      archived_ts: new Date().toISOString(),
-    });
-  }
-
   async checkConflict(expectedRevision: number): Promise<ConflictResult> {
     const current = readJson<AbfData>(localStorage.getItem(STORAGE_KEY));
     const actual = current?.revision ?? 0;
@@ -73,10 +49,6 @@ export class LocalAbfRepository implements AbfRepository {
     };
   }
 
-  async loadAuditHistory(limit = 200): Promise<AbfData["audit_log"]> {
-    const data = await this.loadData();
-    return [...data.audit_log].sort((a, b) => (a.ts < b.ts ? 1 : -1)).slice(0, limit);
-  }
 }
 
 function createEmptyData(): AbfData {

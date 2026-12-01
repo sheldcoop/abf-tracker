@@ -1,55 +1,46 @@
-# ABF Tracker React App (Migration Target)
+# ABF Tracker - Power Apps code app
 
-This folder contains the React + TypeScript migration target for ABF Tracker.
+React + TypeScript version of the ABF Tracker, built as a Power Apps code app.
+The original HTML app in the parent folder stays as the behaviour reference until go-live.
 
-## Scope in this stage
+## How it is put together
 
-- React + TypeScript app, bundled with webpack (the build Power Apps uploads)
-- Webpack fallback config retained
-- Runtime backend selection (`local` / `sharepoint` / `dataverse`)
-- Repository boundaries:
-  - LocalAbfRepository
-  - SharePointAbfRepository (adapter boundary)
-  - DataverseAbfRepository (adapter boundary)
-- `RepositoryAbfMutationService` application layer for create, update, archive,
-  optimistic revision checks, and audit-log writes. Mutations require the
-  revision the caller loaded and never write the legacy app's data directly.
-- `RollPairWorkflowService` typed pair registration and condition moves,
-  including open-period history, freezer thaw penalties, and legacy validations.
-- `LegacyCoreWorkflowService` typed substrate-lot, usage-run, calculated
-  length-measurement, PET2EDGE, void, and pair archive/restore workflows.
-- Session-scoped Admin unlock boundary
+| Part | Where | Notes |
+|---|---|---|
+| Screens | `src/pages/` | Home, Dashboard, Roll Pairs (list, detail, dialogs), Substrate Lots, Edge Offset, Analytics, Settings, Help |
+| App shell | `src/App.tsx`, `src/shell.ts` | top bar, save lamp, undo, search, status strip, navigation, shortcuts |
+| Calculations | `src/domain/` | floor life, status, length, edge offset, analytics (TypeScript port of `js/domain.js`) |
+| Write rules | `src/legacy/store.js` | **copy** of the HTML app's `js/store.js`, so both apps write the same IDs, records and audit entries. Changes are marked `REACT:` |
+| Import / export, lot fields, 3D tiles | `src/legacy/` | copies of the HTML app's files, unchanged |
+| Data location | `src/repositories/` | `local` (browser, test data), `sharepoint` (17 lists), `dataverse` (later) |
+| Sign-in | `src/identity/current-user.ts` | Microsoft account from Power Apps; a stand-in user when running locally |
 
-The original ABF HTML/JavaScript app remains intact in the parent folder and is
-the behavior reference during migration.
+The copied files under `src/legacy/` are plain JavaScript on purpose. They can be converted to
+TypeScript one at a time later, with tests comparing old and new behaviour. The HTML app's
+folder/backup code inside `store.js` is never called here.
 
 ## Scripts
 
-- `npm run dev` - local dev server on http://127.0.0.1:5174 (test data from `public/abf_data.seed.json`)
+- `npm run dev` - local dev server on http://127.0.0.1:5174 with the test data in `public/abf_data.seed.json`
 - `npm run build` - type check + production build into `dist-webpack/` (what `pac code push` uploads)
-- `npm test` - domain/service tests plus shell/rule tests
-- `npm test` - Node tests
+- `npm test` - domain tests (Node) and screen/rule tests (Vitest)
 
-## Runtime configuration
+Build tool: webpack (Vite was tried and dropped).
 
-Use `.env` (see `.env.example`) with:
+## Configuration (`.env`, see `.env.example`)
 
 - `VITE_DATA_BACKEND=local|sharepoint|dataverse`
-- `VITE_DEV_USER_NAME` / `VITE_DEV_USER_EMAIL` - stand-in user for local runs. Inside Power Apps the Microsoft sign-in is used instead; admins are users with `is_admin` in the Users list, matched by email.
-- SharePoint list names and site URL
-- Dataverse environment URL/API version placeholders
+- `VITE_SHAREPOINT_SITE_URL` and the 17 list names (defaults `ABF_Users` … `ABF_SystemState`)
+- `VITE_DEV_USER_NAME` / `VITE_DEV_USER_EMAIL` - stand-in user for local runs
 
-## Notes
-
-- No production secrets/tokens are stored in this app.
-- SharePoint and Dataverse adapters are explicit boundaries; authenticated
-  connector wiring is required before production use.
+Admins are users with "Administrator" ticked in Settings > Users, matched to the Microsoft sign-in by
+email. Until an admin has an email, the signed-in person is treated as admin (first-time setup).
 
 ## Switching environment
 
-All environment-specific values live in two files:
+Environment values live in two files:
 
-1. `.env` (copy from `.env.example`): data backend, SharePoint site URL, list names.
+1. `.env`: data backend, SharePoint site URL, list names.
 2. `power.config.json`: Power Platform environment and connections. Do not edit by hand; run:
    ```
    pac auth create --environment <environment-id>
@@ -57,3 +48,5 @@ All environment-specific values live in two files:
    pac code add-data-source -a sharepointonline -t <list name> -d <site url>   # once per list
    npm run build && pac code push
    ```
+
+The SharePoint lists are created with the flow in `../sharepoint/CREATE_LISTS.md`.
