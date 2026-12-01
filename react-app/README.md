@@ -12,7 +12,7 @@ The original HTML app in the parent folder stays as the behaviour reference unti
 | Calculations | `src/domain/` | floor life, status, length, edge offset, analytics (TypeScript port of `js/domain.js`) |
 | Write rules | `src/legacy/store.js` | **copy** of the HTML app's `js/store.js`, so both apps write the same IDs, records and audit entries. Changes are marked `REACT:` |
 | Import / export, lot fields, 3D tiles | `src/legacy/` | copies of the HTML app's files, unchanged |
-| Data location | `src/repositories/` | `local` (browser, test data), `sharepoint` (17 lists), `dataverse` (later) |
+| Data location | `src/repositories/` | `local` (browser, test data), `sharepoint` (18 lists, one row per record), `sharepoint-json` (one JSON document in `ABF_Document`), `dataverse` (later) |
 | Sign-in | `src/identity/current-user.ts` | Microsoft account from Power Apps; a stand-in user when running locally |
 
 The copied files under `src/legacy/` are plain JavaScript on purpose. They can be converted to
@@ -29,8 +29,8 @@ Build tool: webpack (Vite was tried and dropped).
 
 ## Configuration (`.env`, see `.env.example`)
 
-- `VITE_DATA_BACKEND=local|sharepoint|dataverse`
-- `VITE_SHAREPOINT_SITE_URL` and the 17 list names (defaults `ABF_Users` … `ABF_SystemState`)
+- `VITE_DATA_BACKEND=local|sharepoint|sharepoint-json|dataverse`
+- the SharePoint list names (defaults as in `SHAREPOINT_LIST_BLUEPRINT.md`)
 - `VITE_DEV_USER_NAME` / `VITE_DEV_USER_EMAIL` - stand-in user for local runs
 
 Admins are users with "Administrator" ticked in Settings > Users, matched to the Microsoft sign-in by
@@ -49,4 +49,4 @@ Environment values live in two files:
    npm run build && pac code push
    ```
 
-The SharePoint lists are created with the flow in `../sharepoint/CREATE_LISTS.md`.
+Going live step by step: **`../GO_LIVE.md`**. Lists: `../sharepoint/CREATE_LISTS.md`; connecting them: `../sharepoint/connect-lists.ps1`.

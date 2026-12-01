@@ -1,0 +1,113 @@
+# ABF Tracker in Power Apps - go-live guide
+
+Step by step, from an empty SharePoint site to people using the app.
+Every step says **who** does it. "You" = the ABF-Tracker site owner.
+
+---
+
+## 0. Before you start
+
+| What | Who | How to check |
+|---|---|---|
+| Code apps switched on in the environment | IT | make.powerapps.com shows your code app after `pac code push` (step 4) |
+| Power Apps Premium licence for every user | IT | portal.office.com > My account > Subscriptions |
+| You own the ABF-Tracker SharePoint site | you | Site > ⚙ > Site contents > + New > List is available |
+| On your PC: Node.js, git, pac CLI | you | `node -v`, `git --version`, `pac --version` |
+
+What to send IT: `react-app/IT_REQUIREMENTS.md`.
+
+---
+
+## 1. Choose how the data is stored
+
+Set once in `react-app/.env` (copy `react-app/.env.example` to `.env` the first time).
+
+| `VITE_DATA_BACKEND=` | Stores the data as | Good for |
+|---|---|---|
+| `sharepoint` (**recommended**) | 18 SharePoint lists, one row per record | many users, fast saves, SharePoint views and Power BI, later move to Dataverse |
+| `sharepoint-json` | one JSON document (like `abf_data.json`) in the list `ABF_Document` | simplest set-up; fine for a few users; no reporting on the data |
+| `local` | this browser only | trying the app with test data |
+
+You can switch later: download a JSON copy (Settings > Import / export), change `.env`, publish,
+then load the copy (step 5).
+
+---
+
+## 2. Create the SharePoint lists (you, once, ~20 min)
+
+Follow `sharepoint/CREATE_LISTS.md` (one Power Automate flow).
+It creates all 19 lists; the single-document mode only uses `ABF_Document`, the rest stay empty.
+
+Check: Site contents shows `ABF_Users` … `ABF_LotFields` and `ABF_Document`.
+
+---
+
+## 3. Connect the lists to the app (you, once, ~5 min)
+
+In a terminal:
+
+```powershell
+cd abf-tracker
+git pull
+cd react-app
+npm install
+pac auth list                          # the right environment marked with *? If not:
+pac auth create --environment <environment-id>
+pac code init --environment <environment-id>   # only the first time
+
+..\sharepoint\connect-lists.ps1               # for sharepoint (18 lists)
+..\sharepoint\connect-lists.ps1 -Mode json    # for sharepoint-json (ABF_Document only)
+```
+
+The script prints the connected names. It must end with "All … list(s) connected."
+
+---
+
+## 4. Publish (you, every time the app changes)
+
+```powershell
+npm run build
+pac code push
+```
+
+Open make.powerapps.com > Apps > ABF Tracker > Play.
+
+---
+
+## 5. First start: fill the data (you, once)
+
+1. Open the app. The yellow banner says "First-time setup": everyone counts as admin until step 2 here.
+2. **Settings > Users**: edit your user, enter your Microsoft email (e.g. `name@ats.net`), tick Administrator, Save.
+   Add the other people with their email; tick Administrator only for those who manage settings.
+3. **Test phase**: Settings > Import / export > **Load a JSON file** > pick `abf_data.json` (the test data).
+4. Test every screen with a colleague, including two people saving at the same time
+   (the second gets "Changed elsewhere - reload").
+
+---
+
+## 6. Go live (you)
+
+1. Settings > Import / export > **Download JSON** (a copy of the test data, just in case).
+2. Settings > Admin > **Start fresh**: removes all test pairs, lots and history; keeps users, settings and lists.
+3. Give users access:
+   - SharePoint: add them to the site's **Members** group (Edit rights, not Owner).
+   - Power Apps: Apps > ABF Tracker > Share > add them (or a group).
+4. Send them the app link. Help is inside the app (Help page, or press ?).
+
+---
+
+## If something goes wrong
+
+| Message | What to do |
+|---|---|
+| "These SharePoint lists are not connected to the app yet: …" | Run step 3 again for the named lists, then step 4. |
+| "Changed elsewhere - reload" | Someone else saved meanwhile. Click Reload and redo your last change. |
+| "Not saved" with Retry | The network dropped. Click Retry; the change is still in the app. |
+| "Settings are for administrators" | An admin ticks Administrator for you in Settings > Users (with your email). |
+| Downloads (CSV/JSON) do nothing | Power Apps may block downloads inside its frame. Tell the developer; it is a known open check. |
+
+## Moving to Dataverse later
+
+Same app, new data location: a Dataverse repository is added next to the SharePoint one
+(`react-app/src/repositories/`), `.env` gets `VITE_DATA_BACKEND=dataverse`, and the data moves with
+Download JSON / Load a JSON file. See `DATAVERSE_MIGRATION_BLUEPRINT.md`.

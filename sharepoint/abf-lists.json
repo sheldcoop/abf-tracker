@@ -264,5 +264,13 @@
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' Decimals='0' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
+ },
+ {
+  "title": "ABF_Document",
+  "fields": [
+   "<Field Name='doc_rev' StaticName='doc_rev' DisplayName='doc_rev' Type='Number' Decimals='0' Indexed='TRUE' />",
+   "<Field Name='part_no' StaticName='part_no' DisplayName='part_no' Type='Number' Decimals='0' />",
+   "<Field Name='content' StaticName='content' DisplayName='content' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
  }
 ]

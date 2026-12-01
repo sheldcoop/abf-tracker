@@ -19,12 +19,13 @@ export interface SharePointListConfig {
   legacy_id_map: string;
   system_state: string;
   lot_fields: string;
+  /** Single-document mode only. */
+  document: string;
 }
 
 export interface AppRuntimeConfig {
   appName: string;
   dataBackend: BackendKind;
-  sharePointSiteUrl: string;
   sharePointLists: SharePointListConfig;
   dataverseEnvironmentUrl: string;
   dataverseApiVersion: string;
@@ -43,8 +44,7 @@ function pick<T extends string>(key: string, allowed: readonly T[], fallback: T)
 export function loadAppConfig(): AppRuntimeConfig {
   return {
     appName: str("VITE_APP_NAME", "ABF Tracker"),
-    dataBackend: pick("VITE_DATA_BACKEND", ["local", "sharepoint", "dataverse"] as const, "local"),
-    sharePointSiteUrl: str("VITE_SHAREPOINT_SITE_URL"),
+    dataBackend: pick("VITE_DATA_BACKEND", ["local", "sharepoint", "sharepoint-json", "dataverse"] as const, "local"),
     sharePointLists: {
       users: str("VITE_SHAREPOINT_LIST_USERS", "ABF_Users"),
       settings: str("VITE_SHAREPOINT_LIST_SETTINGS", "ABF_Settings"),
@@ -64,6 +64,7 @@ export function loadAppConfig(): AppRuntimeConfig {
       legacy_id_map: str("VITE_SHAREPOINT_LIST_LEGACY_ID_MAP", "ABF_LegacyIdMap"),
       system_state: str("VITE_SHAREPOINT_LIST_SYSTEM_STATE", "ABF_SystemState"),
       lot_fields: str("VITE_SHAREPOINT_LIST_LOT_FIELDS", "ABF_LotFields"),
+      document: str("VITE_SHAREPOINT_LIST_DOCUMENT", "ABF_Document"),
     },
     dataverseEnvironmentUrl: str("VITE_DATAVERSE_ENVIRONMENT_URL"),
     dataverseApiVersion: str("VITE_DATAVERSE_API_VERSION", "v9.2"),

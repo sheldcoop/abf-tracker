@@ -53,7 +53,8 @@ for title, body in re.findall(r"### \d+\) (ABF_\w+)\n(.*?)(?=\n### |\n---)", md,
     idx_line = re.search(r"^Indexes:(.*)$", body, re.M)
     indexed = set(re.findall(r"`(\w+)`", idx_line.group(1))) if idx_line else set()
     indexed |= set(EXTRA_INDEX.get(title, []))
-    lines.append(("data_json", "Multiple lines text; the complete record"))
+    if title != "ABF_Document":
+        lines.append(("data_json", "Multiple lines text; the complete record"))
     fields = [field_xml(n, spec, "required" in spec.lower(), n in indexed) for n, spec in lines]
     lists.append({"title": title, "fields": fields})
     columns.append({"list": title, "columns": [{"name": n, "spec": spec} for n, spec in lines]})

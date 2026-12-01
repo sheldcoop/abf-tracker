@@ -1,6 +1,6 @@
 import type { AbfData } from "../types/abf";
 
-export type BackendKind = "local" | "sharepoint" | "dataverse";
+export type BackendKind = "local" | "sharepoint" | "sharepoint-json" | "dataverse";
 
 export interface SaveResult {
   revision: number;

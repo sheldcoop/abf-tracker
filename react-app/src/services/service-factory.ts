@@ -2,6 +2,7 @@ import type { AbfData } from "../types/abf";
 import type { AppRuntimeConfig } from "../config/app-config";
 import { LocalAbfRepository } from "../repositories/local-abf-repository";
 import { SharePointAbfRepository } from "../repositories/sharepoint-abf-repository";
+import { SharePointJsonRepository } from "../repositories/sharepoint-json-repository";
 import { DataverseAbfRepository } from "../repositories/dataverse-abf-repository";
 import { PowerAppsListClient } from "../repositories/sharepoint/list-client";
 import { legacyStore } from "../store/abf-store";
@@ -16,6 +17,8 @@ export function createDataService(config: AppRuntimeConfig): RepositoryAbfDataSe
       return new RepositoryAbfDataService(new LocalAbfRepository());
     case "sharepoint":
       return new RepositoryAbfDataService(new SharePointAbfRepository(new PowerAppsListClient(), config.sharePointLists, seed));
+    case "sharepoint-json":
+      return new RepositoryAbfDataService(new SharePointJsonRepository(new PowerAppsListClient(), config.sharePointLists.document, seed));
     case "dataverse":
       return new RepositoryAbfDataService(new DataverseAbfRepository(config.dataverseEnvironmentUrl, config.dataverseApiVersion));
   }

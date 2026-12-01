@@ -33,7 +33,8 @@ record for indexes, SharePoint views and Power BI. `Title` holds the record ID.
 15. **ABF_AuditLog**
 16. **ABF_LegacyIdMap**
 17. **ABF_SystemState**
-18. **ABF_LotFields** (admin-defined extra fields on lots) (single-row metadata)
+18. **ABF_LotFields** (admin-defined extra fields on lots)
+19. **ABF_Document** (single-document mode only) (single-row metadata)
 
 ## Column mapping
 
@@ -268,6 +269,15 @@ Indexes: `state_key`.
 - `version` (Number, integer)
 
 Indexes: `app_id`.
+
+### 19) ABF_Document
+Only used in the single-document mode (`VITE_DATA_BACKEND=sharepoint-json`): the whole dataset as one
+JSON document, split into parts of up to 60,000 characters (a list text column holds about 63,000).
+- `doc_rev` (Number, integer; the revision these parts belong to)
+- `part_no` (Number, integer)
+- `content` (Multiple lines text; one part of the JSON document)
+
+Indexes: `doc_rev`.
 
 ---
 

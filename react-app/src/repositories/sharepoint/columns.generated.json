@@ -792,5 +792,22 @@
     "spec": "Multiple lines text; the complete record"
    }
   ]
+ },
+ {
+  "list": "ABF_Document",
+  "columns": [
+   {
+    "name": "doc_rev",
+    "spec": "Number, integer; the revision these parts belong to"
+   },
+   {
+    "name": "part_no",
+    "spec": "Number, integer"
+   },
+   {
+    "name": "content",
+    "spec": "Multiple lines text; one part of the JSON document"
+   }
+  ]
  }
 ]

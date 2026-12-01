@@ -1,4 +1,4 @@
-# Create the 18 ABF lists with Power Automate
+# Create the ABF lists (18 + ABF_Document) with Power Automate
 
 One flow, run once. It creates every list from `abf-lists.json` with its columns
 and indexes. You need: owner rights on the ABF-Tracker site and Power Automate.
@@ -82,7 +82,7 @@ Rename this action to **Create column**.
 
 ## Step 8: Check
 
-- **Site contents**: 18 lists `ABF_Users` … `ABF_LotFields`.
+- **Site contents**: 19 lists `ABF_Users` … `ABF_LotFields` and `ABF_Document`.
 - Open **ABF_RollPairs** → the columns `app_id`, `grade_id`, `film_width_mm`, … are there.
 - Flow run: all steps green. If any **Create column** is red, open it and send a
   screenshot of the error.
