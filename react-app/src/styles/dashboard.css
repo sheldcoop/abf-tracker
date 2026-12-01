@@ -1,9 +1,9 @@
 .dash { color: var(--text); }
 .dash .num { font-variant-numeric: tabular-nums; }
 .dash a { color: inherit; text-decoration: none; }
-.dash .btn { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 13px; }
-.dash .btn:hover { border-color: var(--accent); }
-.dash .btn-sm { padding: 3px 10px; font-size: 12px; }
+.btn { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 13px; }
+.btn:hover { border-color: var(--accent); }
+.btn-sm { padding: 3px 10px; font-size: 12px; }
 
 /* KPI tiles */
 .dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

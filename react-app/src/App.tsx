@@ -10,13 +10,14 @@ import {
   HelpPage,
   type Pet2EdgeDraft,
   Pet2EdgePage,
-  RollPairsPage,
+  PairDetailPage,
   SettingsPage,
   SubstrateLotsPage,
   type WorkflowAction,
 } from "./components/pages";
 import { ToastHost, useToasts } from "./components/toast";
 import { DashboardPage } from "./pages/Dashboard";
+import { RollPairsList } from "./pages/RollPairs";
 import { legacyStore } from "./store/abf-store";
 import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
@@ -189,7 +190,7 @@ export function App({ appName, dataService, currentUser }: AppProps) {
 
       {data && counts ? (
         <>
-          {renderView(activeView, data, counts, focusWorkflow, selectedId, statusFilter, dataService, reload, adminUnlocked, actorId)}
+          {renderView(activeView, data, counts, focusWorkflow, selectedId, statusFilter, dataService, reload, adminUnlocked, actorId, search)}
           <WorkflowActions data={data} dataService={dataService} onRefresh={reload} focus={workflowFocus} focusId={workflowId} focusReason={workflowReason} actorId={actorId} pet2edgeDraft={workflowPet2EdgeDraft} onSaveStateChange={setSaveState} pushToast={pushToast} />
         </>
       ) : null}
@@ -492,10 +493,11 @@ function toLocalInput(value: string | number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snapshotCounts>, onAction: (action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) => void, selectedId: string | undefined, statusFilter: string | undefined, dataService: AbfDataService, onRefresh: () => Promise<void>, adminUnlocked: boolean, actorId: string) {
+function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snapshotCounts>, onAction: (action: WorkflowAction, id?: string, pet2edgeDraft?: Pet2EdgeDraft, reason?: string) => void, selectedId: string | undefined, statusFilter: string | undefined, dataService: AbfDataService, onRefresh: () => Promise<void>, adminUnlocked: boolean, actorId: string, search: string) {
   switch (view) {
     case "dashboard": return <DashboardPage data={data} />;
-    case "roll_pairs": return <RollPairsPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} statusFilter={statusFilter} />;
+    case "roll_pairs": { const pair = selectedId ? data.roll_pairs.find((p) => p.id === selectedId) : undefined;
+      return pair ? <PairDetailPage data={data} pair={pair} onAction={onAction} /> : <RollPairsList key={statusFilter ?? ""} data={data} statusFilter={statusFilter} query={search} />; }
     case "substrate_lots": return <SubstrateLotsPage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
     case "pet2edge": return <Pet2EdgePage data={data} counts={counts} onAction={onAction} selectedId={selectedId} />;
     case "analytics": return <AnalyticsPage data={data} counts={counts} selectedId={selectedId} />;
