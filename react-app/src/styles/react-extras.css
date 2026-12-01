@@ -1,0 +1,15 @@
+/* Styles for the few React-only pieces the original app.css does not cover (dialog footer, form errors, setup banner). */
+.muted { color: var(--text-muted); }
+.secondary { padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.form-error { padding: 8px 10px; border-radius: 8px; color: var(--expired); background: color-mix(in srgb, var(--expired) 12%, transparent); }
+.field-label { font-size: 13px; font-weight: 600; }
+.setup-banner { padding: 10px 14px; border: 1px solid var(--warning); border-radius: 10px; background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.audit-filter { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); min-width: 260px; }
+
+/* Dashboard without the storage map: stock sits next to Needs attention, two charts below */
+.dash-row-charts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .dash-row-charts.two { grid-template-columns: minmax(0, 1fr); } }
+
+/* React mounts the app in #root: give it the full height the original shell expects */
+#root { height: 100%; }

@@ -18,7 +18,7 @@ const LOCAL_USER: CurrentUser = {
  * Reads the signed-in user from the Power Apps host. Outside Power Apps (local development)
  * the host never answers, so after a short wait we fall back to the local stand-in user.
  */
-export async function loadCurrentUser(timeoutMs = 4000): Promise<CurrentUser> {
+export async function loadCurrentUser(timeoutMs = 1500): Promise<CurrentUser> {
   try {
     const { getContext } = await import("@microsoft/power-apps/app");
     const context = await Promise.race([

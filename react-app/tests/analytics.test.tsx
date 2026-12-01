@@ -19,7 +19,7 @@ describe("Analytics", () => {
       expect(html("floor")).toContain("Metres lost to expiry");
       expect(html("material")).toContain("Stock run-out forecast");
       expect(html("material")).toContain("Calculator vs expected length");
-      expect(html("logistics")).toContain("Slot occupancy");
+      expect(html("logistics")).not.toContain("Slot occupancy");   // slots were removed
       expect(html("logistics")).toContain("Activity by hour and weekday");
     }
   });

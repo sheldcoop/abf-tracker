@@ -1,0 +1,10 @@
+/* Old token names used by the React-only rules (react-extras.css) and by charts, mapped onto
+   the original app.css tokens so every theme (Dark, Light, Copper, High contrast) still applies. */
+:root, [data-theme] {
+  --text: var(--fg);
+  --text-muted: var(--fg-muted);
+  --border: var(--line-strong);
+  --neutral: var(--blocked);
+  --series-1: var(--accent); --series-2: var(--fridge); --series-3: var(--warning);
+  --series-4: var(--freezer); --series-5: var(--ok); --series-6: var(--room);
+}

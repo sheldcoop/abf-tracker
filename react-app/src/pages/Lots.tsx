@@ -9,6 +9,8 @@ import { shellHash } from "../shell";
 import { formatDate, formatMetres, formatNumber, formatTs, pairLotLabel, rollsLabel } from "../ui/format";
 import { CreateLotDialog, EditLotDialog, RunDialog } from "./LotDialogs";
 import { ReasonDialog } from "./PairDialogs";
+import { Btn, Empty, ExportBtn, Icon, PageHead, PairPlate, PanelGlyph } from "../ui/kit";
+import { pairInsights } from "../domain/insights";
 
 type Row = { id: string; code?: string; name?: string };
 const shortLabel = (rows: Row[], id?: string | null) => (id ? rows.find((r) => r.id === id)?.code ?? "-" : "-");
@@ -46,38 +48,40 @@ export function LotsList({ data, query }: { data: AbfData; query?: string }) {
       || String(b.created_ts || "").localeCompare(String(a.created_ts || "")));
   }, [data, archived, project, buildup, q, store, projects, buildups]);
 
-  return <main className="page-stack lots">
-    <div className="page-title"><div><h2>Substrate Lots</h2><p className="muted">Panels processed with ABF. Each lot records its usage runs and Edge Offset values.</p></div>
-      <div className="head-actions"><button type="button" className="btn-primary" onClick={() => setCreating(true)}>＋ New lot</button></div></div>
+  return <>
+    <PageHead title="Substrate Lots" sub="Panels processed with ABF. Each lot records its usage runs and Edge Offset values.">
+      <div className="head-actions"><ExportBtn keys={["lots", "usage"]} /><Btn kind="primary" icon="plus" onClick={() => setCreating(true)}>New lot</Btn></div>
+    </PageHead>
     <div className="filter-bar">
+      <Icon name="filter" size={14} />
       <select aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name ? `${p.code} - ${p.name}` : p.code}</option>)}<option value="__none__">No project set</option></select>
       <select aria-label="Filter by build-up" value={buildup} onChange={(e) => setBuildup(e.target.value)}><option value="">All build-ups</option>
         {buildups.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}<option value="__none__">No build-up set</option></select>
-      <label className="check"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>
-      <span className="spacer" /><span className="filter-count">{lots.length} shown</span>
+      <label><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived</label>
+      <div className="spacer" /><span className="filter-count">{lots.length} shown</span>
     </div>
-    <div className="card table-card">
+    <div className="card">
       {lots.length ? <table className="grid"><thead><tr><th>Project</th><th>Build-up</th><th>Lot</th><th>Description</th><th>Panels / setups</th><th>Pairs</th><th>ABF used</th><th>Created</th></tr></thead>
         <tbody>{lots.map((lot) => {
           const runs = activeRuns(data, { lot_id: lot.id });
           const used = runs.reduce((s, r) => s + (Number(r.length_used_m) || 0), 0);
           const pairs = new Set(runs.map((r) => r.pair_id)).size;
           const href = shellHash("substrate_lots", lot.id);
-          return <tr key={lot.id} className={`pair-row ${lot.archived ? "archived" : ""}`} onClick={() => { window.location.hash = href; }}>
-            <td><strong>{shortLabel(projects, lot.project_id)}</strong></td><td>{shortLabel(buildups, lot.buildup_id)}</td>
-            <td><a className="pair-link mono" href={href} onClick={(e) => e.stopPropagation()}>{String(lot.name)}</a>
-              {lot.legacy_name ? <span className="chip chip-neutral">legacy</span> : null}{lot.archived ? <span className="chip chip-neutral">archived</span> : null}</td>
+          return <tr key={lot.id} className={`row-link${lot.archived ? " archived" : ""}`} onClick={() => { window.location.hash = href; }}>
+            <td className="strong">{shortLabel(projects, lot.project_id)}</td><td>{shortLabel(buildups, lot.buildup_id)}</td>
+            <td><a className="lot-name" href={href} onClick={(e) => e.stopPropagation()}><PanelGlyph /><span className="mono">{String(lot.name)}</span></a>
+              {lot.legacy_name ? <span className="chip neutral">legacy</span> : null}{lot.archived ? <span className="chip neutral">archived</span> : null}</td>
             <td>{String(lot.description || "-")}</td><td className="num">{formatNumber(Number(lot.panels_planned))} / {formatNumber(Number(lot.setups_planned))}</td>
             <td className="num">{pairs || "-"}</td><td className="num">{used ? formatMetres(used) : "-"}</td><td>{formatDate(String(lot.created_ts))}</td>
           </tr>;
         })}</tbody></table>
-        : <div className="dempty"><strong>{data.substrate_lots.length ? "No lot matches these filters" : "No substrate lots yet"}</strong>
-          <p>{data.substrate_lots.length ? "Clear the filters to see all lots." : "Create a lot to record which panels were laminated with which roll pair."}</p>
-          {data.substrate_lots.length ? null : <button type="button" className="btn-primary" onClick={() => setCreating(true)}>New lot</button>}</div>}
+        : <Empty icon="lots" title={data.substrate_lots.length ? "No lot matches these filters" : "No substrate lots yet"}
+          text={data.substrate_lots.length ? "Clear the filters to see all lots." : "Create a lot to record which panels were laminated with which roll pair."}
+          action={data.substrate_lots.length ? undefined : <button type="button" className="btn-primary" onClick={() => setCreating(true)}>New lot</button>} />}
     </div>
     {creating ? <CreateLotDialog data={data} onClose={() => setCreating(false)} /> : null}
-  </main>;
+  </>;
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -103,7 +107,7 @@ export function LotDetail({ data, lotId }: { data: AbfData; lotId: string }) {
   const { run, store, toast } = useStore();
   const [open, setOpen] = useState<Open>(null);
   const lot = data.substrate_lots.find((l) => l.id === lotId);
-  if (!lot) return <main className="page-stack"><div className="dempty"><strong>Lot not found</strong><p>No substrate lot with that ID.</p><a className="btn" href={shellHash("substrate_lots")}>Back to list</a></div></main>;
+  if (!lot) return <Empty icon="alert" title="Lot not found" text="No substrate lot with that ID." action={<a className="btn-primary" href={shellHash("substrate_lots")}>Back to list</a>} />;
   const close = () => setOpen(null);
   const runs = activeRuns(data, { lot_id: lot.id });
   const used = runs.reduce((s, r) => s + (Number(r.length_used_m) || 0), 0);
@@ -115,44 +119,50 @@ export function LotDetail({ data, lotId }: { data: AbfData; lotId: string }) {
   const entries = data.audit_log.filter((e) => ids.has(String(e.entity_id))).slice().reverse();
   const projects = data.projects as Row[], buildups = data.buildups as Row[];
 
-  return <main className="page-stack lot-detail">
-    <div className="page-title"><div><h2 className="lot-title mono">{String(lot.name)}{lot.archived ? "  (archived)" : ""}</h2><p className="muted">{String(lot.description || "Substrate lot")}</p></div>
+  const sums = pairInsights(data);
+  return <>
+    <div className="page-head">
+      <div><h1 className="lot-title mono"><PanelGlyph size="lg" />{String(lot.name)}{lot.archived ? "  (archived)" : ""}</h1><div className="page-sub">{String(lot.description || "Substrate lot")}</div></div>
+      <div className="spacer" />
       <div className="head-actions"><a className="btn" href={shellHash("substrate_lots")}>All lots</a>
-        <button type="button" className="btn" onClick={() => setOpen({ kind: "edit" })}>✎ Edit lot</button>
-        <button type="button" className={lot.archived ? "btn" : "btn-danger"} onClick={() => setOpen({ kind: "archive" })}>{lot.archived ? "Restore" : "Archive"}</button>
-        {!lot.archived ? <button type="button" className="btn-primary" onClick={() => setOpen({ kind: "run" })}>＋ Link ABF pair</button> : null}</div></div>
+        <Btn icon="edit" onClick={() => setOpen({ kind: "edit" })}>Edit lot</Btn>
+        <Btn kind={lot.archived ? undefined : "danger"} icon={lot.archived ? "restore" : "archive"} onClick={() => setOpen({ kind: "archive" })}>{lot.archived ? "Restore" : "Archive"}</Btn>
+        {!lot.archived ? <Btn kind="primary" icon="plus" onClick={() => setOpen({ kind: "run" })}>Link ABF pair</Btn> : null}</div>
+    </div>
 
-    <section className="dpanel"><div className="dpanel-body fact-grid">
+    <div className="card"><div className="fact-grid">
       <Fact label="Planned panels" value={formatNumber(Number(lot.panels_planned))} /><Fact label="Planned setups" value={formatNumber(Number(lot.setups_planned))} />
       <Fact label="ABF used" value={formatMetres(used)} /><Fact label="Runs" value={String(runs.length)} />
       <Fact label="Panel size" value={String(lot.panel_size || "-")} /><Fact label="Panel material" value={String(lot.panel_material || "-")} />
       <Fact label="Customer / DOE" value={String(lot.customer_doe_id || "-")} /><Fact label="Edge Offset tolerance" value={`${formatNumber(Number(lot.pet_tolerance_mm), 1)} mm`} />
       <Fact label="Project" value={labelOf(projects, lot.project_id)} /><Fact label="Build-up" value={labelOf(buildups, lot.buildup_id)} />
       <Fact label="Created" value={formatTs(lot.created_ts as string)} />{extraFacts}
-    </div></section>
+    </div></div>
 
-    <section className="dpanel"><header className="dpanel-head"><h3>Usage runs</h3></header><div className="dpanel-body">
-      {!runs.length ? <div className="dempty"><strong>No usage runs yet</strong><p>Link the ABF pair that laminated this lot. The link records the metres used; both rolls are consumed equally.</p>
-        {!lot.archived ? <button type="button" className="btn-primary" onClick={() => setOpen({ kind: "run" })}>Link ABF pair</button> : null}</div> :
-        <div className="table-card"><table className="grid"><thead><tr><th>When</th><th>Pair</th><th>Rolls</th><th>Panels</th><th>Setups</th><th>Used</th><th>Note</th><th /></tr></thead>
+    <div className="card"><div className="card-head"><Icon name="lots" size={16} /><h2>Usage runs</h2></div>
+      {!runs.length ? <Empty icon="lots" title="No usage runs yet" text="Link the ABF pair that laminated this lot. The link records the metres used; both rolls are consumed equally."
+        action={!lot.archived ? <button type="button" className="btn-primary" onClick={() => setOpen({ kind: "run" })}>Link ABF pair</button> : undefined} /> :
+        <table className="grid"><thead><tr><th>When</th><th>Pair</th><th>Rolls</th><th>Panels</th><th>Setups</th><th>Used</th><th>Note</th><th /></tr></thead>
           <tbody>{runs.map((r) => {
             const pair = data.roll_pairs.find((p) => p.id === r.pair_id);
-            return <tr key={r.id}><td>{formatTs(r.run_ts)}</td><td><a href={shellHash("roll_pairs", String(r.pair_id))} title={String(r.pair_id)}>{pair ? pairLotLabel(data, pair) : String(r.pair_id)}</a></td>
+            const sum = sums.find((x) => x.pair.id === r.pair_id);
+            return <tr key={r.id}><td>{formatTs(r.run_ts)}</td>
+              <td><a className="run-pair" href={shellHash("roll_pairs", String(r.pair_id))} title={String(r.pair_id)}>{sum ? <PairPlate summary={sum} /> : pair ? pairLotLabel(data, pair) : String(r.pair_id)}</a></td>
               <td>{rollsLabel(r.rolls_affected as string)}</td><td className="num">{formatNumber(Number(r.panels))}</td><td className="num">{formatNumber(Number(r.setups))}</td>
               <td className="num">{formatMetres(Number(r.length_used_m))}</td><td>{String(r.note || (r.kind === "legacy" ? "imported" : "-"))}</td>
-              <td><button type="button" className="btn-icon" title="Void this run" aria-label="Void this run" onClick={() => setOpen({ kind: "voidRun", runId: r.id })}>🗑</button></td></tr>;
-          })}</tbody></table></div>}
-    </div></section>
+              <td><button type="button" className="btn-icon" title="Void this run" aria-label="Void this run" onClick={() => setOpen({ kind: "voidRun", runId: r.id })}><Icon name="trash" size={15} /></button></td></tr>;
+          })}</tbody></table>}
+    </div>
 
-    <section className="dpanel"><header className="dpanel-head"><h3>Edge Offset</h3><a className="btn btn-sm" href={shellHash("pet2edge", lot.id)}>Open centering check</a></header>
-      <div className="dpanel-body"><p className="hint">{petSummary(lot, data)}</p></div></section>
+    <div className="card"><div className="card-head"><Icon name="pet2edge" size={16} /><h2>Edge Offset</h2><div className="spacer" /><a className="btn" href={shellHash("pet2edge", lot.id)}>Open centering check</a></div>
+      <p className="status-sub">{petSummary(lot, data)}</p></div>
 
-    <section className="dpanel"><header className="dpanel-head"><h3>History of changes</h3><span className="hint">{entries.length} entries</span></header><div className="dpanel-body">
-      {!entries.length ? <div className="dempty"><strong>No changes yet</strong><p>Every edit, usage run and Edge Offset value shows up here with its reason.</p></div> :
-        <div className="table-card"><table className="grid"><thead><tr><th>When</th><th>User</th><th>What</th><th>Old → new</th><th>Reason</th></tr></thead>
+    <div className="card"><div className="card-head"><Icon name="refresh" size={16} /><h2>History of changes</h2><div className="spacer" /><span className="hint">{entries.length} entries</span></div>
+      {!entries.length ? <Empty icon="refresh" title="No changes yet" text="Every edit, usage run and Edge Offset value shows up here with its reason." /> :
+        <table className="grid"><thead><tr><th>When</th><th>User</th><th>What</th><th>Old -&gt; new</th><th>Reason</th></tr></thead>
           <tbody>{entries.slice(0, 100).map((e) => <tr key={e.id}><td>{formatTs(e.ts)}</td><td>{store.userDisplayName(e.user_id)}</td>
-            <td>{e.entity} {e.action}{e.field ? ` (${e.field})` : ""}</td><td className="hint">{short(e.old_value)} → {short(e.new_value)}</td><td>{String(e.reason || "")}</td></tr>)}</tbody></table></div>}
-    </div></section>
+            <td>{e.entity} {e.action}{e.field ? ` (${e.field})` : ""}</td><td className="hint">{short(e.old_value)} -&gt; {short(e.new_value)}</td><td>{String(e.reason || "")}</td></tr>)}</tbody></table>}
+    </div>
 
     {open?.kind === "edit" ? <EditLotDialog data={data} lot={lot} onClose={close} /> : null}
     {open?.kind === "run" ? <RunDialog data={data} lot={lot} onClose={close} /> : null}
@@ -166,5 +176,5 @@ export function LotDetail({ data, lotId }: { data: AbfData; lotId: string }) {
         message={`The ${formatMetres(Number(r.length_used_m))} will be given back to the rolls. The run is hidden, never deleted.`}
         onConfirm={async (reason) => { await run((s) => s.voidRecord("usage_runs", r.id, reason)); toast("success", "Run voided."); }} />;
     })() : null}
-  </main>;
+  </>;
 }

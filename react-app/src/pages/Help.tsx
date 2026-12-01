@@ -1,7 +1,10 @@
 /** Help, ported from legacy js/views/help.js and rewritten where the Power Apps version works differently. */
 import { useEffect, useState } from "react";
 import { shellHash, type ShellView } from "../shell";
-import { CONDITION_LABEL, STATUS_LABEL, type DisplayStatus } from "../ui/format";
+import { STATUS_LABEL, type DisplayStatus } from "../ui/format";
+import { CondBadge, Icon, Led, PageHead } from "../ui/kit";
+
+const GUIDE_ICON: Record<string, string> = { start: "folder", status: "hourglass", register: "pairs", move: "refresh", link: "lots", length: "ruler", edge: "pet2edge", analytics: "analytics", mistakes: "alert", backup: "download", admin: "settings", keys: "keyboard" };
 
 interface Guide { id: string; title: string; intro?: string; steps: string[]; tips?: string[]; link?: [string, ShellView]; legend?: boolean }
 
@@ -25,7 +28,7 @@ const GUIDES: Guide[] = [
   { id: "move", title: "Move a pair (freezer, fridge, room)",
     steps: ["Open the pair and click Move (or press m).", "Pick the new condition. Move both rolls, or only one (Move on a roll card).",
       "Leaving the freezer? Tick Thaw penalty if your procedure counts one.", "Check the move time (it can be earlier, never in the future) and confirm."],
-    tips: ["Wrong time or condition? Open Condition History on the pair and use Correct period - a reason is required.", "A slot in the fridge is chosen on the pair page; the storage map on the Dashboard shows it."],
+    tips: ["Wrong time or condition? Open Condition History on the pair and use Correct period - a reason is required."],
     link: ["Open Roll Pairs", "roll_pairs"] },
   { id: "link", title: "Link a lot and an ABF pair",
     intro: "A link says: this pair laminated this lot. It records the metres used, so the remaining length stays right.",
@@ -50,7 +53,7 @@ const GUIDES: Guide[] = [
   { id: "admin", title: "Admin: users, lists, thresholds", intro: "Settings is for administrators: users ticked Administrator, matched to their Microsoft sign-in by email.",
     steps: ["Users: add people with their Microsoft email; tick Administrator for those who manage settings.", "Lists: grades, film widths, projects, build-ups, lot fields. Edit to rename or hide (untick Active).",
       "Delete works only when nothing uses the entry; otherwise hide it.", "Thresholds: warning and critical %, lengths, Edge Offset targets, max room hours per thaw.",
-      "Locations and slots, lifetime profiles, Look (office theme), and Health (anything that looks wrong in the data)."], link: ["Open Settings", "settings"] },
+      "Lifetime profiles, Look (office theme), and Health (anything that looks wrong in the data)."], link: ["Open Settings", "settings"] },
   { id: "keys", title: "Keyboard shortcuts",
     steps: ["/ search pairs, lots and Edge Offset.  ? the list of shortcuts.", "g then o, d, p, l, e, a, s, h: go to Home, Dashboard, Roll Pairs, Lots, Edge Offset, Analytics, Settings, Help.",
       "m on a pair: Move.  [ collapse the side menu.  Ctrl+Z undo.  Esc close a dialog."] },
@@ -65,26 +68,27 @@ export function HelpPage({ topic }: { topic?: string }) {
   const text = (g: Guide) => [g.title, g.intro, ...g.steps, ...(g.tips ?? [])].join(" ").toLowerCase();
   const shown = GUIDES.filter((g) => !query || text(g).includes(query));
   useEffect(() => { if (topic) document.getElementById(`help-${topic}`)?.scrollIntoView({ block: "start" }); }, [topic]);
-  return <main className="page-stack help">
-    <div className="page-title"><div><h2>Help</h2><p className="muted">How to use ABF Tracker, step by step</p></div>
-      <div className="head-actions"><input type="search" className="audit-filter" placeholder="Search the help…" aria-label="Search the help" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="button" className="btn" onClick={() => window.print()}>Print / PDF</button></div></div>
+  return <>
+    <PageHead title="Help" sub="How to use ABF Tracker, step by step">
+      <div className="head-actions"><input type="search" className="input help-search" placeholder="Search the help…" aria-label="Search the help" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className="btn" onClick={() => window.print()}><Icon name="download" size={15} />Print / PDF</button></div>
+    </PageHead>
     <div className="help-layout">
-      <nav className="help-toc" aria-label="Help topics">{shown.map((g) => <a key={g.id} href={shellHash("help", g.id)}>{g.title}</a>)}</nav>
+      <nav className="help-toc" aria-label="Help topics">{shown.map((g) => <a key={g.id} href={shellHash("help", g.id)}><Icon name={GUIDE_ICON[g.id] ?? "help"} size={15} /><span>{g.title}</span></a>)}</nav>
       <div className="help-body">
-        {shown.map((g) => <section key={g.id} className="dpanel help-guide" id={`help-${g.id}`} aria-labelledby={`help-h-${g.id}`}>
-          <header className="dpanel-head"><h3 id={`help-h-${g.id}`}>{g.title}</h3></header>
-          <div className="dpanel-body">
+        {shown.map((g) => <section key={g.id} className="panel help-guide" id={`help-${g.id}`} aria-labelledby={`help-h-${g.id}`}>
+          <div className="panel-head"><span className="panel-icon"><Icon name={GUIDE_ICON[g.id] ?? "help"} size={16} /></span><h2 className="panel-title" id={`help-h-${g.id}`}>{g.title}</h2></div>
+          <div className="panel-body">
             {g.intro ? <p className="help-intro">{g.intro}</p> : null}
-            {g.legend ? <div className="help-legend">{LEGEND.map(([s, t]) => <div key={s} className="help-legend-row"><span className={`led led-${s}`} /><b>{STATUS_LABEL[s]}</b><span>{t}</span></div>)}
-              <div className="help-legend-row">{["freezer", "fridge", "room"].map((c) => <span key={c} className={`cond-badge cond-${c}`}>{CONDITION_LABEL[c]}</span>)}<span>where the pair is now; the clock runs fastest in the room</span></div></div> : null}
+            {g.legend ? <div className="help-legend">{LEGEND.map(([s, t]) => <div key={s} className="help-legend-row"><Led status={s} /><b>{STATUS_LABEL[s]}</b><span>{t}</span></div>)}
+              <div className="help-legend-row">{["freezer", "fridge", "room"].map((c) => <CondBadge key={c} condition={c} />)}<span>where the pair is now; the clock runs fastest in the room</span></div></div> : null}
             <ol className="help-steps">{g.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-            {g.tips?.length ? <ul className="help-tips">{g.tips.map((t) => <li key={t}>ⓘ {t}</li>)}</ul> : null}
-            {g.link ? <a className="btn btn-sm help-open" href={shellHash(g.link[1])}>{g.link[0]} ›</a> : null}
+            {g.tips?.length ? <ul className="help-tips">{g.tips.map((t) => <li key={t}><Icon name="info" size={14} /><span>{t}</span></li>)}</ul> : null}
+            {g.link ? <a className="btn btn-sm help-open" href={shellHash(g.link[1])}>{g.link[0]}<Icon name="chevron_right" size={14} /></a> : null}
           </div>
         </section>)}
         {!shown.length ? <p className="hint">Nothing found. Try another word.</p> : null}
       </div>
     </div>
-  </main>;
+  </>;
 }

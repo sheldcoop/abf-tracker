@@ -17,7 +17,8 @@ describe("Settings", () => {
     const data = load();
     legacyStore()._react_attach(data, "usr_prince", async (d) => ({ revision: d.revision + 1 }));
     const html = (admin: boolean) => renderToString(<StoreContext.Provider value={api as never}><SettingsPage data={data} isAdmin={admin} currentUser={me} /></StoreContext.Provider>);
-    for (const t of ["Users", "Lists", "Lifetime profiles", "Thresholds", "Look", "Locations", "Health", "Import / export", "Audit log", "Admin"]) expect(html(true)).toContain(t);
+    for (const t of ["Users", "Lists", "Lifetime profiles", "Thresholds", "Look", "Health", "Import / export", "Audit log", "Admin"]) expect(html(true)).toContain(t);
+    expect(html(true)).not.toContain("Locations");   // storage locations and slots were removed
     expect(html(false)).toContain("Settings are for administrators");
   });
 

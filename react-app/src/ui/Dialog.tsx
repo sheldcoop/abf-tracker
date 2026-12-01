@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CONDITION_LABEL, formatDurationH } from "./format";
+import { Icon } from "./Legacy";
 
 interface DialogProps {
   title: string;
@@ -38,7 +39,7 @@ export function Dialog({ title, onClose, onSubmit, submitLabel = "Save", danger,
   return <dialog ref={ref} className={`modal ${wide ? "wide" : ""}`} aria-label={title}
     onCancel={(e) => { e.preventDefault(); onClose(); }}>
     <form method="dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <div className="modal-head"><h2>{title}</h2><button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>✕</button></div>
+      <div className="modal-head"><h2>{title}</h2><button type="button" className="btn-icon" aria-label="Close" onClick={onClose}><Icon name="close" size={16} /></button></div>
       <div className="modal-body">{children}{error ? <div className="form-error" role="alert">{error}</div> : null}</div>
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -62,7 +63,7 @@ export function CondPicker({ value, onChange, hours, current }: {
   return <div className="cond-picker" role="radiogroup" aria-label="Condition">
     {CONDS.map((c) => {
       const h = hours?.[c];
-      return <button key={c} type="button" role="radio" aria-checked={value === c} className={`cond-opt cond-${c} ${value === c ? "selected" : ""}`}
+      return <button key={c} type="button" role="radio" aria-checked={value === c} className={`cond-opt ${c}${value === c ? " selected" : ""}`}
         onClick={() => onChange(c)}
         onKeyDown={(e) => {
           const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -70,7 +71,7 @@ export function CondPicker({ value, onChange, hours, current }: {
           e.preventDefault();
           onChange(CONDS[(CONDS.indexOf(value) + d + CONDS.length) % CONDS.length]);
         }}>
-        <span className="cond-opt-icon" aria-hidden="true">{c === "freezer" ? "❄" : c === "fridge" ? "🌡" : "⌂"}</span>
+        <span className="cond-opt-icon" aria-hidden="true"><Icon name={c === "freezer" ? "snowflake" : c === "fridge" ? "thermometer" : "home"} size={22} /></span>
         <span className="cond-opt-name">{CONDITION_LABEL[c]}</span>
         {h !== undefined && h !== null && Number.isFinite(h) ? <span className="cond-opt-h num">{formatDurationH(h)} left there</span> : null}
         {current === c ? <span className="cond-opt-now">now</span> : null}

@@ -7,8 +7,8 @@ import type { AbfData } from "./types/abf";
 import type { AbfDataService } from "./services/abf-service";
 import { actorIdFor, isAdmin, type CurrentUser } from "./identity/current-user";
 import { settingsObject } from "./domain/insights";
-import { ToastHost, useToasts } from "./components/toast";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
+import { formatTs } from "./ui/format";
 import { DashboardPage } from "./pages/Dashboard";
 import { RollPairsList } from "./pages/RollPairs";
 import { PairDetail } from "./pages/PairDetail";
@@ -21,8 +21,12 @@ import { HomePage } from "./pages/Home";
 import { legacyStore } from "./store/abf-store";
 import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { applyTheme, personalTheme, resolveTheme, setPersonalTheme, THEMES } from "./ui/themes";
+import { ui } from "./legacy/ui";
+import { Icon, Led } from "./ui/Legacy";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
 
+/** Left menu, as in the original: Help is the "?" icon in the top bar. */
+const NAV_ICON: Record<ShellView, string> = { home: "home", dashboard: "dashboard", roll_pairs: "pairs", substrate_lots: "lots", pet2edge: "pet2edge", analytics: "analytics", settings: "settings", help: "help" };
 const VIEWS: Array<{ key: ShellView; label: string }> = [
   { key: "home", label: "Home" }, { key: "dashboard", label: "Dashboard" }, { key: "roll_pairs", label: "Roll Pairs" }, { key: "substrate_lots", label: "Substrate Lots" },
   { key: "pet2edge", label: "Edge Offset" }, { key: "analytics", label: "Analytics" }, { key: "settings", label: "Settings" }, { key: "help", label: "Help" },
@@ -58,10 +62,12 @@ export function App({ appName, dataService, currentUser }: AppProps) {
     return parseShellHash(window.location.hash);
   });
   const [start, setStart] = useState<ShellView>(() => startPage(currentUser.email));
-  const { toasts, pushToast, dismissToast } = useToasts();
+  /** Toasts are the original ones (bottom right, with a progress bar). */
+  const pushToast = (kind: "success" | "error" | "info" | "warning", message: string) => { ui.toast({ kind, message }); };
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => readLS("abf-nav-collapsed") === "1");
+  const [clock, setClock] = useState(() => clockText());
   const [personal, setPersonal] = useState<string | null>(() => personalTheme(currentUser.email));
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [undo, setUndo] = useState<{ label: string; ms_left: number } | null>(null);
@@ -81,7 +87,12 @@ export function App({ appName, dataService, currentUser }: AppProps) {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { writeLS("abf-nav-collapsed", navCollapsed ? "1" : "0"); }, [navCollapsed]);
+  useEffect(() => {
+    writeLS("abf-nav-collapsed", navCollapsed ? "1" : "0");
+    if (navCollapsed) document.documentElement.setAttribute("data-nav", "collapsed"); else document.documentElement.removeAttribute("data-nav");
+  }, [navCollapsed]);
+  // the live clock in the status strip, and a repaint each second so countdowns and counts stay current
+  useEffect(() => { const t = window.setInterval(() => setClock(clockText()), 1000); return () => window.clearInterval(t); }, []);
   useEffect(() => { applyTheme(theme); }, [theme]);
   useEffect(() => {
     if (saveState !== "saved") return;
@@ -185,8 +196,8 @@ export function App({ appName, dataService, currentUser }: AppProps) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) { event.preventDefault(); void doUndo(); return; }
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
       if (goPending) { goPending = false; const v = GO_KEYS[event.key]; if (v) { event.preventDefault(); window.location.hash = shellHash(v); } return; }
-      if (event.key === "/") { event.preventDefault(); setSearchOpen(true); document.getElementById("global-search")?.focus(); }
-      else if (event.key === "?") { event.preventDefault(); window.location.hash = shellHash("help", "keys"); }
+      if (event.key === "/") { event.preventDefault(); setSearchOpen(true); document.getElementById("search")?.focus(); }
+      else if (event.key === "?") { event.preventDefault(); showKeys(); }
       else if (event.key === "Escape") setSearchOpen(false);
       else if (event.key === "g") goPending = true;
       else if (event.key === "[") setNavCollapsed((v) => !v);
@@ -215,56 +226,123 @@ export function App({ appName, dataService, currentUser }: AppProps) {
     }
   }
 
+  const lastSaved = data?.saved_ts ? formatTs(data.saved_ts).slice(11) : "";
+  const led = saveState === "error" ? "failed" : saveState === "saving" ? "saving" : "saved";
+  const ledText = saveState === "error" ? "Not saved · retry" : saveState === "saving" ? "Saving…" : saveState === "conflict" ? "Changed elsewhere" : `Saved${lastSaved ? ` ${lastSaved}` : ""}`;
+  const urgent = summary ? summary.warning + summary.critical + summary.blocked + summary.lowLength : 0;
+  const blockedOnly = summary ? Math.max(0, summary.blocked - summary.expired) : 0;
+  const nextTheme = THEMES[(THEMES.findIndex((t) => t.key === theme) + 1) % THEMES.length];
+  const themeIcon: Record<string, string> = { dark: "moon", light: "sun", hc: "contrast" };
+  const pickTheme = (k: string) => { setPersonalTheme(currentUser.email, k); setPersonal(k); };
+
+  function openUserMenu(anchor: HTMLElement) {
+    const seg = ui.segmented({ label: "Theme", value: theme, onChange: (k: string) => pickTheme(k),
+      options: THEMES.map((t) => ({ value: t.key, label: t.name === "High contrast" ? "HC" : t.name, icon: themeIcon[t.key] || null })) });
+    const home = ui.el("select", { class: "input menu-select", "aria-label": "Start page" },
+      VIEWS.filter((v) => v.key !== "settings" && v.key !== "help").map((v) => ui.el("option", { value: v.key, text: v.label, selected: v.key === start })));
+    home.addEventListener("change", () => { writeLS(startKey(currentUser.email), home.value); setStart(home.value as ShellView); ui.toast({ message: `Start page: ${VIEWS.find((v) => v.key === home.value)?.label}`, timeout_ms: 1800 }); });
+    const roll = ui.filmRoll({ position: initials(currentUser.name).slice(0, 1), remaining_m: 1, initial_m: 1, size: "sm" });
+    ui.menu(anchor, [
+      { node: [ui.el("span", { text: "Theme" }), seg.node] },
+      { node: [ui.el("span", { text: "Start page" }), home] },
+      { sep: true },
+      { label: "Keyboard shortcuts", icon: "keyboard", aside: "?", onClick: showKeys },
+      { label: "Reload the data", icon: "refresh", onClick: () => void reload() },
+      { sep: true },
+      { node: ui.el("div", { class: "menu-folder" }, [
+        ui.el("div", {}, [ui.icon("folder", 12), " ", dataService.backend === "local" ? "Test data in this browser" : `SharePoint (${dataService.backend})`]),
+        ui.el("div", { class: "num", text: `Revision ${data?.revision ?? 0}  ·  saved ${data?.saved_ts ? formatTs(data.saved_ts) : "-"}` })]) },
+    ], [ui.el("div", { class: "menu-who" }, [roll.node, ui.el("div", {}, [ui.el("b", { text: currentUser.name }), ui.el("span", { text: `${admin ? "Admin" : "User"} · ${currentUser.email}` })])])]);
+  }
+
   return <StoreContext.Provider value={storeApi}>
-    <div className={`abf-app ${navCollapsed ? "nav-collapsed" : ""}`}>
-      <header className="abf-header topbar">
-        <div className="brand"><span className="brand-mark">ABF</span><div><p className="eyebrow">Mission control · v2</p><h1>{appName}</h1></div></div>
-        <div className="abf-badges">
-          <span className={`save-led save-${saveState}`} role="status" title={dataService.backend === "local" ? "Saved in this browser only" : `Saved to ${dataService.backend}`}><i /> {SAVE_LABEL[saveState]}</span>
-          {saveState === "conflict" ? <button type="button" className="btn btn-sm" onClick={() => void reload()}>Reload</button> : null}
-          {saveState === "error" ? <button type="button" className="btn btn-sm" onClick={() => void storeApi.run((s) => s.retrySave())}>Retry save</button> : null}
-          {undo ? <button type="button" className="btn btn-sm undo-btn" title={`Undo: ${undo.label}`} onClick={() => void doUndo()}>↶ Undo ({Math.ceil(undo.ms_left / 1000)} s)</button> : null}
-          <span className="badge actor-badge" title={currentUser.email}>{currentUser.name}{currentUser.source === "local" ? " (local)" : ""}{admin ? " · Admin" : ""}</span>
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand"><span className="brand-mark"><Icon name="logo" size={20} /></span><span className="brand-name">{appName}</span><span className="brand-ver">v2</span></div>
+        <button type="button" className={`save-led ${led}`} aria-live="polite"
+          title={saveState === "error" ? "The last change is not saved. Click to retry." : dataService.backend === "local" ? "Saved in this browser only (test data)" : `Last saved ${data?.saved_ts ? formatTs(data.saved_ts) : "-"}`}
+          onClick={() => { if (saveState === "error") void storeApi.run((s) => s.retrySave()); else if (saveState === "conflict") void reload(); }}>
+          <Led status={led === "failed" ? "expired" : led === "saving" ? "warning" : "ok"} /><span className="num">{ledText}</span></button>
+        {undo ? <button type="button" className="undo-btn" title={`Undo: ${undo.label}  (Ctrl+Z)`} aria-label={`Undo the last change: ${undo.label}`} onClick={() => void doUndo()}>
+          <Icon name="refresh" size={14} /><span>Undo</span></button> : null}
+        <div className="search">
+          <span className="search-icon"><Icon name="search" size={16} /></span>
+          <input id="search" type="search" placeholder="Search pairs, lots, supplier lots…" aria-label="Search" autoComplete="off" value={search}
+            onFocus={() => setSearchOpen(true)} onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
+            onKeyDown={(e) => { if (e.key === "Escape") setSearchOpen(false); if (e.key === "Enter" && results[0]) navigate(results[0].view, results[0].id); }}
+            onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)} />
+          <kbd className="search-kbd">/</kbd>
+          {searchOpen && search.trim().length >= 2 ? <div className="search-results">{results.length ? results.map((r) =>
+            <a key={`${r.kind}-${r.id}-${r.label}`} className="search-hit" href={shellHash(r.view, r.id)} onClick={() => setSearchOpen(false)}>
+              <span className="search-kind"><span>{r.kind === "PET2EDGE" ? "Edge Offset" : r.kind}</span></span>
+              <span className="search-label mono">{r.label}</span><span className="search-sub">{r.sub}</span></a>)
+            : <div className="search-empty">Nothing matches &quot;{search.trim()}&quot;</div>}</div> : null}
+        </div>
+        <div className="topbar-right">
+          <a className="btn-icon" href={shellHash("help")} title="Help (g h)" aria-label="Help"><Icon name="help" size={18} /></a>
+          <button type="button" className="btn-icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={showKeys}><Icon name="keyboard" size={18} /></button>
+          <button type="button" className="btn-icon" title={`Next theme: ${nextTheme.name}`} aria-label={`Next theme: ${nextTheme.name}`} onClick={() => pickTheme(nextTheme.key)}><Icon name={themeIcon[nextTheme.key] || "contrast"} size={18} /></button>
+          <button type="button" className="user-btn" aria-haspopup="menu" aria-expanded="false" aria-label="User menu" title={currentUser.email} onClick={(e) => openUserMenu(e.currentTarget)}>
+            <span className="user-avatar">{initials(currentUser.name)}</span><span className="user-name">{currentUser.name}{currentUser.source === "local" ? " (local)" : ""}</span>
+            <span className="user-caret"><Icon name="chevron_down" size={14} /></span></button>
         </div>
       </header>
 
-      <div className="global-tools">
-        <div className="global-search-wrap">
-          <input id="global-search" aria-label="Search pairs, lots, suppliers and Edge Offset" placeholder="Search pairs, lots, suppliers…" value={search}
-            onFocus={() => setSearchOpen(true)} onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }} /><kbd>/</kbd>
-          {searchOpen && search.trim() ? <div className="search-results" role="listbox">{results.length ? results.map((r) =>
-            <button key={`${r.kind}-${r.id}-${r.label}`} type="button" onClick={() => navigate(r.view, r.id)}><b>{r.kind}</b><span>{r.label}</span><small>{r.sub}</small></button>)
-            : <span className="small">No matching records</span>}</div> : null}
+      {summary && summary.active ? <div className="alert-banner" role="status">
+        <span className={`strip-state ${urgent ? "alert" : "ok"}`}><Led status={urgent ? (summary.expired ? "expired" : summary.critical ? "critical" : "warning") : "ok"} />{urgent ? "Attention" : "All OK"}</span>
+        <div className="strip-segs">
+          {([["ok", summary.ok, "OK", "ok"], ["warning", summary.warning, "Warning", "warning"], ["critical", summary.critical, "Critical", "critical"],
+             ["expired", summary.expired, "Expired", "blocked"], ["blocked", blockedOnly, "Blocked", "blocked"], ["warning", summary.lowLength, "Low length", "low_length"]] as const).map(([st, n, label, filter]) =>
+            <a key={label} className={`strip-seg ${st}${n ? "" : " zero"}`} href={shellHash("roll_pairs", undefined, { status: filter })}><Led status={n ? st : "neutral"} /><b className="num">{n}</b><span>{label}</span></a>)}
         </div>
-        <select className="theme-picker" aria-label="Theme (kept on this PC)" value={personal ?? ""} onChange={(e) => { const k = e.target.value || null; setPersonalTheme(currentUser.email, k); setPersonal(k); }}>
-          <option value="">Theme: office default</option>{THEMES.map((t) => <option key={t.key} value={t.key}>Theme: {t.name}</option>)}</select>
-        <select className="theme-picker" aria-label="Start page (kept on this PC)" value={start} onChange={(e) => { const v = e.target.value as ShellView; writeLS(startKey(currentUser.email), v); setStart(v); }}>
-          {VIEWS.map((v) => <option key={v.key} value={v.key}>Start: {v.label}</option>)}</select>
-        <button type="button" className="secondary" onClick={() => setNavCollapsed((v) => !v)} aria-label="Collapse navigation" aria-pressed={navCollapsed}>[</button>
-      </div>
-
-      {summary ? <div className={`alert-strip ${summary.warning + summary.critical + summary.blocked ? "attention" : ""}`} role="status">
-        <strong>{summary.warning + summary.critical + summary.blocked ? "Attention" : "All OK"}</strong>
-        {([["ok", "OK", summary.ok], ["warning", "Warning", summary.warning], ["critical", "Critical", summary.critical], ["blocked", "Blocked", summary.blocked], ["low_length", "Low length", summary.lowLength]] as const).map(([k, l, n]) =>
-          <button key={k} type="button" className="text-button" onClick={() => navigate("roll_pairs", undefined, { status: k })}>{l} {n}</button>)}
-        <button type="button" className="text-button strip-active" onClick={() => navigate("roll_pairs")}>{summary.active} active</button>
+        <div className="spacer" />
+        <span className="strip-active"><b className="num">{summary.active}</b> active</span>
+        <span className="strip-clock num" aria-hidden="true">{clock}</span>
       </div> : null}
-      {busy ? <p>Loading…</p> : null}
-      {dataService.backend === "local" ? <div className="mode-notice" role="note"><strong>Local mode</strong><span>Data is stored in this browser only (test data). In Power Apps it is stored in SharePoint.</span></div> : null}
       {error ? <p className="error" role="alert">Could not load the data: {error} <button type="button" className="btn btn-sm" onClick={() => void reload()}>Try again</button></p> : null}
-      {route.invalidRoute ? <p className="error" role="alert">Unknown route "{route.invalidRoute}". Showing dashboard.</p> : null}
-      <ToastHost toasts={toasts} onDismiss={dismissToast} />
 
-      <nav className="app-nav sidebar" aria-label="ABF sections">
-        {VIEWS.map((v) => <button key={v.key} type="button" className={view === v.key ? "nav-button active" : "nav-button"} aria-current={view === v.key ? "page" : undefined} onClick={() => navigate(v.key)}>
-          {navCollapsed ? v.label.slice(0, 1) : v.label}</button>)}
-      </nav>
-
-      {data ? <PageErrorBoundary page={`${view}/${selectedId ?? ""}`}>{page(data)}</PageErrorBoundary> : null}
+      <div className="body">
+        <nav className="nav" aria-label="Main">
+          {VIEWS.filter((v) => v.key !== "help").map((v) => <a key={v.key} className={`nav-item${view === v.key ? " active" : ""}`} href={shellHash(v.key)} aria-current={view === v.key ? "page" : undefined}
+            title={`${v.label}  (g ${Object.keys(GO_KEYS).find((k) => GO_KEYS[k] === v.key)})`} onClick={() => setSearchOpen(false)}>
+            <Icon name={NAV_ICON[v.key]} size={18} /><span className="nav-label">{v.label}</span>
+            {v.key === "roll_pairs" && summary && summary.critical + summary.blocked ? <span className={`nav-badge ${summary.expired ? "expired" : "critical"}`}>{summary.critical + summary.blocked}</span> : null}</a>)}
+          <div className="nav-foot">
+            <div className="nav-folder"><Icon name="folder" size={12} />{dataService.backend === "local" ? "Test data (this browser)" : "SharePoint connected"}</div>
+            <div className="nav-rev">Revision {data?.revision ?? 0}</div>
+          </div>
+          <button type="button" className="nav-collapse" aria-expanded={!navCollapsed} aria-label={navCollapsed ? "Expand the menu" : "Collapse the menu"} title={`${navCollapsed ? "Expand" : "Collapse"} the menu  ([)`} onClick={() => setNavCollapsed((v) => !v)}>
+            <Icon name={navCollapsed ? "chevron_right" : "chevron_left"} size={16} /><span className="nav-label">Collapse</span></button>
+        </nav>
+        <main className="main page-enter" id="main" tabIndex={-1} aria-label="Main content">
+          {busy && !data ? <div className="skeleton" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton-row" style={{ width: `${60 + (i % 4) * 12}%` }} />)}</div> : null}
+          {route.invalidRoute ? <p className="error" role="alert">Unknown route &quot;{route.invalidRoute}&quot;. Showing dashboard.</p> : null}
+          {data ? <PageErrorBoundary page={`${view}/${selectedId ?? ""}`}>{page(data)}</PageErrorBoundary> : null}
+        </main>
+      </div>
     </div>
+    <div id="toasts" className="toasts" role="status" aria-live="polite" />
+    <div id="dialogHost" />
   </StoreContext.Provider>;
 }
 
 function userName(d: AbfData, id: string) {
   return (d.users ?? []).find((x) => x.id === id)?.name || id;
+}
+
+const clockFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+function clockText() { return clockFmt.format(new Date()); }
+function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?"; }
+
+const KEYS: Array<[string, Array<[string, string]>]> = [
+  ["Go to", [["g o", "Home"], ["g d", "Dashboard"], ["g p", "Roll Pairs"], ["g l", "Substrate Lots"], ["g e", "Edge Offset"], ["g a", "Analytics"], ["g s", "Settings"], ["g h", "Help"]]],
+  ["Anywhere", [["/", "Search pairs, lots and Edge Offset"], ["?", "This list"], ["Ctrl+Z", "Undo the last change (for 10 s)"], ["[", "Collapse or expand the side menu"], ["Esc", "Close a dialog or menu, clear the search"]]],
+  ["On a pair", [["m", "Move the pair"]]],
+  ["In lists and tabs", [["Tab", "Next control"], ["← →", "Switch tab or option"], ["Enter", "Open"]]],
+];
+/** The original keyboard-shortcuts dialog. */
+function showKeys() {
+  ui.dialog({ title: "Keyboard shortcuts", icon: "keyboard", body: ui.el("div", { class: "keys" }, KEYS.map(([group, rows]) =>
+    ui.el("section", { class: "keys-group" }, [ui.el("h3", { text: group }), ui.el("dl", {}, rows.map(([k, label]) =>
+      [ui.el("dt", {}, k.split(" ").map((p) => ui.el("kbd", { text: p }))), ui.el("dd", { text: label })]))]))) });
 }

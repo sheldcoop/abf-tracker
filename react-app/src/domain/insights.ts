@@ -1,7 +1,7 @@
 import { pairSummary } from "./abf-domain.js";
 import type { AbfData, AbfRollPair } from "../types/abf";
 
-export type PairInsight = ReturnType<typeof pairSummary> & { pair: AbfRollPair };
+export type PairInsight = ReturnType<typeof pairSummary> & { pair: AbfRollPair; roll_records: AbfData["rolls"] };
 
 /** All settings as a plain object (numbers stay numbers, ids stay strings), like the legacy store. */
 export function settingsObject(data: AbfData): Record<string, unknown> {
@@ -36,7 +36,7 @@ export function pairInsights(data: AbfData, now = Date.now()): PairInsight[] {
       settings,
       now_ts: now,
     });
-    return { ...summary, pair };
+    return { ...summary, pair, roll_records: rolls };
   });
 }
 

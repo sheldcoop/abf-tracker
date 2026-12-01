@@ -9,9 +9,10 @@ import * as AN from "../domain/abf-domain";
 import { pairInsights, profileForGrade, settingsObject } from "../domain/insights";
 import { shellHash } from "../shell";
 import { Chart, cssColor, SERIES } from "../ui/Chart";
-import { ExportButton, type Cell } from "../ui/export";
+import type { Cell } from "../ui/export";
 import { useTheme } from "../ui/hooks";
 import { formatDate, formatDurationH, formatMetres, formatNumber, formatTs } from "../ui/format";
+import { Empty, Icon, Led, PageHead, Panel as KitPanel, RowsExport, Seg, Tabs, Toggle } from "../ui/kit";
 
 const DAY_MS = 86400000;
 const FILTER_KEY = "abf.analytics.filter";
@@ -62,7 +63,6 @@ function useMetrics(data: AbfData, f: Filter) {
       bias: lazy(() => AN.calculatorBias(data.length_measurements, df) as any),
       thawToUse: lazy(() => AN.thawToUse(bundles, df) as any),
       roomPerThaw: lazy(() => AN.roomHoursPerThaw(bundles, df) as any),
-      slots: lazy(() => AN.slotOccupancy({ pairs: data.roll_pairs, locations: data.locations, audit: data.audit_log }, df) as any),
       activity: lazy(() => AN.activityHeatmap({ periods: data.condition_periods, runs: data.usage_runs }, df) as any),
     };
   }, [data, f, bundles]);
@@ -75,20 +75,20 @@ export function AnalyticsPage({ data, selectedId }: { data: AbfData; selectedId?
   const set = (patch: Partial<Filter>) => setF((o) => { const next = { ...o, ...patch }; try { localStorage.setItem(FILTER_KEY, JSON.stringify(next)); } catch { /* */ } return next; });
   const m = useMetrics(data, f);
   const ctx: Ctx = { data, m, theme, f, set };
-  return <main className="page-stack analytics">
-    <div className="page-title"><div><h2>Analytics</h2><p className="muted">Where floor life goes, how material is used, how the logistics run</p></div></div>
+  return <>
+    <PageHead title="Analytics" sub="Where floor life goes, how material is used, how the logistics run" />
     <Readiness data={data} />
     <FilterBar data={data} f={f} set={set} />
-    <div className="tabs" role="tablist">{TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`}
-      onClick={() => { setTab(k); history.replaceState(null, "", shellHash("analytics", k)); }}>{label}</button>)}</div>
-    <div className="an-grid">
+    <Tabs active={tab} items={TABS.map(([k, label]) => ({ key: k, label, icon: TAB_ICON[k] }))} onChange={(k) => { setTab(k); history.replaceState(null, "", shellHash("analytics", k)); }} />
+    <div className="an-body fade-in" key={tab}><div className="an-grid stagger">
       {tab === "floor" ? <><LifeLost {...ctx} /><Thaw {...ctx} /><LifeAtUse {...ctx} /><Waste {...ctx} /></> : null}
       {tab === "material" ? <><Weekly {...ctx} /><Efficiency {...ctx} /><Forecast {...ctx} /><Bias {...ctx} /></> : null}
-      {tab === "logistics" ? <><ThawToUse {...ctx} /><RoomPerThaw {...ctx} /><Slots {...ctx} /><Activity {...ctx} /></> : null}
-    </div>
-  </main>;
+      {tab === "logistics" ? <><ThawToUse {...ctx} /><RoomPerThaw {...ctx} /><Activity {...ctx} /></> : null}
+    </div></div>
+  </>;
 }
 
+const TAB_ICON: Record<string, string> = { floor: "hourglass", material: "ruler", logistics: "clock" };
 type Ctx = { data: AbfData; m: ReturnType<typeof useMetrics>; theme: string; f: Filter; set: (p: Partial<Filter>) => void };
 
 /* ------------------------------------------------------------------ chrome */
@@ -96,37 +96,41 @@ type Ctx = { data: AbfData; m: ReturnType<typeof useMetrics>; theme: string; f: 
 function Readiness({ data }: { data: AbfData }) {
   const r: any = AN.dataReadiness(data);
   const item = (ok: boolean, label: string, value: string, hint: string) =>
-    <span className={`ready-item ${ok ? "ok" : "low"}`} title={hint}><span className={`led led-${ok ? "ok" : "warning"}`} /> <b className="num">{value}</b> {label}</span>;
+    <span className={`ready-item ${ok ? "ok" : "low"}`} title={hint}><Led status={ok ? "ok" : "warning"} /><b className="num">{value}</b>{label}</span>;
   return <div className="ready-strip" role="status" aria-label="What the charts have to work with"><span className="fact-k">Data</span>
     {item(r.periods_normal + r.periods_legacy > 0, "condition moves", String(r.periods_normal + r.periods_legacy), "Real moves, imported ones included. They feed Floor life.")}
     {item(r.runs_normal > 0, "usage runs logged in v2", String(r.runs_normal), `${r.runs_legacy} imported runs carry the lot creation date, not a real time, so time-based charts leave them out.`)}
     {item(r.measurements >= 3, "length measurements", String(r.measurements), "Calculator bias needs measurements with an expected length.")}
     {item(r.lots_with_project > 0, "lots with a project", `${r.lots_with_project}/${r.lots}`, "Set the project with Edit lot to see per-project charts.")}
-    {item(r.slot_changes > 0, "slot changes", String(r.slot_changes), "Occupancy over time is rebuilt from these.")}
   </div>;
 }
 
 function FilterBar({ data, f, set }: { data: AbfData; f: Filter; set: (p: Partial<Filter>) => void }) {
   const range = f.days ? String(f.days) : "custom";
-  return <div className="filter-bar an-filters" role="group" aria-label="Filters">
-    <div className="segmented" role="radiogroup" aria-label="Date range">{[["30", "30 d"], ["90", "90 d"], ["365", "1 y"], ["3650", "All"], ["custom", "Custom"]].map(([v, l]) =>
-      <button key={v} type="button" role="radio" aria-checked={range === v} className={range === v ? "on" : ""} onClick={() => set({ days: v === "custom" ? 0 : +v })}>{l}</button>)}</div>
-    {!f.days ? <span className="an-custom"><input type="date" aria-label="From" value={f.from || ""} onChange={(e) => set({ from: e.target.value || null })} /> <span className="hint">to</span>
-      <input type="date" aria-label="To" value={f.to || ""} onChange={(e) => set({ to: e.target.value || null })} /></span> : null}
-    <select aria-label="Grade" value={f.grade_id} onChange={(e) => set({ grade_id: e.target.value })}><option value="">All grades</option>{data.abf_grades.map((g) => <option key={g.id} value={g.id}>{String(g.name)}</option>)}</select>
-    <select aria-label="Project" value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}><option value="">All projects</option>{data.projects.map((p) => <option key={p.id} value={p.id}>{String(p.code)}</option>)}</select>
-    <label className="check"><input type="checkbox" role="switch" checked={f.include_archived} onChange={(e) => set({ include_archived: e.target.checked })} /> Include archived</label>
-    <label className="check"><input type="checkbox" role="switch" checked={f.include_legacy} onChange={(e) => set({ include_legacy: e.target.checked })} /> Include legacy data</label>
-    <span className="spacer" /><span className="hint">Europe/Vienna</span>
+  return <div className="an-filters" role="group" aria-label="Filters">
+    <Icon name="filter" size={16} />
+    <Seg label="Date range" value={range} onChange={(v) => set({ days: v === "custom" ? 0 : +v })}
+      options={[["30", "30 d"], ["90", "90 d"], ["365", "1 y"], ["3650", "All"], ["custom", "Custom"]].map(([v, l]) => ({ value: v, label: l }))} />
+    {!f.days ? <span className="an-custom"><input type="date" className="input" aria-label="From" value={f.from || ""} onChange={(e) => set({ from: e.target.value || null })} /><span className="hint">to</span>
+      <input type="date" className="input" aria-label="To" value={f.to || ""} onChange={(e) => set({ to: e.target.value || null })} /></span> : null}
+    <select className="input" aria-label="Grade" value={f.grade_id} onChange={(e) => set({ grade_id: e.target.value })}><option value="">All grades</option>{data.abf_grades.map((g) => <option key={g.id} value={g.id}>{String(g.name)}</option>)}</select>
+    <select className="input" aria-label="Project" value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}><option value="">All projects</option>{data.projects.map((p) => <option key={p.id} value={p.id}>{String(p.code)}</option>)}</select>
+    <Toggle label="Include archived" checked={f.include_archived} onChange={(v) => set({ include_archived: v })} />
+    <Toggle label="Include legacy data" checked={f.include_legacy} onChange={(v) => set({ include_legacy: v })} />
+    <span className="an-tz hint">Europe/Vienna</span>
   </div>;
 }
 
+const PANEL_ICON: Record<string, string> = { "Life lost by source": "hourglass", "Thaw cycles per roll": "snowflake", "Floor life left at use": "gauge", "Metres lost to expiry": "alert",
+  "Metres per week by project": "chart", "Panels per metre and setup overhead": "gauge", "Stock run-out forecast": "lots", "Calculator vs expected length": "ruler",
+  "Thaw to use": "clock", "Room hours per thaw": "thermometer", "Activity by hour and weekday": "activity" };
 function Panel({ title, kpi, sub, wide, empty, exportName, exportRows, children }: {
   title: string; kpi?: string; sub?: string; wide?: boolean; empty?: { title: string; text: string } | null; exportName?: string; exportRows?: () => Cell[][]; children?: React.ReactNode;
 }) {
-  return <section className={`dpanel an-panel ${wide ? "wide" : ""}`}><header className="dpanel-head"><h3>{title}</h3>{exportRows && !empty ? <ExportButton name={exportName || title} getRows={exportRows} /> : null}</header>
-    <div className="dpanel-body">{kpi ? <div className="chart-kpi num">{kpi}</div> : null}{sub ? <p className="an-sub hint">{sub}</p> : null}
-      {empty ? <div className="dempty"><strong>{empty.title}</strong><p>{empty.text}</p></div> : children}</div></section>;
+  const icon = PANEL_ICON[title] ?? "chart";
+  return <KitPanel title={title} icon={icon} cls={`an-panel${wide ? " wide" : ""}`} actions={exportRows && !empty ? <RowsExport name={exportName || title} rows={exportRows} /> : undefined}>
+    {kpi ? <div className="chart-kpi num">{kpi}</div> : null}{sub ? <p className="an-sub">{sub}</p> : null}
+    {empty ? <Empty icon={icon} title={empty.title} text={empty.text} /> : children}</KitPanel>;
 }
 
 const names = (data: AbfData) => ({
@@ -162,7 +166,7 @@ function LifeLost({ data, m, theme, set }: Ctx) {
         options: { plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c: any) => `${c.label}: ${formatNumber((Number(c.raw) / r.totals.total_pct) * 100, 1)} % of all` } } } } })} />
     </div>
     <div className="an-subhead">Rolls that used the most (all rolls in the export)</div>
-    <div className="table-card"><table className="grid an-table"><thead><tr>{["Roll", "Grade", "Room", "Fridge", "Freezer", "Thaw", "Used"].map((h, i) => <th key={h} className={i > 1 ? "num" : ""}>{h}</th>)}</tr></thead>
+    <div className="table-wrap"><table className="grid an-table"><thead><tr>{["Roll", "Grade", "Room", "Fridge", "Freezer", "Thaw", "Used"].map((h, i) => <th key={h} className={i > 1 ? "num" : ""}>{h}</th>)}</tr></thead>
       <tbody>{top.map((x: any) => <tr key={`${x.pair_id}${x.position}`}><td><a className="mono" href={shellHash("roll_pairs", x.pair_id)}>{x.pair_id} {x.position}</a></td><td>{N.grade(x.grade_id)}</td>
         <td className="num">{formatNumber(x.room_pct, 1)}</td><td className="num">{formatNumber(x.fridge_pct, 1)}</td><td className="num">{formatNumber(x.freezer_pct, 1)}</td><td className="num">{formatNumber(x.thaw_pct, 1)}</td>
         <td className="num"><strong>{formatNumber(x.total_pct, 1)} %</strong></td></tr>)}</tbody></table></div>
@@ -204,7 +208,7 @@ function Waste({ data, m, theme }: Ctx) {
     exportRows={() => [["Pair", "Roll", "Grade", "Expired at", "Month", "Metres left then"], ...r.rows.map((x: any) => [x.pair_id, x.roll_id, N.grade(x.grade_id), ts(x.expired_ts), x.month, r1(x.wasted_m)])]}>
     <Chart height={200} label="Metres lost to expiry per month" deps={[r, theme]} config={() => ({ type: "bar", data: { labels: r.by_month.map((x: any) => x.month), datasets: [{ label: "Metres", data: r.by_month.map((x: any) => x.wasted_m), backgroundColor: cssColor("expired") }] },
       options: { plugins: { legend: { display: false }, ...tip(formatMetres) }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: "m" } } } } })} />
-    <div className="an-chips">{r.by_grade.map((g: any) => <span key={g.grade_id} className="chip chip-neutral">{N.grade(g.grade_id)}  {formatMetres(g.wasted_m)}</span>)}</div>
+    <div className="an-chips">{r.by_grade.map((g: any) => <span key={g.grade_id} className="chip neutral">{N.grade(g.grade_id)}  {formatMetres(g.wasted_m)}</span>)}</div>
   </Panel>;
 }
 
@@ -222,7 +226,7 @@ function Weekly({ data, m, theme }: Ctx) {
       config={() => ({ type: "bar", data: { labels: r.weeks.map((w: any) => weekLabel(w.week)), datasets: projects.map((p, i) => ({ label: N.project(p), stack: "m", data: r.weeks.map((w: any) => w.by_project[p] || 0), backgroundColor: cssColor(SERIES[i % SERIES.length]) })) },
         options: { plugins: tip(formatMetres), scales: { x: { stacked: true, grid: { display: false }, title: { display: true, text: "week starting (Monday)" } }, y: { stacked: true, beginAtZero: true, title: { display: true, text: "roll-metres" } } } } })} />
     <div className="an-subhead">Per lot (top 10; all in the export)</div>
-    <div className="table-card"><table className="grid an-table"><thead><tr>{["Lot", "Project", "Runs", "Panels", "Roll-m", "Panels / m", "Setup overhead"].map((h, i) => <th key={h} className={i > 1 ? "num" : ""}>{h}</th>)}</tr></thead>
+    <div className="table-wrap"><table className="grid an-table"><thead><tr>{["Lot", "Project", "Runs", "Panels", "Roll-m", "Panels / m", "Setup overhead"].map((h, i) => <th key={h} className={i > 1 ? "num" : ""}>{h}</th>)}</tr></thead>
       <tbody>{r.by_lot.slice(0, 10).map((l: any) => <tr key={l.lot_id}><td><a className="mono" href={shellHash("substrate_lots", l.lot_id)}>{N.lot(l.lot_id)}</a></td><td>{N.project(l.project_id)}</td>
         <td className="num">{l.runs}</td><td className="num">{l.panels}</td><td className="num">{formatNumber(l.roll_m, 1)}</td><td className="num">{l.panels_per_m === null ? "-" : formatNumber(l.panels_per_m, 2)}</td>
         <td className="num">{l.setup_overhead_pct === null ? "-" : `${formatNumber(l.setup_overhead_pct, 1)} %`}</td></tr>)}</tbody></table></div>
@@ -239,7 +243,7 @@ function Efficiency({ data, m, theme }: Ctx) {
       { label: "Setup overhead %", data: weeks.map((w: any) => w.setup_overhead_pct), borderColor: cssColor("warning"), pointBackgroundColor: cssColor("warning"), yAxisID: "y" },
       { label: "Panels per metre", data: weeks.map((w: any) => w.panels_per_m), borderColor: cssColor("accent"), pointBackgroundColor: cssColor("accent"), yAxisID: "y2" }] },
       options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: "%" } }, y2: { position: "right", beginAtZero: true, grid: { display: false }, title: { display: true, text: "panels / m" } } } } })} />
-    <div className="an-chips">{r.by_project.map((p: any) => <span key={p.project_id ?? "none"} className="chip chip-neutral">{N.project(p.project_id)}  {p.panels_per_m === null ? "-" : formatNumber(p.panels_per_m, 2)} panels/m</span>)}</div>
+    <div className="an-chips">{r.by_project.map((p: any) => <span key={p.project_id ?? "none"} className="chip neutral">{N.project(p.project_id)}  {p.panels_per_m === null ? "-" : formatNumber(p.panels_per_m, 2)} panels/m</span>)}</div>
   </Panel>;
 }
 
@@ -250,7 +254,7 @@ function Forecast({ data, m }: Ctx) {
   return <Panel title="Stock run-out forecast" kpi={`${formatMetres(r.summary.usable_m)} usable  ·  ${r.summary.has_usage ? `${formatMetres(r.summary.at_risk_m)} at risk of expiring before use` : "no usage in the last 8 weeks, so no forecast"}`}
     sub="Use = roll-metres per week over the last 8 weeks. At risk: rolls used first-expiring-first at that rate; what is left when a roll's life runs out." exportName="Stock forecast"
     exportRows={() => [["Grade", "Rolls", "Usable m", "Use per week m", "Weeks left", "At risk m"], ...r.rows.map((x: any) => [N.grade(x.grade_id), x.rolls, r1(x.usable_m), r1(x.weekly_m), r1(x.weeks_left), r1(x.at_risk_m)])]}>
-    <div className="table-card"><table className="grid an-table"><thead><tr>{["Grade", "Usable m", "Use / week", "Weeks left", "At risk"].map((h, i) => <th key={h} className={i ? "num" : ""}>{h}</th>)}</tr></thead>
+    <div className="table-wrap"><table className="grid an-table"><thead><tr>{["Grade", "Usable m", "Use / week", "Weeks left", "At risk"].map((h, i) => <th key={h} className={i ? "num" : ""}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((x: any) => <tr key={x.grade_id}><td>{N.grade(x.grade_id)}</td><td className="num">{formatNumber(x.usable_m, 1)}</td><td className="num">{x.weekly_m ? `${formatNumber(x.weekly_m, 1)} m` : "no use"}</td>
         <td className="num"><strong>{x.weeks_left === null ? "-" : formatNumber(x.weeks_left, 1)}</strong></td><td className={`num ${x.at_risk_m > 0 ? "an-risk" : ""}`}>{x.at_risk_m === null ? "-" : formatMetres(x.at_risk_m)}</td></tr>)}</tbody></table></div>
   </Panel>;
@@ -295,30 +299,6 @@ function RoomPerThaw({ data, m, theme }: Ctx) {
   </Panel>;
 }
 
-function Slots({ data, m, theme }: Ctx) {
-  const r = m.slots();
-  const locs = data.locations.filter((l) => l.active !== false);
-  if (!locs.length) return <Panel title="Slot occupancy" empty={{ title: "No storage location", text: "Add one in Settings > Locations." }} />;
-  const locName = (id: string) => String(data.locations.find((l) => l.id === id)?.name ?? id);
-  const nowLine = r.current.map((c: any) => `${locName(c.location_id)} ${c.used}/${c.total} (${formatNumber(c.pct, 0)} %)`).join("  ·  ");
-  return <Panel title="Slot occupancy" kpi={`now: ${nowLine}`}
-    exportRows={() => [["Location", "Slot", "Days occupied"], ...r.slots.map((s: any) => [locName(s.location_id), s.slot_no, s.days_occupied])]}>
-    {r.summary.slot_changes ? <Chart height={200} label="Slot occupancy per day" deps={[r, theme]} config={() => ({ type: "line", data: { labels: r.daily.map((d: any) => weekLabel(d.date)),
-      datasets: locs.map((l, i) => ({ label: String(l.name), data: r.daily.map((d: any) => d[l.id]), borderColor: cssColor(SERIES[i % SERIES.length]), pointRadius: 0 })) },
-      options: { plugins: tip((v) => `${formatNumber(v, 0)} %`), scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } }, y: { beginAtZero: true, max: 100, title: { display: true, text: "% of slots" } } } } })} /> : null}
-    {locs.map((l) => {
-      const slots = r.slots.filter((s: any) => s.location_id === l.id);
-      const max = Math.max(1, ...slots.map((s: any) => s.days_occupied));
-      return <div key={l.id}><div className="an-subhead">{String(l.name)}: days occupied per slot (of {r.days})</div>
-        <div className="map-grid an-slots" style={{ gridTemplateColumns: `repeat(${Number(l.cols) || 1}, minmax(0, 1fr))` }}>{slots.map((s: any) =>
-          <span key={s.slot_no} className={`map-slot an-slot ${s.days_occupied ? "" : "empty"}`} aria-label={`Slot ${s.slot_no}: occupied on ${s.days_occupied} days`}
-            style={s.days_occupied ? { ["--heat" as string]: (0.15 + (0.85 * s.days_occupied) / max).toFixed(3) } : undefined}>
-            <span className="map-no">{s.slot_no}</span><b className="num">{s.days_occupied}</b></span>)}</div></div>;
-    })}
-    {!r.summary.slot_changes ? <p className="an-sub hint">Occupancy over time is rebuilt from slot changes in the audit log, and none are recorded yet. Assign slots on the pair page and this fills in.</p> : null}
-  </Panel>;
-}
-
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
 
@@ -332,8 +312,7 @@ function Activity({ m }: Ctx) {
   const unit = mode === "moves" ? "Moves" : mode === "runs" ? "Runs" : "Events";
   return <Panel wide title="Activity by hour and weekday" kpi={`${s.moves} condition moves  ·  ${s.runs} usage runs  ·  Vienna time`}
     exportRows={() => { const rows: Cell[][] = [["Weekday", "Hour", "Moves", "Runs"]]; DAYS.forEach((d, i) => HOURS.forEach((h, j) => rows.push([d, h, r.moves[i][j], r.runs[i][j]]))); return rows; }}>
-    <div className="segmented" role="radiogroup" aria-label="Show">{([["total", "All"], ["moves", "Moves"], ["runs", "Runs"]] as const).map(([v, l]) =>
-      <button key={v} type="button" role="radio" aria-checked={mode === v} className={mode === v ? "on" : ""} onClick={() => setMode(v)}>{l}</button>)}</div>
+    <Seg label="Show" value={mode} onChange={setMode} options={([["total", "All"], ["moves", "Moves"], ["runs", "Runs"]] as const).map(([v, l]) => ({ value: v, label: l }))} />
     <div className={`heat ${mode === "runs" ? "c-fridge" : ""}`} role="img" style={{ gridTemplateColumns: `auto repeat(24, minmax(0, 1fr))` }}
       aria-label={`Activity by weekday and hour (Vienna time). ${peak ? `Highest: ${DAYS[peak[0]]} ${HOURS[peak[1]]}, ${max}.` : "No values."}`}>
       <span className="heat-corner" />{HOURS.map((h, i) => <span key={h} className="heat-col">{i % 3 === 0 ? h : ""}</span>)}

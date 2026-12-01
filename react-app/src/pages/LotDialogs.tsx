@@ -12,6 +12,7 @@ import { useStore } from "../store/StoreContext";
 import { shellHash } from "../shell";
 import { Dialog, Field, toLocalIso } from "../ui/Dialog";
 import { formatMetres, formatNumber, gradeLabel, pairLotLabel } from "../ui/format";
+import { Icon } from "../ui/kit";
 
 type Row = { id: string; code?: string; name?: string; active?: boolean };
 const listLabel = (r: Row) => (r.name ? `${r.code} - ${r.name}` : String(r.code));
@@ -64,7 +65,7 @@ function ListSelect({ collection, data, value, onChange, empty, disabled, onAdd 
   const rows = (data[collection] as Row[]).filter((r) => r.active !== false);
   return <div className="input-row"><select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
     <option value="">{empty}</option>{rows.map((r) => <option key={r.id} value={r.id}>{listLabel(r)}</option>)}</select>
-    <button type="button" className="btn" disabled={disabled} title={`Add ${collection === "projects" ? "project" : "build-up"}`} onClick={onAdd}>＋</button></div>;
+    <button type="button" className="btn" disabled={disabled} title={`Add ${collection === "projects" ? "project" : "build-up"}`} onClick={onAdd}><Icon name="plus" size={15} /></button></div>;
 }
 
 function AddListEntryDialog({ collection, onAdded, onClose }: { collection: "projects" | "buildups"; onAdded: (id: string) => void; onClose: () => void }) {

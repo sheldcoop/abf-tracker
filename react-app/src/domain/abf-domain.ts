@@ -1061,84 +1061,6 @@ export function roomHoursPerThaw(bundles: any, f: any) {
 }
 
 /**
- * 3. Slot occupancy: now per location, and over time, rebuilt from the
- *    audit log's slot_no / location_id changes on roll_pair (replayed
- *    backwards from today's state). A slot counts as occupied on a
- *    (Vienna) day when a pair sat in it at any time that day.
- *   data: {pairs, locations, audit}
- */
-export function slotOccupancy(data: any, f: any) {
-  var now = toMs(f.now_ts);
-  var locations = (data.locations || []).filter(function (l) { return l.active !== false; });
-  var current = locations.map(function (l) {
-    var total = (l.rows || 0) * (l.cols || 0);
-    var used = (data.pairs || []).filter(function (p) {
-      return !p.archived && p.location_id === l.id && p.slot_no;
-    }).length;
-    return { location_id: l.id, total: total, used: used, pct: total ? used / total * 100 : null };
-  });
-
-  // changes per pair, newest first
-  var changes = {};
-  (data.audit || []).forEach(function (a) {
-    if (a.entity !== 'roll_pair' || (a.field !== 'slot_no' && a.field !== 'location_id')) return;
-    (changes[a.entity_id] = changes[a.entity_id] || []).push(a);
-  });
-  var intervals = [];
-  (data.pairs || []).forEach(function (p) {
-    var state = { location_id: p.location_id || null, slot_no: p.slot_no || null };
-    var end = now;
-    var list = (changes[p.id] || []).slice().sort(function (a, b) { return toMs(b.ts) - toMs(a.ts); });
-    var i = 0;
-    while (i < list.length) {
-      var t = toMs(list[i].ts);
-      if (state.slot_no && state.location_id) intervals.push({ pair_id: p.id, location_id: state.location_id,
-                                                                slot_no: state.slot_no, from: t, to: end });
-      // undo every change at this moment
-      while (i < list.length && toMs(list[i].ts) === t) {
-        state[list[i].field] = list[i].old_value === undefined ? null : list[i].old_value;
-        i++;
-      }
-      end = t;
-    }
-    var born = toMs(p.created_ts);
-    if (state.slot_no && state.location_id && born !== null && born < end) {
-      intervals.push({ pair_id: p.id, location_id: state.location_id, slot_no: state.slot_no, from: born, to: end });
-    }
-  });
-
-  var fromKey = viennaParts(f.from_ts || now - 90 * 24 * HOUR_MS).date;
-  var toKey = viennaParts(f.to_ts || now).date;
-  var days = dateKeysBetween(fromKey, toKey);
-  var occupied = {};                                                  // "loc#slot" -> {date: true}
-  intervals.forEach(function (iv) {
-    var a = viennaParts(iv.from).date, b = viennaParts(iv.to).date;
-    if (b < fromKey || a > toKey) return;
-    var k = iv.location_id + '#' + iv.slot_no;
-    occupied[k] = occupied[k] || {};
-    dateKeysBetween(a < fromKey ? fromKey : a, b > toKey ? toKey : b).forEach(function (d) { occupied[k][d] = true; });
-  });
-  var slots = [];
-  locations.forEach(function (l) {
-    for (var n = 1; n <= (l.rows || 0) * (l.cols || 0); n++) {
-      var set = occupied[l.id + '#' + n] || {};
-      slots.push({ location_id: l.id, slot_no: n, days_occupied: Object.keys(set).length, days: set });
-    }
-  });
-  var daily = days.map(function (d) {
-    var o = { date: d };
-    locations.forEach(function (l) {
-      var used = slots.filter(function (s) { return s.location_id === l.id && s.days[d]; }).length;
-      var total = (l.rows || 0) * (l.cols || 0);
-      o[l.id] = total ? used / total * 100 : null;
-    });
-    return o;
-  });
-  return { current: current, slots: slots, daily: daily, days: days.length,
-           summary: { slot_changes: Object.keys(changes).reduce(function (s, k) { return s + changes[k].length; }, 0) } };
-}
-
-/**
  * 4. Activity by weekday x hour (Vienna): condition moves (a period that
  *    follows another one of the same roll) and usage runs; normal kind only.
  *   data: {periods, runs}
@@ -1341,10 +1263,7 @@ export function dataReadiness(data: any) {
     lots: lots.length,
     lots_with_project: lots.filter(function (l) { return l.project_id; }).length,
     periods_normal: (data.condition_periods || []).filter(function (p) { return !p.voided && p.kind !== 'legacy'; }).length,
-    periods_legacy: (data.condition_periods || []).filter(function (p) { return !p.voided && p.kind === 'legacy'; }).length,
-    slot_changes: (data.audit_log || []).filter(function (a) {
-      return a.entity === 'roll_pair' && a.field === 'slot_no';
-    }).length
+    periods_legacy: (data.condition_periods || []).filter(function (p) { return !p.voided && p.kind === 'legacy'; }).length
   };
 }
 
@@ -1354,7 +1273,7 @@ export const analytics = {
   periodsAt, floorLifeAt, expiryTs, freezerExits,
   lifeLostBySource, thawCycles, lifeAtUse, expiredWaste,
   materialUse, stockForecast, calculatorBias,
-  thawToUse, roomHoursPerThaw, slotOccupancy,
+  thawToUse, roomHoursPerThaw,
   activityHeatmap, dataReadiness, edgeOffset
 };
 

@@ -10,18 +10,12 @@ import { shellHash } from "../shell";
 import { useStore } from "../store/StoreContext";
 import { CondPicker, Dialog, Field, toLocalIso, type Condition } from "../ui/Dialog";
 import { CreateLotDialog } from "./LotDialogs";
-import { CONDITION_LABEL, displayStatus, formatDurationH, gradeLabel, pairLotLabel, STATUS_LABEL, type DisplayStatus } from "../ui/format";
+import { displayStatus, formatDurationH, gradeLabel, pairLotLabel, STATUS_LABEL } from "../ui/format";
+import { Btn, CondBadge, Empty, ExportBtn, Icon, PageHead, PairPlate, StatusChip } from "../ui/kit";
 
 const PAGE = 100;
 
-export function StatusChip({ status }: { status: DisplayStatus }) {
-  return <span className={`chip chip-${status}`}>{status === "blocked" ? "🔒 " : ""}{STATUS_LABEL[status]}</span>;
-}
-
-export function CondBadge({ condition }: { condition?: string | null }) {
-  if (!condition) return <span>-</span>;
-  return <span className={`cond-badge cond-${condition}`}>{CONDITION_LABEL[condition] ?? condition}</span>;
-}
+export { CondBadge, StatusChip } from "../ui/kit";
 
 /** The lots a pair has been used on, short enough for a table cell. */
 function LinkedLots({ data, pair }: { data: AbfData; pair: AbfRollPair }) {
@@ -70,11 +64,13 @@ export function RollPairsList({ data, statusFilter, query }: { data: AbfData; st
   }, [data, summaries, showArchived, grade, status, cond, q]);
 
   const grades = data.abf_grades.filter((g) => g.active !== false);
-  return <main className="page-stack pairs">
-    <div className="page-title"><div><h2>Roll Pairs</h2><p className="muted">{data.roll_pairs.length} pair{data.roll_pairs.length === 1 ? "" : "s"} registered</p></div>
-      <div className="head-actions"><button type="button" className="btn-primary" onClick={() => setRegistering(true)}>＋ Register pair</button></div></div>
+  return <>
+    <PageHead title="Roll Pairs" sub={`${data.roll_pairs.length} pair${data.roll_pairs.length === 1 ? "" : "s"} registered`}>
+      <div className="head-actions"><ExportBtn keys={["pairs", "history"]} /><Btn kind="primary" icon="plus" onClick={() => setRegistering(true)}>Register pair</Btn></div>
+    </PageHead>
 
     <div className="filter-bar">
+      <Icon name="filter" size={14} />
       <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">All statuses</option><option value="ok">OK</option><option value="warning">Warning</option>
         <option value="critical">Critical</option><option value="blocked">Blocked / Expired</option><option value="low_length">Low length</option>
@@ -85,12 +81,12 @@ export function RollPairsList({ data, statusFilter, query }: { data: AbfData; st
       <select aria-label="Filter by condition" value={cond} onChange={(e) => setCond(e.target.value)}>
         <option value="">All conditions</option><option value="freezer">Freezer</option><option value="fridge">Fridge</option><option value="room">Room</option>
       </select>
-      <label className="check"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived</label>
-      <span className="spacer" />
+      <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
+      <div className="spacer" />
       <span className="filter-count">{rows.length} shown</span>
     </div>
 
-    <div className="card table-card">
+    <div className="card" style={{ padding: 0 }}>
       {rows.length ? <table className="grid">
         <thead><tr><th>Supplier lot</th><th>Status</th><th>Grade</th><th>Condition</th><th>Time left</th><th>Substrate lots</th></tr></thead>
         <tbody>{rows.slice(0, shown).map((s) => {
@@ -98,25 +94,24 @@ export function RollPairsList({ data, statusFilter, query }: { data: AbfData; st
           const href = shellHash("roll_pairs", s.pair.id);
           const lot = pairLotLabel(data, s.pair);
           return <tr key={s.pair.id} className={`pair-row ${s.pair.archived ? "archived" : ""}`} onClick={() => { window.location.hash = href; }}>
-            <td><div className="pair-lot-main"><span className={`led led-${st}`} aria-hidden="true" />
-              <a className="pair-link" href={href} aria-label={`${lot}, ${STATUS_LABEL[st]}`} onClick={(e) => e.stopPropagation()}>{lot}</a>
+            <td><div className="pair-lot-main">
+              <a className="pair-link" href={href} aria-label={`${lot}, ${STATUS_LABEL[st]}`} onClick={(e) => e.stopPropagation()}><PairPlate summary={s} /></a>
               {s.split ? <span className="split-badge">SPLIT</span> : null}{s.pair.archived ? <span className="archived-badge">ARCHIVED</span> : null}</div>
               <span className="pair-id">{s.pair.id}</span></td>
             <td><StatusChip status={st} /></td>
             <td className="pair-grade">{gradeLabel(data, s.pair)}</td>
             <td><CondBadge condition={s.conditions[0]} /></td>
-            <td className="pair-time num">{formatDurationH(s.time_left_h)}</td>
+            <td className="pair-time">{formatDurationH(s.time_left_h)}</td>
             <td><LinkedLots data={data} pair={s.pair} /></td>
           </tr>;
         })}</tbody>
-      </table> : <div className="dempty"><strong>No pairs found</strong>
-        <p>{data.roll_pairs.length ? "No pairs match these filters." : "Register your first roll pair to get started."}</p>
-        {data.roll_pairs.length ? null : <button type="button" className="btn-primary" onClick={() => setRegistering(true)}>Register pair</button>}</div>}
-      {shown < rows.length ? <div className="list-more"><button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>
-        Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} not shown)</button></div> : null}
+      </table> : <div style={{ padding: 20 }}><Empty icon="pairs" title="No pairs found" text={data.roll_pairs.length ? "No pairs match these filters." : "Register your first roll pair to get started."}
+        action={data.roll_pairs.length ? undefined : <button type="button" className="btn-primary" onClick={() => setRegistering(true)}>Register pair</button>} /></div>}
+      {shown < rows.length ? <div className="list-more"><Btn icon="chevron_down" onClick={() => setShown(shown + PAGE)}>
+        {`Show ${Math.min(PAGE, rows.length - shown)} more  (${rows.length - shown} not shown)`}</Btn></div> : null}
     </div>
     {registering ? <RegisterPairDialog data={data} onClose={() => setRegistering(false)} /> : null}
-  </main>;
+  </>;
 }
 
 /** Register a roll pair (spec §5). Optionally links a substrate lot by recording a usage run. */
@@ -192,7 +187,7 @@ export function RegisterPairDialog({ data, onClose }: { data: AbfData; onClose: 
     <Field label="Linked substrate lot (optional)" hint="Picking a lot records a usage run for it as soon as the pair is registered.">
       <div className="input-row"><select value={f.lot} onChange={(e) => set({ lot: e.target.value })}><option value="">None for now</option>
         {lots.map((l) => <option key={l.id} value={l.id}>{String(l.name)}</option>)}</select>
-        <button type="button" className="btn" title="Create a new substrate lot" onClick={() => setNewLot(true)}>＋</button></div></Field>
+        <button type="button" className="btn" title="Create a new substrate lot" onClick={() => setNewLot(true)}><Icon name="plus" size={15} /></button></div></Field>
     <Field label="Note"><textarea rows={2} placeholder="Optional" value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
   </Dialog></>;
 }

@@ -11,11 +11,12 @@ const data = JSON.parse(readFileSync(`${process.cwd()}/public/abf_data.seed.json
 describe("Dashboard", () => {
   it("renders every section with the test data", () => {
     const html = renderToString(<DashboardPage data={data} />);
-    for (const text of ["Active pairs", "Needs attention", "Storage map", "Stock by grade", "Usage, last 12 weeks", "Edge Offset trend"]) {
+    for (const text of ["Active pairs", "Needs attention", "Stock by grade", "Usage, last 12 weeks", "Edge Offset trend"]) {
       expect(html).toContain(text);
     }
     const c = statusCounts(data);
     expect(html).toContain(`${c.active} active pair`);
+    expect(html).not.toContain("Storage map");   // the fridge slot feature was removed
   });
   it("renders the empty state without pairs", () => {
     const html = renderToString(<DashboardPage data={{ ...data, roll_pairs: [] }} />);

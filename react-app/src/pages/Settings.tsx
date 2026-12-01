@@ -19,10 +19,11 @@ import { download } from "../ui/export";
 import { CONDITION_LABEL, formatMetres, formatNumber, formatTs } from "../ui/format";
 import { ReasonDialog } from "./PairDialogs";
 import { LookTab } from "./Look";
+import { Empty, Icon, PageHead, Tabs } from "../ui/kit";
 
-type Tab = "users" | "lists" | "profiles" | "thresholds" | "look" | "locations" | "health" | "import" | "audit" | "admin";
+type Tab = "users" | "lists" | "profiles" | "thresholds" | "look" | "health" | "import" | "audit" | "admin";
 const TABS: Array<[Tab, string]> = [["users", "Users"], ["lists", "Lists"], ["profiles", "Lifetime profiles"], ["thresholds", "Thresholds"], ["look", "Look"],
-  ["locations", "Locations"], ["health", "Health"], ["import", "Import / export"], ["audit", "Audit log"], ["admin", "Admin"]];
+["health", "Health"], ["import", "Import / export"], ["audit", "Audit log"], ["admin", "Admin"]];
 
 /** A dialog the page shows; null when none. */
 type Open = React.ReactNode | null;
@@ -33,50 +34,54 @@ export function SettingsPage({ data, isAdmin, currentUser }: { data: AbfData; is
   const close = () => setOpen(null);
   if (!isAdmin) {
     const admins = data.users.filter((u) => u.active && u.is_admin).map((u) => u.name);
-    return <main className="page-stack"><div className="page-title"><div><h2>Settings</h2><p className="muted">Lists, profiles, thresholds and the audit log</p></div></div>
-      <section className="dpanel"><div className="dpanel-body dempty"><strong>Settings are for administrators</strong>
-        <p>You are signed in as {currentUser.name} ({currentUser.email}). Ask an administrator{admins.length ? ` (${admins.join(", ")})` : ""} to tick "Administrator" for you under Settings &gt; Users.</p></div></section></main>;
+    return <><PageHead title="Settings" sub="Lists, profiles, thresholds and the audit log" />
+      <div className="card"><Empty icon="lock" title="Settings are for administrators"
+        text={`You are signed in as ${currentUser.name} (${currentUser.email}). Ask an administrator${admins.length ? ` (${admins.join(", ")})` : ""} to tick "Administrator" for you under Settings > Users.`} /></div></>;
   }
   const ctx = { data, setOpen, close, currentUser };
-  return <main className="page-stack settings">
-    <div className="page-title"><div><h2>Settings</h2><p className="muted">Lists, profiles, thresholds and the audit log</p></div></div>
+  return <>
+    <PageHead title="Settings" sub="Lists, profiles, thresholds and the audit log" />
     {needsAdminSetup(data) && currentUser.source === "power-apps" ? <div className="setup-banner" role="status">
       <strong>First-time setup.</strong> No administrator has an email yet, so everyone signed in is treated as an administrator. Open Users, add your email
       ({currentUser.email}) to your user and tick Administrator. From then on only listed administrators can change settings.</div> : null}
-    <div className="tabs settings-tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>)}</div>
-    <div className="tab-body">
+    <Tabs active={tab} onChange={setTab} items={TABS.map(([k, l]) => ({ key: k, label: l, icon: TAB_ICON[k] }))} />
+    <div className="tab-body fade-in" key={tab}>
       {tab === "users" ? <UsersTab {...ctx} /> : null}
       {tab === "lists" ? <ListsTab {...ctx} /> : null}
       {tab === "profiles" ? <ProfilesTab {...ctx} /> : null}
       {tab === "thresholds" ? <ThresholdsTab {...ctx} /> : null}
       {tab === "look" ? <LookTab data={data} /> : null}
-      {tab === "locations" ? <LocationsTab {...ctx} /> : null}
       {tab === "health" ? <HealthTab data={data} /> : null}
       {tab === "import" ? <ImportTab {...ctx} /> : null}
       {tab === "audit" ? <AuditTab data={data} /> : null}
       {tab === "admin" ? <AdminTab {...ctx} /> : null}
     </div>
     {open}
-  </main>;
+  </>;
 }
+const TAB_ICON: Record<string, string> = { users: "user", lists: "lots", profiles: "clock", thresholds: "settings", look: "contrast", health: "alert", import: "download", audit: "refresh", admin: "lock" };
 
 type Ctx = { data: AbfData; setOpen: (n: Open) => void; close: () => void; currentUser: CurrentUser };
 
+const CARD_ICON: Record<string, string> = { "ABF grades": "lots", "Film widths": "settings", "Lot fields": "edit", "Lifetime profiles": "clock", "Thresholds and defaults": "settings",
+  "Data health": "alert", "Import from the old tool": "download", "Load a JSON file (replaces all data)": "folder", "Export": "download", "Download a copy of all data": "download",
+  "Audit log": "refresh", "Who can change settings": "lock", "Earlier versions": "restore", "Start fresh (for go-live)": "alert", "Purge archived pairs": "trash", Users: "user" };
+/** A settings card, as in the original: icon, title, actions on the right. */
 function Card({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
-  return <section className="dpanel"><header className="dpanel-head"><h3>{title}</h3><div className="head-actions">{actions}</div></header><div className="dpanel-body">{children}</div></section>;
+  return <div className="card"><div className="card-head"><Icon name={CARD_ICON[title] ?? "settings"} size={16} /><h2>{title}</h2><div className="spacer" />{actions}</div>{children}</div>;
 }
-const Chip = ({ on, yes = "Active", no = "Hidden" }: { on: boolean; yes?: string; no?: string }) => <span className={`chip chip-${on ? "ok" : "neutral"}`}>{on ? yes : no}</span>;
+const Chip = ({ on, yes = "Active", no = "Hidden" }: { on: boolean; yes?: string; no?: string }) => <span className={`chip ${on ? "ok" : "neutral"}`}>{on ? yes : no}</span>;
 const Table = ({ head, children }: { head: string[]; children: React.ReactNode }) =>
-  <div className="table-card"><table className="grid"><thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+  <table className="grid"><thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table>;
 const nothingChanged = (e: unknown) => e instanceof Error && /Nothing was changed/.test(e.message);
 
 /* ------------------------------------------------------------------ users */
 
 function UsersTab({ data, setOpen, close, currentUser }: Ctx) {
-  return <Card title="Users" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<UserDialog onClose={close} />)}>＋ Add user</button>}>
+  return <Card title="Users" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<UserDialog onClose={close} />)}><Icon name="plus" size={15} />Add user</button>}>
     <p className="hint">People sign in with their Microsoft account. The email links the sign-in to a user here; Administrators can open Settings. Old audit entries keep the names they were written with.</p>
     <Table head={["Name", "Email", "Role", "Active", ""]}>{data.users.map((u) => <tr key={u.id}>
-      <td><strong>{u.name}</strong>{u.email && u.email.toLowerCase() === currentUser.email.toLowerCase() ? <span className="chip chip-neutral">you</span> : null}</td>
+      <td><strong>{u.name}</strong>{u.email && u.email.toLowerCase() === currentUser.email.toLowerCase() ? <span className="chip neutral">you</span> : null}</td>
       <td className="mono">{u.email || <span className="hint">not linked</span>}</td><td>{u.is_admin ? "Admin" : "User"}</td><td><Chip on={u.active} yes="Active" no="Deactivated" /></td>
       <td><button type="button" className="btn btn-sm" onClick={() => setOpen(<UserDialog user={u} onClose={close} />)}>Edit</button></td></tr>)}</Table>
   </Card>;
@@ -120,7 +125,7 @@ function ListsTab({ data, setOpen, close }: Ctx) {
   const XF = legacyExtraFields();
 
   return <>
-    <Card title="ABF grades" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<GradeDialog data={data} onClose={close} />)}>＋ Add grade</button>}>
+    <Card title="ABF grades" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<GradeDialog data={data} onClose={close} />)}><Icon name="plus" size={15} />Add grade</button>}>
       <p className="hint">A grade is the family only, e.g. GL102. The film thickness is chosen per roll pair, so one family covers 27.5, 37.5, 40 um and so on.</p>
       <Table head={["Family", "Default ABF", "Default PET", "Lifetime profile", "Pairs", "Active", ""]}>{data.abf_grades.map((g) => {
         const prof = g.profile_id ? data.lifetime_profiles.find((p) => p.id === g.profile_id) : null;
@@ -131,7 +136,7 @@ function ListsTab({ data, setOpen, close }: Ctx) {
     </Card>
 
     <Card title="Film widths">
-      <div className="chip-row">{widths.map((w) => <span key={w} className="chip chip-neutral">{w} mm <button type="button" className="chip-x" title={`Remove ${w} mm`} onClick={() => void setWidths(widths.filter((x) => x !== w))}>×</button></span>)}</div>
+      <div className="chip-row">{widths.map((w) => <span key={w} className="chip neutral">{w} mm <button type="button" className="chip-x" title={`Remove ${w} mm`} onClick={() => void setWidths(widths.filter((x) => x !== w))}>×</button></span>)}</div>
       <div className="input-row" style={{ maxWidth: 260, marginTop: 10 }}><input type="number" min="1" step="1" placeholder="mm" aria-label="Film width in mm" value={width} onChange={(e) => setWidth(e.target.value)} />
         <button type="button" className="btn" onClick={() => {
           const v = parseFloat(width);
@@ -142,14 +147,14 @@ function ListsTab({ data, setOpen, close }: Ctx) {
     </Card>
 
     {([["projects", "Projects", "project"], ["buildups", "Build-ups", "build-up"]] as const).map(([coll, title, label]) =>
-      <Card key={coll} title={title} actions={<button type="button" className="btn-primary" onClick={() => setOpen(<ListEntryDialog collection={coll} label={label} onClose={close} />)}>＋ Add</button>}>
+      <Card key={coll} title={title} actions={<button type="button" className="btn-primary" onClick={() => setOpen(<ListEntryDialog collection={coll} label={label} onClose={close} />)}><Icon name="plus" size={15} />Add</button>}>
         {(data[coll] as any[]).length ? <Table head={["Code", coll === "projects" ? "Name" : "", "Lots", "Active", ""]}>{(data[coll] as any[]).map((row) => <tr key={row.id}>
           <td><strong>{row.code}</strong></td><td>{row.name || ""}</td><td className="num">{data.substrate_lots.filter((l) => l[coll === "projects" ? "project_id" : "buildup_id"] === row.id).length}</td>
           <td><Chip on={row.active !== false} /></td><td className="row-actions"><button type="button" className="btn btn-sm" onClick={() => setOpen(<ListEntryDialog collection={coll} label={label} row={row} onClose={close} />)}>Edit</button>{del(coll, row, row.code)}</td></tr>)}</Table>
-          : <div className="dempty"><strong>No {title.toLowerCase()} yet</strong><p>These fill the lot name: PROJECT-BUILDUP-YYMMDD-NN.</p></div>}
+          : <Empty title={`No ${title.toLowerCase()} yet`} text={`These fill the lot name: PROJECT-BUILDUP-YYMMDD-NN.`} />}
       </Card>)}
 
-    <Card title="Lot fields" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<LotFieldDialog onClose={close} />)}>＋ Add field</button>}>
+    <Card title="Lot fields" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<LotFieldDialog onClose={close} />)}><Icon name="plus" size={15} />Add field</button>}>
       {fields.length ? <Table head={["Label", "Type", "Required", "Lots", "Active", ""]}>{fields.map((f) => <tr key={f.id}><td><strong>{f.label}</strong></td><td>{XF.TYPE_LABEL[f.type] || f.type}</td>
         <td>{f.required ? "Yes" : "No"}</td><td className="num">{store.lotFieldUsage(f.id).count}</td><td><Chip on={f.active !== false} /></td>
         <td className="row-actions"><button type="button" className="btn btn-sm" onClick={() => setOpen(<LotFieldDialog field={f} onClose={close} />)}>Edit</button>
@@ -159,7 +164,7 @@ function ListsTab({ data, setOpen, close }: Ctx) {
             setOpen(<ReasonDialog title={`Delete field ${f.label}`} confirmLabel="Delete" danger onClose={close} message={`No lot answers "${f.label}". Deleting removes it for good; the audit log keeps a record. Why?`}
               onConfirm={async (reason) => { await run((s) => s.deleteLotField(f.id, reason)); toast("success", `${f.label} deleted.`); }} />);
           }}>Delete</button></td></tr>)}</Table>
-        : <div className="dempty"><strong>No lot fields yet</strong><p>Lots then hold only the core fields. Add one and it is asked on every new lot.</p></div>}
+        : <Empty title={`No lot fields yet`} text={`Lots then hold only the core fields. Add one and it is asked on every new lot.`} />}
     </Card>
   </>;
 }
@@ -231,7 +236,7 @@ function LotFieldDialog({ field, onClose }: { field?: any; onClose: () => void }
     {isChoice ? <div className="field"><span className="field-label">Choices</span>
       {choices.map((c, i) => <div key={i} className="input-row choice-row"><input placeholder="Choice label" aria-label={`Choice ${i + 1}`} value={c.label} onChange={(e) => setChoices(choices.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
         <button type="button" className="btn" title="Remove this choice" onClick={() => setChoices(choices.filter((_, j) => j !== i))}>×</button></div>)}
-      <button type="button" className="btn" onClick={() => setChoices([...choices, { id: null, label: "" }])}>＋ Add choice</button>
+      <button type="button" className="btn" onClick={() => setChoices([...choices, { id: null, label: "" }])}><Icon name="plus" size={15} />Add choice</button>
       <span className="hint">One label per row. Renaming a row keeps the answers; removing one keeps old answers readable. Typing a removed label again restores it with its history.</span></div> : null}
     {field ? <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active <span className="hint">Hiding it keeps every answer already given; it just leaves the lot dialogs.</span></label> : null}
   </Dialog>;
@@ -242,10 +247,10 @@ function LotFieldDialog({ field, onClose }: { field?: any; onClose: () => void }
 function ProfilesTab({ data, setOpen, close }: Ctx) {
   const { run, toast } = useStore();
   const defaultId = settingsObject(data).default_profile_id;
-  return <Card title="Lifetime profiles" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<ProfileDialog onClose={close} />)}>＋ New profile</button>}>
+  return <Card title="Lifetime profiles" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<ProfileDialog onClose={close} />)}><Icon name="plus" size={15} />New profile</button>}>
     <p className="hint">Only a profile marked official can drive status. Profiles are versioned: a change creates a new profile, so past status never silently rewrites itself.</p>
     <Table head={["Profile", "Room", "Fridge", "Freezer", "Thaw", "Official", "Source", ""]}>{data.lifetime_profiles.map((p) => <tr key={p.id} className={p.superseded_by ? "period-voided" : ""}>
-      <td><strong>{String(p.name)}</strong>{p.id === defaultId ? <span className="chip chip-ok">default</span> : null}{p.superseded_by ? <span className="chip chip-neutral">superseded</span> : null}</td>
+      <td><strong>{String(p.name)}</strong>{p.id === defaultId ? <span className="chip ok">default</span> : null}{p.superseded_by ? <span className="chip neutral">superseded</span> : null}</td>
       <td className="num">{formatNumber(Number(p.room_max_h), 1)} h</td><td className="num">{formatNumber(Number(p.fridge_max_h), 1)} h</td><td className="num">{formatNumber(Number(p.freezer_max_h), 0)} h</td>
       <td className="num">{formatNumber(Number(p.thaw_penalty_room_h), 0)} h</td><td><Chip on={!!p.is_official} yes="Official" no="Estimate" /></td><td className="hint">{String(p.source || "-")}</td>
       <td className="row-actions"><button type="button" className="btn btn-sm" onClick={() => setOpen(<ReasonDialog title={`${p.is_official ? "Withdraw " : "Make official: "}${p.name}`} confirmLabel="Save" onClose={close}
@@ -287,8 +292,7 @@ const NUMBER_SETTINGS: Array<[string, string, number]> = [
   ["pet_target_tb_mm", "Edge Offset target T/B (mm)", 0.1], ["pet_target_lr_mm", "Edge Offset target L/R (mm)", 0.1], ["pet_default_tol_mm", "Edge Offset default tolerance (mm)", 0.1],
   ["pet_panel_width_mm", "Panel width (mm)", 1], ["pet_panel_height_mm", "Panel height (mm)", 1], ["calc_core_id_mm", "Calculator core ID (mm)", 0.1],
   ["calc_abf_um", "Calculator default ABF (um)", 0.1], ["calc_pet_um", "Calculator default PET (um)", 0.01]];
-const FLAG_SETTINGS: Array<[string, string]> = [["pet_back_mirrored", "Back side: swap Left and Right before computing"], ["pet_derive_lr_from_width", "Derive the L/R target from the film width"],
-  ["slots_enabled", "Use storage locations and slots"]];
+const FLAG_SETTINGS: Array<[string, string]> = [["pet_back_mirrored", "Back side: swap Left and Right before computing"], ["pet_derive_lr_from_width", "Derive the L/R target from the film width"]];
 
 function ThresholdsTab({ data, setOpen, close }: Ctx) {
   const { run, toast } = useStore();
@@ -311,43 +315,6 @@ function ThresholdsTab({ data, setOpen, close }: Ctx) {
         onConfirm={async (reason) => { await run((s) => s.updateSettings(changes, reason)); toast("success", "Settings saved."); }} />);
     }}>Save settings</button>
   </Card>;
-}
-
-/* ------------------------------------------------------------------ locations */
-
-function LocationsTab({ data, setOpen, close }: Ctx) {
-  const { run, store, toast } = useStore();
-  return <Card title="Storage locations" actions={<button type="button" className="btn-primary" onClick={() => setOpen(<LocationDialog onClose={close} />)}>＋ Add location</button>}>
-    {data.locations.length ? <Table head={["Name", "Condition", "Grid", "Slots", "Used", "Active", ""]}>{data.locations.map((loc) => {
-      const rows = Number(loc.rows), cols = Number(loc.cols);
-      return <tr key={loc.id}><td><strong>{String(loc.name)}</strong></td><td>{CONDITION_LABEL[String(loc.condition)] ?? String(loc.condition)}</td><td className="num">{rows} x {cols}</td><td className="num">{rows * cols}</td>
-        <td className="num">{data.roll_pairs.filter((p) => !p.archived && p.location_id === loc.id && p.slot_no).length}</td><td><Chip on={loc.active !== false} /></td>
-        <td className="row-actions"><button type="button" className="btn btn-sm" onClick={() => setOpen(<LocationDialog loc={loc} onClose={close} />)}>Edit</button>
-          <button type="button" className="btn-ghost danger-text" aria-label={`Delete ${loc.name}`} onClick={() => {
-            const usage = store.entryUsage("locations", loc.id);
-            if (usage.count) return setOpen(<Dialog title={`Cannot delete ${loc.name}`} onClose={close}><p>{String(loc.name)} is still used by {usage.text}. Hide it instead: Edit, then untick Active.</p></Dialog>);
-            setOpen(<ReasonDialog title={`Delete ${loc.name}`} confirmLabel="Delete" danger onClose={close} message={`${loc.name} is not used anywhere. Deleting removes it for good; the audit log keeps a record. Why?`}
-              onConfirm={async (reason) => { await run((s) => s.deleteListEntry("locations", loc.id, reason)); toast("success", `${loc.name} deleted.`); }} />);
-          }}>Delete</button></td></tr>;
-    })}</Table> : <div className="dempty"><strong>No storage location yet</strong><p>A location is a fridge or freezer with a grid of slots.</p></div>}
-  </Card>;
-}
-
-function LocationDialog({ loc, onClose }: { loc?: any; onClose: () => void }) {
-  const { run, toast } = useStore();
-  const [f, setF] = useState({ name: loc?.name ?? "", cond: loc?.condition ?? CONDITIONS[0], rows: String(loc?.rows ?? 4), cols: String(loc?.cols ?? 4), active: loc ? loc.active !== false : true });
-  return <Dialog title={loc ? `Edit ${loc.name}` : "Add storage location"} onClose={onClose} onSubmit={async () => {
-    if (!f.name.trim()) return "Enter a name";
-    if (!(parseInt(f.rows, 10) > 0) || !(parseInt(f.cols, 10) > 0)) return "Rows and columns must be at least 1";
-    await run((s) => s.saveLocation({ location_id: loc?.id ?? null, name: f.name.trim(), condition: f.cond, rows: parseInt(f.rows, 10), cols: parseInt(f.cols, 10), active: f.active }));
-    toast("success", "Location saved.");
-  }}>
-    <Field label="Name"><input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-    <Field label="Condition"><select value={f.cond} onChange={(e) => setF({ ...f, cond: e.target.value })}>{CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}</select></Field>
-    <div className="form-row"><Field label="Rows"><input type="number" min="1" step="1" value={f.rows} onChange={(e) => setF({ ...f, rows: e.target.value })} /></Field>
-      <Field label="Columns"><input type="number" min="1" step="1" value={f.cols} onChange={(e) => setF({ ...f, cols: e.target.value })} /></Field></div>
-    {loc ? <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active</label> : null}
-  </Dialog>;
 }
 
 /* ------------------------------------------------------------------ health */
@@ -390,16 +357,6 @@ export function collectIssues(data: AbfData, now = Date.now()): Issue[] {
       if (len.is_negative) add("error", `Negative remaining length (${formatNumber(len.raw_m, 2)} m), shown as 0 m`, `${roll.id} (${roll.supplier_lot_no})`, href);
       else if (!pair.archived && len.is_low) add("info", `Low length: ${formatMetres(len.remaining_m)} left`, roll.id, href);
     }
-    if (pair.slot_no) {
-      const loc = data.locations.find((l) => l.id === pair.location_id);
-      if (!loc) add("error", "Pair sits in a slot of a location that no longer exists", pair.id, href);
-      else {
-        if (Number(pair.slot_no) > Number(loc.rows) * Number(loc.cols)) add("error", `Slot ${pair.slot_no} is outside ${loc.name}`, pair.id, href);
-        const clash = data.roll_pairs.find((p) => p.id !== pair.id && !p.archived && p.location_id === pair.location_id && p.slot_no === pair.slot_no);
-        if (clash) add("error", `Slot ${pair.slot_no} in ${loc.name} is shared with ${clash.id}`, pair.id, href);
-        if (pair.archived) add("warning", "Archived pair still holds a slot", pair.id, href);
-      }
-    }
   }
   for (const lot of data.substrate_lots) {
     const href = shellHash("substrate_lots", lot.id);
@@ -425,9 +382,9 @@ function HealthTab({ data }: { data: AbfData }) {
   return <Card title="Data health">
     <p className="hint">{issues.length ? `Found ${n("error")} problem(s), ${n("warning")} warning(s) and ${n("info")} note(s). Nothing is changed here - open the record and correct it with a reason.` : "No problems found."}</p>
     {issues.length ? <Table head={["", "What", "Where", ""]}>{issues.map((i, k) => <tr key={k}>
-      <td><span className={`chip chip-${i.severity === "error" ? "expired" : i.severity === "warning" ? "warning" : "neutral"}`}>{i.severity === "error" ? "Problem" : i.severity === "warning" ? "Warning" : "Note"}</span></td>
+      <td><span className={`chip ${i.severity === "error" ? "expired" : i.severity === "warning" ? "warning" : "neutral"}`}>{i.severity === "error" ? "Problem" : i.severity === "warning" ? "Warning" : "Note"}</span></td>
       <td>{i.text}</td><td className="hint">{i.where}</td><td>{i.href ? <a className="btn btn-sm" href={i.href}>Open</a> : null}</td></tr>)}</Table>
-      : <div className="dempty"><strong>Everything checks out</strong><p>No broken references, no gaps or overlaps, no negative lengths.</p></div>}
+      : <Empty icon="check" title={`Everything checks out`} text={`No broken references, no gaps or overlaps, no negative lengths.`} />}
   </Card>;
 }
 
@@ -468,7 +425,7 @@ function ImportTab({ data, setOpen, close }: Ctx) {
           <td><input className="map-input" aria-label={`Family for ${m.legacy}`} value={m.family} onChange={(e) => setMapping(mapping.map((x, j) => (j === i ? { ...x, family: e.target.value.trim() } : x)))} /></td>
           <td><input className="map-input" type="number" step="0.1" min="0.1" aria-label={`ABF thickness for ${m.legacy}`} value={m.abf_um} onChange={(e) => setMapping(mapping.map((x, j) => (j === i ? { ...x, abf_um: parseFloat(e.target.value) } : x)))} /></td>
           <td className="num">{m.rolls}</td></tr>)}</Table>
-        <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => preview(parsed, mapping)}>⟲ Refresh report</button>
+        <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => preview(parsed, mapping)}><Icon name="refresh" size={15} />Refresh report</button>
       </> : null}
       {r ? <>
         <h3>What the import would create</h3>
@@ -491,8 +448,8 @@ function ImportTab({ data, setOpen, close }: Ctx) {
     <Card title="Export">
       <p className="hint">Exports are written as CSV, which Excel opens directly.</p>
       <div className="head-actions">{([["pairs", "Pairs"], ["history", "History"], ["lots", "Lots"], ["usage", "Usage"], ["measurements", "Measurements"], ["pet2edge", "Edge Offset"], ["audit", "Audit log"]] as const).map(([k, l]) =>
-        <button key={k} type="button" className="btn" onClick={() => exportKeys([k])}>⭳ {l}</button>)}</div>
-      <div style={{ marginTop: 12 }}><button type="button" className="btn-primary" onClick={() => exportKeys(null)}>⭳ Export everything</button></div>
+        <button key={k} type="button" className="btn" onClick={() => exportKeys([k])}><Icon name="download" size={15} />{l}</button>)}</div>
+      <div style={{ marginTop: 12 }}><button type="button" className="btn-primary" onClick={() => exportKeys(null)}><Icon name="download" size={15} />Export everything</button></div>
     </Card>
 
     <Card title="Load a JSON file (replaces all data)">
@@ -522,7 +479,7 @@ function ImportTab({ data, setOpen, close }: Ctx) {
       <button type="button" className="btn" onClick={() => {
         download(JSON.stringify(data, null, 2), `abf_data_${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date())}.json`, "application/json");
         toast("success", "Copy downloaded.");
-      }}>⭳ Download JSON</button>
+      }}><Icon name="download" size={15} />Download JSON</button>
     </Card>
   </>;
 }
@@ -544,7 +501,7 @@ function AuditTab({ data }: { data: AbfData }) {
     <p className="hint">{data.audit_log.length} entries. Newest first, 300 shown at a time.</p>
     {entries.length ? <Table head={["When", "User", "Entity", "Action", "Field", "Old -> new", "Reason"]}>{entries.map((e) => <tr key={e.id}><td>{formatTs(e.ts)}</td><td>{store.userDisplayName(e.user_id)}</td>
       <td><strong>{e.entity}</strong><div className="hint">{String(e.entity_id ?? "")}</div></td><td>{e.action}</td><td>{String(e.field ?? "-")}</td><td className="hint">{shortValue(e.old_value)} → {shortValue(e.new_value)}</td><td>{String(e.reason ?? "")}</td></tr>)}</Table>
-      : <div className="dempty"><strong>Nothing matches</strong><p>{data.audit_log.length ? "Clear the filter to see all entries." : "The audit log fills as soon as data changes."}</p></div>}
+      : <Empty title={`Nothing matches`} text={data.audit_log.length ? "Clear the filter to see all entries." : "The audit log fills as soon as data changes."} />}
   </Card>;
 }
 
@@ -561,7 +518,7 @@ function AdminTab({ data, setOpen, close }: Ctx) {
     <VersionsCard data={data} setOpen={setOpen} close={close} />
     <Card title="Start fresh (for go-live)">
       <p className="hint">Removes every roll pair, roll, condition period, substrate lot, usage run, measurement, Edge Offset value and the audit log, so the test data is gone.
-        Keeps users, settings, lifetime profiles, grades, projects, build-ups, locations and lot fields. Download a copy first (Import / export) if you may need the test data again.</p>
+        Keeps users, settings, lifetime profiles, grades, projects, build-ups and lot fields. Download a copy first (Import / export) if you may need the test data again.</p>
       <button type="button" className="btn-danger" onClick={() => setOpen(<StartFreshDialog data={data} onClose={close} />)}>Start fresh…</button>
     </Card>
     <Card title="Purge archived pairs">

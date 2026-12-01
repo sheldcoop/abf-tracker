@@ -13,6 +13,7 @@ import { shellHash } from "../shell";
 import { Chart, cssColor } from "../ui/Chart";
 import { useTheme } from "../ui/hooks";
 import { formatNumber, formatTs, shortLotLabels, signed } from "../ui/format";
+import { Empty, Icon, PageHead, Panel, RowsExport, Seg, Tabs, Toggle } from "../ui/kit";
 import { ReasonDialog } from "./PairDialogs";
 
 type Stage = "dummy" | "output";
@@ -64,16 +65,15 @@ export function Pet2EdgePage({ data, selectedId }: { data: AbfData; selectedId?:
   const trend = selectedId === "trend";
   const [lastLot, setLastLot] = useState<string | undefined>();
   if (!lots.length) {
-    return <main className="page-stack"><div className="page-title"><div><h2>Edge Offset</h2><p className="muted">Film centering per substrate lot</p></div></div>
-      <div className="dempty"><strong>No substrate lots yet</strong><p>Edge Offset values belong to a lot. Create a lot first, then measure its panels here.</p>
-        <a className="btn" href={shellHash("substrate_lots")}>Go to Substrate Lots</a></div></main>;
+    return <><PageHead title="Edge Offset" sub="Film centering per substrate lot" />
+      <div className="card"><Empty icon="pet2edge" title="No substrate lots yet" text="Edge Offset values belong to a lot. Create a lot first, then measure its panels here."
+        action={<a className="btn-primary" href={shellHash("substrate_lots")}>Go to Substrate Lots</a>} /></div></>;
   }
   const lot = trend ? undefined : data.substrate_lots.find((l) => l.id === selectedId) ?? lots[0];
   if (lot && lot.id !== lastLot) setLastLot(lot.id);
-  const tabs = <div className="tabs" role="tablist">
-    <a role="tab" aria-selected={!trend} className={`tab ${!trend ? "active" : ""}`} href={shellHash("pet2edge", lastLot)}>Measure</a>
-    <a role="tab" aria-selected={trend} className={`tab ${trend ? "active" : ""}`} href={shellHash("pet2edge", "trend")}>Trend</a></div>;
-  return trend ? <main className="page-stack p2e"><div className="page-title"><div><h2>Edge Offset</h2><p className="muted">Film centering across lots</p></div></div>{tabs}<Trend data={data} /></main>
+  const tabs = <Tabs active={trend ? "trend" : "measure"} items={[{ key: "measure", label: "Measure", icon: "pet2edge" }, { key: "trend", label: "Trend", icon: "chart" }]}
+    onChange={(k) => { window.location.hash = k === "trend" ? shellHash("pet2edge", "trend") : shellHash("pet2edge", lastLot); }} />;
+  return trend ? <><PageHead title="Edge Offset" sub="Film centering across lots" />{tabs}<Trend data={data} /></>
     : <Measure data={data} lot={lot!} lots={lots} tabs={tabs} />;
 }
 
@@ -90,21 +90,22 @@ function Measure({ data, lot, lots, tabs }: { data: AbfData; lot: AbfSubstrateLo
     return [side, { values, metrics: pet2edgeMetrics({ values, side, settings, tolerance_mm: tol }) }];
   })) as Record<Side, { values: Values; metrics: Metrics }>;
 
-  return <main className="page-stack p2e">
-    <div className="page-title"><div><h2>Edge Offset</h2><p className="muted">Film centering on {String(lot.name)}</p></div>
+  return <>
+    <PageHead title="Edge Offset" sub={`Film centering on ${String(lot.name)}`}>
       <div className="head-actions">
-        <label className="check"><input type="checkbox" role="switch" checked={quarters} onChange={(e) => { setQuarters(e.target.checked); writeLS(QUARTER_KEY, e.target.checked ? "1" : "0"); }} /> Quarters</label>
-        <label className="inline-label">Lot <select aria-label="Lot" value={lot.id} onChange={(e) => { window.location.hash = shellHash("pet2edge", e.target.value); }}>
-          {lots.map((l) => <option key={l.id} value={l.id}>{String(l.name)}</option>)}</select></label>
-        <a className="btn" href={shellHash("substrate_lots", lot.id)}>Open lot</a></div></div>
+        <Toggle label="Quarters" checked={quarters} onChange={(on) => { setQuarters(on); writeLS(QUARTER_KEY, on ? "1" : "0"); }} />
+        <label className="inline-label">Lot</label><select aria-label="Lot" value={lot.id} onChange={(e) => { window.location.hash = shellHash("pet2edge", e.target.value); }}>
+          {lots.map((l) => <option key={l.id} value={l.id}>{String(l.name)}</option>)}</select>
+        <a className="btn" href={shellHash("substrate_lots", lot.id)}>Open lot</a></div>
+    </PageHead>
     {tabs}
-    <div className="p2e-stage"><span className="fact-k">Stage</span><div className="segmented" role="radiogroup" aria-label="Stage">
-      {STAGES.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={stage === k} className={stage === k ? "on" : ""} onClick={() => setStage(k)}>{label}</button>)}</div></div>
+    <div className="p2e-stage"><span className="fact-k">Stage</span>
+      <Seg label="Stage" value={stage} onChange={setStage} options={STAGES.map(([k, label]) => ({ value: k, label }))} /></div>
     <div className="p2e-sides">{SIDES.map(([side, label]) =>
       <SideCard key={side} data={data} lot={lot} stage={stage} side={side} label={label} r={results[side]} settings={settings} tol={tol} quarters={quarters} />)}</div>
     <MetricsCard results={results} settings={settings} tol={tol} />
     <DeltaCard data={data} lot={lot} stage={stage} results={results} settings={settings} tol={tol} />
-  </main>;
+  </>;
 }
 
 function SideCard({ data, lot, stage, side, label, r, settings, tol, quarters }: {
@@ -117,16 +118,15 @@ function SideCard({ data, lot, stage, side, label, r, settings, tol, quarters }:
     <EdgeField data={data} lot={lot} stage={stage} side={side} corner={c} edge="tb" value={r.values[c].tb} target={n(settings, "pet_target_tb_mm", 13)} tol={tol} />
     <EdgeField data={data} lot={lot} stage={stage} side={side} corner={c} edge="lr" value={r.values[c].lr} target={n(settings, "pet_target_lr_mm", 11)} tol={tol} />
   </div>;
-  return <section className={`dpanel p2e-side ${m.complete && !m.pass ? "edge-expired" : ""}`}>
-    <header className="dpanel-head"><h3>{`⌖ ${label} side`}</h3><div className="head-actions">
-      {side === "back" && settings.pet_back_mirrored ? <span className="chip chip-neutral">L/R mirrored</span> : null}
-      {m.complete ? <span className={`chip chip-${m.pass ? "ok" : "expired"}`}>{m.pass ? "Pass" : "Fail"}</span> : <span className="chip chip-neutral">Incomplete</span>}</div></header>
-    <div className="dpanel-body p2e-fixture">
+  return <Panel title={`${label} side`} icon="pet2edge" cls="p2e-side" status={m.complete && !m.pass ? "expired" : null} glow
+    actions={<>{side === "back" && settings.pet_back_mirrored ? <span className="chip neutral">L/R mirrored</span> : null}
+      {m.complete ? <span className={`chip ${m.pass ? "ok" : "expired"}`}>{m.pass ? "Pass" : "Fail"}</span> : <span className="chip neutral">Incomplete</span>}</>}>
+    <div className="p2e-fixture">
       {cluster("TL")}{cluster("TR")}
       <div className="p2e-drawing"><PanelSvg metrics={m} settings={settings} tol={tol} quarters={quarters} /></div>
       {cluster("BL")}{cluster("BR")}
     </div>
-  </section>;
+  </Panel>;
 }
 
 /** One measurement: green inside tolerance, red outside; saves on change, asks for a reason when a value changes. */
@@ -157,11 +157,12 @@ function EdgeField({ data, lot, stage, side, corner, edge, value, target, tol }:
     if (existing && existing.value_mm !== next) setPending(next); else void save(next);
   }
   const id = `p2e-${side}-${corner}-${edge}`;
-  return <div className={`p2e-if ${state}`}>
-    <label htmlFor={id}>{edge === "tb" ? "T/B" : "L/R"}  target {formatNumber(target, 2)}</label>
-    <div className="p2e-if-input"><input id={id} type="number" inputMode="decimal" step="0.01" min="0" placeholder={formatNumber(target, 2)} value={text}
-      onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} aria-invalid={state === "invalid"} /><span>mm</span></div>
-    {msg ? <div className="p2e-if-msg">{msg}</div> : null}
+  return <div className={`ifield p2e-if${state === "valid" ? " is-valid" : state === "invalid" ? " is-invalid" : ""}`}>
+    <label className="ifield-label" htmlFor={id}>{`${edge === "tb" ? "T/B" : "L/R"}  target ${formatNumber(target, 2)}`}<span className="sr-only"> (mm)</span></label>
+    <div className="ifield-box"><input id={id} className="ifield-input mono" type="number" inputMode="decimal" step="0.01" min="0" autoComplete="off" placeholder={formatNumber(target, 2)} value={text}
+      aria-describedby={`${id}-msg`} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} aria-invalid={state === "invalid"} />
+      <span className="ifield-unit" aria-hidden="true">mm</span></div>
+    <div className="ifield-msg" id={`${id}-msg`} aria-live="polite">{msg ? <><Icon name={state === "invalid" ? "alert" : "check"} size={14} /><span>{msg}</span></> : null}</div>
     {pending !== undefined ? <ReasonDialog title="Change a measured value" confirmLabel="Save"
       message={`${CORNER_LABEL[corner]} ${edge === "tb" ? "T/B" : "L/R"} changes from ${existing?.value_mm} mm to ${pending === null ? "empty" : `${pending} mm`}.`}
       onClose={() => { setPending(undefined); setText(isNum(value) ? String(value) : ""); }}
@@ -252,18 +253,18 @@ function MetricsCard({ results, settings, tol }: { results: Record<Side, { metri
     if (!m.complete) continue;
     for (const c of m.checks.filter((x: { pass: boolean }) => !x.pass)) bad.push(`${label} ${c.corner} ${c.edge === "tb" ? "T/B" : "L/R"}: ${formatNumber(c.value_mm, 2)} mm (${signed(c.deviation_mm)} off target)`);
   }
-  return <section className="dpanel"><header className="dpanel-head"><h3>Metrics</h3>
+  return <div className="card"><div className="card-head"><Icon name="gauge" size={16} /><h2>Metrics</h2><div className="spacer" />
     <span className="hint">targets T/B {formatNumber(n(settings, "pet_target_tb_mm"), 1)} mm, L/R {formatNumber(n(settings, "pet_target_lr_mm"), 1)} mm
-      {settings._derived_from_width_mm ? ` (derived from ${settings._derived_from_width_mm} mm film)` : ""}  ·  tolerance {formatNumber(tol, 2)} mm</span></header>
-    <div className="dpanel-body"><div className="table-card"><table className="grid"><thead><tr><th>Side</th><th>X-shift (+ right)</th><th>Y-shift (+ down)</th><th>Skew (+ clockwise)</th><th>Result</th></tr></thead>
+      {settings._derived_from_width_mm ? ` (derived from ${settings._derived_from_width_mm} mm film)` : ""}  ·  tolerance {formatNumber(tol, 2)} mm</span></div>
+    <table className="grid"><thead><tr><th>Side</th><th>X-shift (+ right)</th><th>Y-shift (+ down)</th><th>Skew (+ clockwise)</th><th>Result</th></tr></thead>
       <tbody>{SIDES.map(([side, label]) => {
         const m = results[side].metrics;
         return m.complete ? <tr key={side}><td>{label}</td><td className="num">{mm(m.x_shift_mm)}</td><td className="num">{mm(m.y_shift_mm)}</td><td className="num">{signed(m.skew_mrad)} mrad</td>
-          <td><span className={`chip chip-${m.pass ? "ok" : "expired"}`}>{m.pass ? "Pass" : "Fail"}</span></td></tr>
-          : <tr key={side}><td>{label}</td><td>-</td><td>-</td><td>-</td><td><span className="chip chip-neutral">Incomplete</span></td></tr>;
-      })}</tbody></table></div>
-      {bad.length ? <div className="p2e-fails">{bad.map((t) => <div key={t} className="p2e-fail">{t}</div>)}</div> : null}</div>
-  </section>;
+          <td><span className={`chip ${m.pass ? "ok" : "expired"}`}>{m.pass ? "Pass" : "Fail"}</span></td></tr>
+          : <tr key={side}><td>{label}</td><td>-</td><td>-</td><td>-</td><td><span className="chip neutral">Incomplete</span></td></tr>;
+      })}</tbody></table>
+      {bad.length ? <div className="p2e-fails">{bad.map((t) => <div key={t} className="p2e-fail">{t}</div>)}</div> : null}
+  </div>;
 }
 
 function DeltaCard({ data, lot, stage, results, settings, tol }: { data: AbfData; lot: AbfSubstrateLot; stage: Stage; results: Record<Side, { metrics: Metrics }>; settings: Settings; tol: number }) {
@@ -274,10 +275,10 @@ function DeltaCard({ data, lot, stage, results, settings, tol }: { data: AbfData
     const om = pet2edgeMetrics({ values: readValues(data, lot.id, other, side), side, settings, tolerance_mm: tol });
     rows.push([`${label(stage)} vs ${label(other)} (${sLabel})`, pet2edgeDelta(results[side].metrics, om)]);
   }
-  return <section className="dpanel"><header className="dpanel-head"><h3>Comparisons</h3></header><div className="dpanel-body"><div className="table-card"><table className="grid">
+  return <div className="card"><div className="card-head"><Icon name="refresh" size={16} /><h2>Comparisons</h2></div><table className="grid">
     <thead><tr><th>Comparison</th><th>ΔX</th><th>ΔY</th><th>ΔSkew</th></tr></thead>
     <tbody>{rows.map(([l, d]) => <tr key={l}><td>{l}</td>{d ? <><td className="num">{mm(d.x_shift_mm)}</td><td className="num">{mm(d.y_shift_mm)}</td><td className="num">{signed(d.skew_mrad)} mrad</td></> : <><td>-</td><td>-</td><td>-</td></>}</tr>)}</tbody>
-  </table></div></div></section>;
+  </table></div>;
 }
 
 /* ================================================================== trend */
@@ -312,22 +313,23 @@ function Trend({ data }: { data: AbfData }) {
   const tol = rows.length ? Math.max(...rows.map((x) => x.tol_mm)) : 0;
   const deps = [r, theme];
   const seg = (label: string, value: string, opts: Array<[string, string]>, on: (v: string) => void) =>
-    <div className="segmented" role="radiogroup" aria-label={label}>{opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => on(v)}>{l}</button>)}</div>;
+    <Seg label={label} value={value} onChange={on} options={opts.map(([v, l]) => ({ value: v, label: l }))} />;
 
   return <>
-    <div className="filter-bar an-filters" role="group" aria-label="Filters">
+    <div className="an-filters" role="group" aria-label="Filters">
+      <Icon name="filter" size={16} />
       {seg("Stage", f.stage, STAGES, (v) => set({ stage: v as Stage }))}
       {seg("Side", f.side || "both", [["both", "Both sides"], ...SIDES], (v) => set({ side: v === "both" ? "" : v }))}
       {seg("Date range", String(f.days), [["0", "All"], ["365", "1 y"], ["90", "90 d"]], (v) => set({ days: +v }))}
-      <select aria-label="Project" value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}><option value="">All projects</option><option value="none">No project</option>
+      <select className="input" aria-label="Project" value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}><option value="">All projects</option><option value="none">No project</option>
         {data.projects.map((p) => <option key={p.id} value={p.id}>{String(p.code)}</option>)}</select>
-      <select aria-label="Build-up" value={f.buildup_id} onChange={(e) => set({ buildup_id: e.target.value })}><option value="">All build-ups</option><option value="none">No build-up</option>
+      <select className="input" aria-label="Build-up" value={f.buildup_id} onChange={(e) => set({ buildup_id: e.target.value })}><option value="">All build-ups</option><option value="none">No build-up</option>
         {data.buildups.map((b) => <option key={b.id} value={b.id}>{String(b.code)}</option>)}</select>
-      <select aria-label="Lot" value={f.lot_id} onChange={(e) => set({ lot_id: e.target.value })}><option value="">All lots</option>
+      <select className="input" aria-label="Lot" value={f.lot_id} onChange={(e) => set({ lot_id: e.target.value })}><option value="">All lots</option>
         {[...data.substrate_lots].sort((a, b) => String(b.created_ts || "").localeCompare(String(a.created_ts || ""))).map((l) => <option key={l.id} value={l.id}>{labels[l.id]}</option>)}</select>
-      <label className="check"><input type="checkbox" role="switch" checked={f.include_archived} onChange={(e) => set({ include_archived: e.target.checked })} /> Include archived</label>
+      <Toggle label="Include archived" checked={f.include_archived} onChange={(v) => set({ include_archived: v })} />
     </div>
-    {!rows.length ? <div className="dempty"><strong>No measured lot matches</strong><p>A lot counts when all 8 values of a side are in for the chosen stage. Widen the filter, or measure a lot on the Measure tab.</p></div> :
+    {!rows.length ? <div className="card"><Empty icon="pet2edge" title="No measured lot matches" text="A lot counts when all 8 values of a side are in for the chosen stage. Widen the filter, or measure a lot on the Measure tab." /></div> :
       <div className="an-grid">
         <TrendPanel wide title="Shift per lot" kpi={`${r.summary.lots} lots  ·  ${r.summary.n} sides  ·  pass ${formatNumber(r.summary.pass_pct, 0)} %  ·  X ${pm(r.summary.mean_x_mm, r.summary.sd_x_mm)}  ·  Y ${pm(r.summary.mean_y_mm, r.summary.sd_y_mm)}`}
           sub={`${stageLabel}, oldest to newest. Red dots failed. Band: ±${formatNumber(tol, 1)} mm tolerance. Click a point to open that lot.${both ? " F = Front, B = Back." : ""}`}>
@@ -361,10 +363,10 @@ function Trend({ data }: { data: AbfData }) {
               backgroundColor: EDGES.map(([k]) => cssColor(r.edges[k].offset ? "warning" : "accent")), barPercentage: 0.5 },
             { type: "line" as const, label: "Mean", data: EDGES.map(([k]) => r.edges[k].mean_mm), showLine: false, pointStyle: "rectRot", pointRadius: 6, pointBackgroundColor: cssColor("text"), borderColor: cssColor("text") },
           ] }, options: { scales: { x: { grid: { display: false } }, y: { suggestedMin: -tol, suggestedMax: tol, title: { display: true, text: "mm off target" } } } } })} />
-          <div className="table-card"><table className="grid"><thead><tr><th>Edge</th><th className="num">Mean</th><th className="num">σ</th><th className="num">Max |dev|</th><th>Reads as</th></tr></thead>
+          <div className="table-wrap"><table className="grid"><thead><tr><th>Edge</th><th className="num">Mean</th><th className="num">σ</th><th className="num">Max |dev|</th><th>Reads as</th></tr></thead>
             <tbody>{EDGES.map(([k, l]) => { const s = r.edges[k]; return <tr key={k}><td>{l}</td><td className="num">{s.mean_mm === null ? "-" : signed(s.mean_mm)}</td>
               <td className="num">{s.sd_mm === null ? "-" : formatNumber(s.sd_mm, 2)}</td><td className="num">{formatNumber(s.max_abs_mm, 2)}</td>
-              <td><span className={`chip chip-${s.offset ? "warning" : "neutral"}`}>{s.offset ? "Steady offset" : "Random"}</span></td></tr>; })}</tbody></table></div>
+              <td><span className={`chip ${s.offset ? "warning" : "neutral"}`}>{s.offset ? "Steady offset" : "Random"}</span></td></tr>; })}</tbody></table></div>
         </TrendPanel>
 
         <TrendPanel title="Skew per lot" kpi={`mean |skew| ${formatNumber(r.summary.mean_abs_skew_mrad, 2)} mrad`}>
@@ -376,11 +378,11 @@ function Trend({ data }: { data: AbfData }) {
         <DummyPanel r={r} deps={deps} onOpen={open} />
 
         <TrendPanel wide title="Worst lots" kpi={`${r.summary.n - r.summary.passed} of ${r.summary.n} sides failed`} sub="Largest single corner deviation from target, worst first. Click a lot to open it.">
-          <div className="table-card"><table className="grid"><thead><tr><th>Lot</th><th>Build-up</th><th>Side</th><th className="num">Worst</th><th className="num">X</th><th className="num">Y</th><th className="num">Skew</th><th>Result</th></tr></thead>
+          <div className="table-wrap"><table className="grid"><thead><tr><th>Lot</th><th>Build-up</th><th>Side</th><th className="num">Worst</th><th className="num">X</th><th className="num">Y</th><th className="num">Skew</th><th>Result</th></tr></thead>
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <tbody>{r.worst.map((x: any) => <tr key={`${x.lot_id}-${x.side}`}><td><a className="mono" href={shellHash("pet2edge", x.lot_id)}>{labels[x.lot_id]}</a></td><td>{code("buildups", x.buildup_id)}</td>
               <td>{x.side === "back" ? "Back" : "Front"}</td><td className="num"><strong>{signed(x.worst_dev_mm)}</strong></td><td className="num">{signed(x.x_mm)}</td><td className="num">{signed(x.y_mm)}</td>
-              <td className="num">{signed(x.skew_mrad)}</td><td><span className={`chip chip-${x.pass ? "ok" : "expired"}`}>{x.pass ? "Pass" : "Fail"}</span></td></tr>)}</tbody></table></div>
+              <td className="num">{signed(x.skew_mrad)}</td><td><span className={`chip ${x.pass ? "ok" : "expired"}`}>{x.pass ? "Pass" : "Fail"}</span></td></tr>)}</tbody></table></div>
         </TrendPanel>
       </div>}
     <p className="hint">Last measured: {rows.length ? formatTs(rows[rows.length - 1].ts) : "-"}</p>
@@ -391,8 +393,8 @@ function Trend({ data }: { data: AbfData }) {
 function DummyPanel({ r, deps, onOpen }: { r: any; deps: unknown[]; onOpen: (id: string) => void }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d: any[] = r.dummy_vs_output, s = r.summary;
-  if (d.length < 2) return <TrendPanel title="Dummy Panel vs Lot Output"><div className="dempty"><strong>Needs lots with both stages measured</strong>
-    <p>{d.length} lot side{d.length === 1 ? "" : "s"} so far with both Dummy Panel and Lot Output. Measure both stages on the Measure tab.</p></div></TrendPanel>;
+  if (d.length < 2) return <TrendPanel title="Dummy Panel vs Lot Output"><Empty icon="split" title="Needs lots with both stages measured"
+    text={`${d.length} lot side${d.length === 1 ? "" : "s"} so far with both Dummy Panel and Lot Output. Measure both stages on the Measure tab.`} /></TrendPanel>;
   const lim = Math.max(0.5, Math.max(...d.map((p) => Math.max(Math.abs(p.dummy_x_mm), Math.abs(p.output_x_mm), Math.abs(p.dummy_y_mm), Math.abs(p.output_y_mm)))) * 1.15);
   return <TrendPanel title="Dummy Panel vs Lot Output" kpi={`same pass/fail on ${formatNumber(s.agree_pct, 0)} %  ·  mean |ΔX| ${formatNumber(s.mean_abs_dx_mm, 2)} mm  ·  |ΔY| ${formatNumber(s.mean_abs_dy_mm, 2)} mm  ·  n = ${s.pairs}`}
     sub="On the dashed line the dummy panel predicted the lot exactly. Ignores the stage filter.">
@@ -404,7 +406,8 @@ function DummyPanel({ r, deps, onOpen }: { r: any; deps: unknown[]; onOpen: (id:
   </TrendPanel>;
 }
 
+const TREND_ICON: Record<string, string> = { "Shift per lot": "chart", "Pass rate by build-up and project": "gauge", "Offset per edge": "ruler", "Skew per lot": "refresh", "Dummy Panel vs Lot Output": "split", "Worst lots": "alert" };
 function TrendPanel({ title, kpi, sub, wide, children }: { title: string; kpi?: string; sub?: string; wide?: boolean; children: React.ReactNode }) {
-  return <section className={`dpanel an-panel ${wide ? "wide" : ""}`}><header className="dpanel-head"><h3>{title}</h3></header>
-    <div className="dpanel-body">{kpi ? <div className="chart-kpi num">{kpi}</div> : null}{sub ? <p className="an-sub hint">{sub}</p> : null}{children}</div></section>;
+  return <Panel title={title} icon={TREND_ICON[title] ?? "chart"} cls={`an-panel${wide ? " wide" : ""}`}>
+    {kpi ? <div className="chart-kpi num">{kpi}</div> : null}{sub ? <p className="an-sub">{sub}</p> : null}{children}</Panel>;
 }

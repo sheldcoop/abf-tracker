@@ -1,4 +1,4 @@
-/* COPY of the legacy js/exporter.js, unchanged (the React app calls exportTables/exportAll; its buttons are not used). */
+/* COPY of the legacy js/exporter.js, unchanged (the React pages use its Export buttons and exportTables/exportAll). */
 /**
  * ABF Tracker v2 - exporter.js
  *

@@ -4,6 +4,7 @@
  * the same records, IDs and audit entries as the HTML app.
  */
 import "../legacy/globals";
+import "../legacy/ui";   // the original components, before the exporter (it keeps a reference to ABF.ui)
 import "../legacy/extra-fields.js";
 import "../legacy/store.js";
 import "../legacy/importer.js";

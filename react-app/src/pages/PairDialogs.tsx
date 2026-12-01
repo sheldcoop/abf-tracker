@@ -1,6 +1,6 @@
 /**
  * Pair dialogs, ported from legacy js/views/pairs.js: move, correct period, restore,
- * slot, edit pair, pairing (swap / unpair / re-pair), and the shared reason prompt.
+ * edit pair, pairing (swap / unpair / re-pair), and the shared reason prompt.
  * Every write goes through the legacy store rules (useStore().run).
  */
 import { useState } from "react";
@@ -106,38 +106,6 @@ export function RestoreDialog({ pair, onClose }: { pair: AbfRollPair; onClose: (
     <p>Pick the condition to restore into. A new period opens from now.</p>
     <div className="field"><span className="field-label">Condition</span><CondPicker value={cond} onChange={setCond} /></div>
     <Field label="Reason (required)"><textarea rows={2} placeholder="Why is this pair coming back?" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-  </Dialog>;
-}
-
-export function SlotDialog({ data, pair, onClose }: { data: AbfData; pair: AbfRollPair; onClose: () => void }) {
-  const { run, toast } = useStore();
-  const settings = settingsObject(data);
-  const locations = data.locations.filter((l) => l.active !== false);
-  const [loc, setLoc] = useState(String(pair.location_id || locations[0]?.id || ""));
-  const [slot, setSlot] = useState<number | null>((pair.slot_no as number | null) || null);
-  if (settings.slots_enabled === false) return <Dialog title="Storage slot" onClose={onClose}><p>Storage slots are switched off in Settings.</p></Dialog>;
-  if (!locations.length) return <Dialog title="Storage slot" onClose={onClose}><p>No storage location exists yet. Add one in Settings.</p></Dialog>;
-  const location = locations.find((l) => l.id === loc)!;
-  const total = (Number(location.rows) || 0) * (Number(location.cols) || 0);
-  return <Dialog title={`Storage slot for ${pair.id}`} onClose={onClose} onSubmit={async () => {
-    try {
-      await run((s) => s.assignSlot({ pair_id: pair.id, location_id: loc, slot_no: slot, reason: "Slot changed from the pair page" }));
-    } catch (e) { if (e instanceof Error && /Nothing was changed/.test(e.message)) return; throw e; }
-    toast("success", slot ? `Now in slot ${slot}.` : "Slot freed.");
-  }}>
-    <p className="hint">Click a free slot to take it, or click the one you hold to free it. A slot is released automatically when the pair leaves this condition or is archived.</p>
-    <Field label="Location"><select value={loc} onChange={(e) => { setLoc(e.target.value); setSlot(null); }}>
-      {locations.map((l) => <option key={l.id} value={l.id}>{String(l.name)} ({CONDITION_LABEL[String(l.condition)]})</option>)}</select></Field>
-    <div className="slot-grid" style={{ gridTemplateColumns: `repeat(${Number(location.cols) || 1}, 1fr)` }}>
-      {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
-        const occupant = data.roll_pairs.find((p) => !p.archived && p.location_id === loc && p.slot_no === n && p.id !== pair.id);
-        const mine = slot === n;
-        return <button key={n} type="button" disabled={!!occupant} title={occupant ? `Taken by ${occupant.id}` : `Slot ${n}`}
-          className={`slot ${occupant ? "slot-taken" : mine ? "slot-mine" : "slot-free"}`} onClick={() => setSlot(mine ? null : n)}>
-          <span className="slot-no">{n}</span>{occupant ? <span className="slot-pair">{occupant.id.replace(/^ABF-/, "")}</span> : mine ? <span className="slot-pair">here</span> : null}
-        </button>;
-      })}
-    </div>
   </Dialog>;
 }
 
