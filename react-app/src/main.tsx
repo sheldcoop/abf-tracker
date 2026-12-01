@@ -9,6 +9,7 @@ import "./styles/app.css";
 import "./styles/dashboard.css";
 import "./styles/components.css";
 import "./styles/pairs.css";
+import "./styles/pet2edge.css";
 
 const config = loadAppConfig();
 const root = createRoot(document.getElementById("root")!);

@@ -192,7 +192,7 @@
    "<Field Name='stage' StaticName='stage' DisplayName='stage' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>dummy</CHOICE><CHOICE>output</CHOICE></CHOICES></Field>",
    "<Field Name='side' StaticName='side' DisplayName='side' Type='Choice' Indexed='TRUE'><CHOICES><CHOICE>front</CHOICE><CHOICE>back</CHOICE></CHOICES></Field>",
    "<Field Name='corner' StaticName='corner' DisplayName='corner' Type='Choice'><CHOICES><CHOICE>TL</CHOICE><CHOICE>TR</CHOICE><CHOICE>BR</CHOICE><CHOICE>BL</CHOICE></CHOICES></Field>",
-   "<Field Name='edge' StaticName='edge' DisplayName='edge' Type='Choice'><CHOICES><CHOICE>T</CHOICE><CHOICE>B</CHOICE><CHOICE>L</CHOICE><CHOICE>R</CHOICE></CHOICES></Field>",
+   "<Field Name='edge' StaticName='edge' DisplayName='edge' Type='Choice'><CHOICES><CHOICE>tb</CHOICE><CHOICE>lr</CHOICE></CHOICES></Field>",
    "<Field Name='value_mm' StaticName='value_mm' DisplayName='value_mm' Type='Number' />",
    "<Field Name='ts' StaticName='ts' DisplayName='ts' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
    "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Text' MaxLength='255' />",

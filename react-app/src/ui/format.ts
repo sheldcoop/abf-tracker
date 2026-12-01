@@ -18,8 +18,8 @@ export function displayStatus(s: { status?: string; expired?: boolean; blocked?:
   return (s.status as DisplayStatus) || "neutral";
 }
 
-export function formatNumber(value: number, decimals?: number): string {
-  if (!Number.isFinite(value)) return "-";
+export function formatNumber(value: number | null | undefined, decimals?: number): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "-";
   return new Intl.NumberFormat("en-GB", {
     minimumFractionDigits: decimals || 0, maximumFractionDigits: decimals === undefined ? 0 : decimals,
   }).format(value);

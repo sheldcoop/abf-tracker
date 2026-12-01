@@ -212,7 +212,7 @@ Indexes: `app_id`, `roll_id`, `measured_ts`, `voided`.
 - `stage` (Choice: dummy/output)
 - `side` (Choice: front/back)
 - `corner` (Choice: TL/TR/BR/BL)
-- `edge` (Choice: T/B/L/R)
+- `edge` (Choice: tb/lr)
 - `value_mm` (Number)
 - `ts` (Date/Time)
 - `kind` (Text)
