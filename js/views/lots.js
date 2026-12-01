@@ -731,10 +731,9 @@ window.ABF.views.lots = (function () {
         ui.el('th', { text: 'Reason' })
       ])),
       ui.el('tbody', {}, entries.slice(0, 100).map(function (e) {
-        var user = store.byId('users', e.user_id);
         return ui.el('tr', {}, [
           ui.el('td', { text: ui.formatTs(e.ts) }),
-          ui.el('td', { text: user ? user.name : (e.user_id || 'system') }),
+          ui.el('td', { text: store.userDisplayName(e.user_id) }),
           ui.el('td', { text: e.entity + ' ' + e.action + (e.field ? ' (' + e.field + ')' : '') }),
           ui.el('td', { class: 'hint', text: short(e.old_value) + ' -> ' + short(e.new_value) }),
           ui.el('td', { text: e.reason || '' })

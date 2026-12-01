@@ -15,9 +15,9 @@ window.ABF.views.settings = (function () {
   var ui = window.ABF.ui;
   var store = window.ABF.store;
   var domain = window.ABF.domain;
+  var adminAuth = window.ABF.adminAuth;
 
   var TABS = [
-    { key: 'users', label: 'Users', icon: 'user' },
     { key: 'lists', label: 'Lists', icon: 'lots' },
     { key: 'profiles', label: 'Lifetime profiles', icon: 'clock' },
     { key: 'thresholds', label: 'Thresholds', icon: 'settings' },
@@ -30,10 +30,10 @@ window.ABF.views.settings = (function () {
   ];
 
   var unlocked = false;       // PIN entered for this session
-  var state = { tab: 'users', auditFilter: '' };
+  var state = { tab: 'lists', auditFilter: '' };
 
   function render(main) {
-    main.appendChild(ui.pageHead('Settings', 'Users, lists, profiles, thresholds and the audit log'));
+    main.appendChild(ui.pageHead('Settings', 'Lists, profiles, thresholds and the audit log'));
 
     if (!unlocked) return renderLock(main);
 
@@ -44,7 +44,7 @@ window.ABF.views.settings = (function () {
     function show(key) {
       state.tab = key;
       ui.clear(body);
-      (RENDER[key] || renderUsers)(body);
+      (RENDER[key] || renderLists)(body);
       ui.linkLabels(body);
       body.classList.remove('fade-in'); void body.offsetWidth; body.classList.add('fade-in');
     }
@@ -53,7 +53,7 @@ window.ABF.views.settings = (function () {
     bar.setActive(state.tab);
     main.appendChild(bar.node);
     main.appendChild(body);
-    (RENDER[state.tab] || renderUsers)(body);
+    (RENDER[state.tab] || renderLists)(body);
   }
 
   /* ================================================================== *
@@ -83,7 +83,7 @@ window.ABF.views.settings = (function () {
 
     function attempt() {
       err.hidden = true;
-      store.verifyPin(pin.value).then(function (ok) {
+      adminAuth.verifyAdmin(pin.value).then(function (ok) {
         if (!ok) {
           err.textContent = 'Wrong PIN.';
           err.hidden = false;
@@ -1352,10 +1352,9 @@ window.ABF.views.settings = (function () {
       }).slice(0, 300);
 
       ui.mount(tbody, entries.map(function (e) {
-        var user = store.byId('users', e.user_id);
         return ui.el('tr', {}, [
           ui.el('td', { text: ui.formatTs(e.ts) }),
-          ui.el('td', { text: user ? user.name : (e.user_id || 'system') }),
+          ui.el('td', { text: store.userDisplayName(e.user_id) }),
           ui.el('td', {}, [
             ui.el('span', { class: 'strong', text: e.entity }),
             ui.el('div', { class: 'hint', text: e.entity_id || '' })

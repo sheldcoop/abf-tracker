@@ -23,6 +23,17 @@ window.ABF.store = (function () {
   var IDB_STORE = 'handles';
   var IDB_KEY = 'data-folder';
   var USER_KEY = 'abf.current_user_id';
+  var SYSTEM_ACTOR_ID = 'actor_system';
+  var SYSTEM_ACTOR = { id: SYSTEM_ACTOR_ID, name: 'System Operator', active: true, is_admin: false };
+
+  function runtimeConfig() {
+    return (window.ABF.config && window.ABF.config.get && window.ABF.config.get()) || {};
+  }
+
+  function backendMode() {
+    var cfg = runtimeConfig();
+    return cfg.data_backend || 'local';
+  }
 
   var COLLECTIONS = [
     'users', 'settings', 'lifetime_profiles', 'abf_grades', 'projects', 'buildups',
@@ -686,6 +697,11 @@ window.ABF.store = (function () {
    * ------------------------------------------------------------------ */
 
   function setCurrentUser(userId) {
+    if (userId === SYSTEM_ACTOR_ID) {
+      state.currentUserId = SYSTEM_ACTOR_ID;
+      try { localStorage.setItem(USER_KEY, SYSTEM_ACTOR_ID); } catch (e0) { /* private mode */ }
+      return;
+    }
     var u = findUser(userId);
     assert(u, 'Unknown user: ' + userId, 'unknown_user');
     assert(u.active, 'User ' + u.name + ' is deactivated', 'inactive_user');
@@ -703,14 +719,24 @@ window.ABF.store = (function () {
     try { localStorage.removeItem(USER_KEY); } catch (e) { /* private mode */ }
   }
 
-  function currentUser() { return findUser(state.currentUserId); }
+  function currentUser() {
+    if (state.currentUserId === SYSTEM_ACTOR_ID) return SYSTEM_ACTOR;
+    return findUser(state.currentUserId);
+  }
 
   function findUser(id) {
     return (state.data && state.data.users || []).filter(function (u) { return u.id === id; })[0] || null;
   }
 
+  function userDisplayName(userId) {
+    if (!userId) return 'system';
+    if (userId === SYSTEM_ACTOR_ID) return SYSTEM_ACTOR.name;
+    var user = findUser(userId);
+    return user ? user.name : userId;
+  }
+
   function requireUser() {
-    assert(state.currentUserId, 'Pick a user before changing data', 'no_user');
+    if (!state.currentUserId) state.currentUserId = SYSTEM_ACTOR_ID;
     return state.currentUserId;
   }
 
@@ -2210,6 +2236,7 @@ window.ABF.store = (function () {
   function data() { return state.data; }
   function status() {
     return {
+      backend: backendMode(),
       connected: !!state.dirHandle,
       loaded: !!state.data,
       revision: state.loadedRevision,
@@ -2253,6 +2280,8 @@ window.ABF.store = (function () {
     currentUser: currentUser,
     rememberedUserId: rememberedUserId,
     signOut: signOut,
+    userDisplayName: userDisplayName,
+    userDisplayName: userDisplayName,
 
     // mutations
     createPair: createPair,
@@ -2298,6 +2327,7 @@ window.ABF.store = (function () {
     status: status,
     getSetting: getSetting,
     settingsObject: settingsObject,
+    backendMode: backendMode,
     byId: byId,
     rollsOfPair: rollsOfPair,
     periodsOfRoll: periodsOfRoll,

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-webpack/
+*.tsbuildinfo
+tests-node-runtime/domain/
+.env.local
+.env.*.local
+.env

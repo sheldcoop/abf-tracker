@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "appId": null,
+  "appDisplayName": "ABF Tracker",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "Default-33d3748a-2145-4862-ac8a-03e33811ec42",
+  "description": "ABF roll, lifetime, usage and substrate tracking application",
+  "buildPath": "./dist-webpack",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:5174",
+  "logoPath": "Default",
+  "connectionReferences": {
+    "95ef712a-d91d-466a-905c-e9ec1f6513f5": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      "displayName": "SharePoint",
+      "dataSources": [
+        "abf_pa_test"
+      ],
+      "dataSets": {
+        "https://ats.sharepoint.com/sites/ABF-Tracker": {
+          "dataSources": {
+            "abf_pa_test": {
+              "tableName": "12b36823-bf8e-42d3-99ef-587dbb9c5f26"
+            }
+          }
+        }
+      }
+    }
+  },
+  "databaseReferences": {}
+}

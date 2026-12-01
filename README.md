@@ -23,7 +23,9 @@ the browser cache.
    Point the app at this folder to use it, or copy the file into a folder of
    your own and point the app there. To rebuild it from the backup CSV instead,
    run `python3 build_json.py`, which overwrites `abf_data.json` in place.
-4. Pick your name. That is the whole login; the name is recorded in every audit entry.
+4. Start working immediately. Normal user selection is disabled for this prototype;
+   actions are attributed to **System Operator** unless an admin action records a
+   specific admin user.
 
 Next time, the folder is remembered and it is one click to reconnect.
 
@@ -31,15 +33,15 @@ Next time, the folder is remembered and it is one click to reconnect.
 
 | | |
 |---|---|
-| User | Prince Khurana (admin) |
+| Default actor | System Operator (normal flow) |
 | Lifetime profiles | **Standard (Arrhenius)** — official · **Supplier** — engineering estimate |
 | Projects | C4F (Chiplet4Future), SHIFT, HORUS |
 | Build-ups | BU-01 … BU-05, TEST, DOE, OPT |
 | Location | Fridge 1, 16 slots (4 × 4) |
 | Thresholds | Warning ≤ 25 %, Critical ≤ 10 %, low length < 5 m |
 
-Everything above is editable in **Settings**. Add users, grades, projects and
-build-ups there; new entries are saved and appear in the dropdowns next time.
+Everything above is editable in **Settings**. For this prototype, user-management
+screens are hidden in the normal flow; list and threshold configuration remain active.
 
 ---
 
@@ -87,7 +89,7 @@ data" is on.
 **Help** — the user manual inside the app (the ? button, top right): step-by-step
 guides for every task, searchable, printable as PDF.
 
-**Settings** (admin PIN) — users, grade families, film widths, projects,
+**Settings** (admin PIN) — grade families, film widths, projects,
 build-ups, lifetime profiles, thresholds, storage locations, **Health**
 (everything that looks wrong in the file), import/export, the audit log, the
 PIN, and purging archived pairs.
@@ -159,7 +161,7 @@ exports fall back to CSV.
 | Key | |
 |---|---|
 | `/` | jump to search (pairs, lots and Edge Offset) |
-| `?` | the list of shortcuts (also under your name, top right) |
+| `?` | the list of shortcuts (also in the user menu, top right) |
 | `g` then `d` `p` `l` `e` `a` `s` `h` | go to Dashboard, Roll Pairs, Substrate Lots, Edge Offset, Analytics, Settings, Help |
 | `[` | collapse or expand the side menu (remembered per user) |
 | `Ctrl+Z` | undo the last change (for 10 s; the Undo button next to the save lamp does the same) |
@@ -168,10 +170,9 @@ exports fall back to CSV.
 | `Tab`, `←` `→` | move through the page; arrows switch tabs and options |
 | `Enter` | in search, open the first result |
 
-Click your name (top right) for the user menu: theme (Dark, Light, High
-contrast), **Reduce motion**, your **start page**, keyboard shortcuts, reload
-from disk and change user. All of it is remembered per user. The dot next to
-the logo shows whether everything is saved; click it after a failed save to
+Click the user chip (top right) for the menu: theme (Dark, Light, High
+contrast), **Reduce motion**, your **start page**, keyboard shortcuts, and
+reload from disk. The dot next to the logo shows whether everything is saved; click it after a failed save to
 retry or download.
 
 ---
@@ -196,7 +197,7 @@ js/ui/overlays.js       toasts, dialogs, tooltip card, menu
 js/ui/charts.js         Chart.js wrapper with the shared theme
 ui-kit.html             every component in every state and theme, for review
 js/ui-kit.js            builds ui-kit.html from mock data
-js/app.js               router, shell, user picker, alert banner, timers
+js/app.js               router, shell, alert banner, timers
 js/views/*.js           dashboard, pairs, lots, pet2edge, analytics, settings, help
 tests/test.html         all tests, open it in the browser
 tests/fixture_backup.js the real backup CSV, embedded for the importer tests
@@ -215,6 +216,66 @@ functions; every write goes through `store.js`, which validates, audits and
 saves; pair status comes from one cached summary (`summaries.js`); views
 never touch the data directly; user text never reaches
 `innerHTML`; there are no inline `onclick` handlers.
+
+---
+
+## Power Apps Code App readiness (current)
+
+This repository is prepared for incremental migration to a Power Apps Code App
+without breaking current local operation:
+
+- Runtime config boundary: `js/config.js`
+- Admin auth boundary: `js/admin-auth.js`
+- SharePoint repository adapter: `js/sharepoint-repository.js`
+- Future notification boundary: `js/notifications.js`
+- Central data writes/audit/concurrency stay in `js/store.js`
+
+### Runtime configuration
+
+By default the app runs in local JSON mode. You can override settings by
+defining `window.ABF_ENV` before app scripts load.
+
+```html
+<script>
+  window.ABF_ENV = {
+    data_backend: "local",           // local | sharepoint
+    admin_auth_mode: "local_pin",    // local_pin | entra_id
+    sharepoint_site_url: ""
+  };
+</script>
+```
+
+When `data_backend` is `sharepoint`, the app performs authenticated checks
+against the configured site and list names and reports what is reachable/missing.
+The repository adapter now includes `loadData`, `saveData` (upsert), and
+`checkConflict` methods mapped to the blueprint lists; production use still
+depends on approved connector/authenticated tenant access.
+
+Reference documents:
+
+- `SHAREPOINT_LIST_BLUEPRINT.md` — list/column schema, indexes, relationships, migration order.
+- `IT_REQUIREMENTS.md` — approvals and permissions needed now vs later.
+- `.env.example` and `abf-env.example.js` — configuration templates.
+
+### React migration target
+
+The Power Apps migration target is in [`react-app/`](./react-app/). It contains
+the typed repository/service boundaries, a read-only navigation shell for the
+ABF collections, local seed data, and the initial typed domain layer. The
+legacy application above remains the behavioral reference while features are
+ported.
+
+From `react-app/`:
+
+```text
+npm test              # typed domain regression tests
+npm run build:webpack # verified local production fallback
+npm run build:vite    # standard build; requires an environment where esbuild can spawn
+```
+
+Set `VITE_LOCAL_ADMIN_PIN` only for local development. Do not use a source-held
+PIN or client-side PIN as production authorization; use the approved Power
+Platform/Entra identity path before deployment.
 
 ---
 
@@ -238,7 +299,7 @@ Twenty steps, about fifteen minutes. Run it after any change you are not sure ab
 
 **Setup**
 1. Open `tests/test.html` — green **ALL 225 TESTS PASSED**.
-2. Open `index.html` in Edge or Chrome, connect the data folder, pick your name.
+2. Open `index.html` in Edge or Chrome and connect the data folder.
 3. Check the folder now holds `abf_data.json`. Reload the page: it goes straight
    in without asking for the folder again, in the theme you last chose.
 

@@ -140,9 +140,8 @@ window.ABF.exporter = (function () {
   function tableAudit() {
     var rows = [['When', 'User', 'Entity', 'ID', 'Action', 'Field', 'Old', 'New', 'Reason']];
     store.data().audit_log.forEach(function (e) {
-      var user = store.byId('users', e.user_id);
       rows.push([
-        ui.formatTs(e.ts), user ? user.name : (e.user_id || 'system'),
+        ui.formatTs(e.ts), store.userDisplayName(e.user_id),
         e.entity, e.entity_id, e.action, e.field || '',
         plain(e.old_value), plain(e.new_value), e.reason || ''
       ]);

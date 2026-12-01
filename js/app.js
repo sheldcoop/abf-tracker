@@ -15,6 +15,7 @@ window.ABF.app = (function () {
   var ui = window.ABF.ui;
   var store = window.ABF.store;
   var domain = window.ABF.domain;
+  var sharepointRepository = window.ABF.sharepointRepository;
 
   function TH() { return window.ABF.themes; }
 
@@ -40,6 +41,7 @@ window.ABF.app = (function () {
    * ------------------------------------------------------------------ */
 
   function boot() {
+    var backend = store.backendMode();
     applyTheme(readTheme(null));
     applyMotion(readMotion(null));
     applyNav(readNav(null));
@@ -47,6 +49,7 @@ window.ABF.app = (function () {
     paintStaticChrome();
 
     if (!store.isSupported()) return showUnsupported();
+    if (backend === 'sharepoint') return showSharePointMode();
 
     store.hasSavedHandle()
       .then(function (has) { return has ? tryReconnect() : showConnect(); })
@@ -54,6 +57,64 @@ window.ABF.app = (function () {
         console.error('ABF: start-up failed', e);
         showConnect(e.message);
       });
+  }
+
+  function showSharePointMode() {
+    function line(text) { return ui.el('li', { text: text }); }
+    return Promise.resolve()
+      .then(function () {
+        if (sharepointRepository && typeof sharepointRepository.listMetadata === 'function') {
+          return sharepointRepository.listMetadata();
+        }
+        throw new Error('SharePoint repository adapter was not loaded.');
+      })
+      .then(function (meta) {
+        var missing = (meta.lists || []).filter(function (x) { return !x.ok; });
+        var available = (meta.lists || []).filter(function (x) { return x.ok; });
+        var title = meta.ok
+          ? 'SharePoint mode is configured (read-only checks passed)'
+          : 'SharePoint mode is partially configured';
+        var lead = meta.ok
+          ? 'Site and configured list names are reachable. Live ABF list CRUD is still disabled in this stage.'
+          : 'The site is reachable, but one or more configured lists are missing or inaccessible.';
+        gate([
+          ui.el('h1', { text: title }),
+          ui.el('p', { class: 'gate-lead', text: lead }),
+          ui.el('ul', {}, [
+            line('Site: ' + ((meta.site && (meta.site.title || meta.site.url)) ? (meta.site.title + ' (' + meta.site.url + ')') : 'available')),
+            line('Accessible configured lists: ' + available.length),
+            line('Missing/inaccessible configured lists: ' + missing.length)
+          ]),
+          missing.length ? ui.el('details', {}, [
+            ui.el('summary', { text: 'Show list issues' }),
+            ui.el('ul', {}, missing.map(function (m) {
+              return line(m.title + ': ' + (m.error || 'Not accessible'));
+            }))
+          ]) : null,
+          ui.el('div', { class: 'gate-actions' }, [
+            ui.el('button', { class: 'btn-primary', type: 'button', dataset: { action: 'switch-local-session' } },
+              [ui.icon('refresh', 18), 'Switch to local mode for this browser session'])
+          ])
+        ]);
+      })
+      .catch(function (e) {
+        gate([
+          ui.el('h1', { text: 'SharePoint mode is not ready' }),
+          ui.el('p', { class: 'gate-lead', text:
+            'This app can run in local mode now. SharePoint mode needs connector-backed list integration and approved tenant access.' }),
+          ui.el('p', { class: 'error', text: (e && e.message) ? e.message : 'SharePoint repository is not configured.' }),
+          ui.el('div', { class: 'gate-actions' }, [
+            ui.el('button', { class: 'btn-primary', type: 'button', dataset: { action: 'switch-local-session' } },
+              [ui.icon('refresh', 18), 'Switch to local mode for this browser session'])
+          ])
+        ]);
+      });
+  }
+
+  function switchLocalSession() {
+    window.ABF_ENV = window.ABF_ENV || {};
+    window.ABF_ENV.data_backend = 'local';
+    location.reload();
   }
 
   /** Reconnect silently if permission is still granted, else offer a button. */
@@ -125,7 +186,7 @@ window.ABF.app = (function () {
     });
   }
 
-  /** After a successful load: pick a user, then show the shell. */
+  /** After a successful load: set the system actor, then show the shell. */
   function afterLoad() {
     var remembered = store.rememberedUserId();
     if (remembered) {
@@ -840,7 +901,6 @@ window.ABF.app = (function () {
       { sep: true },
       { label: 'Keyboard shortcuts', icon: 'keyboard', aside: '?', onClick: showKeys },
       { label: 'Reload from disk', icon: 'refresh', onClick: reloadData },
-      { label: 'Change user', icon: 'user', onClick: showUserPicker },
       { sep: true },
       { node: ui.el('div', { class: 'menu-folder' }, [
         ui.el('div', {}, [ui.icon('folder', 12), ' ', s.folderName || 'Data folder']),
@@ -904,6 +964,7 @@ window.ABF.app = (function () {
 
   var ACTIONS = {
     'connect': connect,
+    'switch-local-session': switchLocalSession,
     'set-user': function (el2) { setUser(el2.dataset.userId); },
     'sign-out': signOut,
     'welcome-go': welcomeGo,

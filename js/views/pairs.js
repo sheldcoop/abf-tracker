@@ -1240,8 +1240,7 @@ window.ABF.views.pairs = (function () {
     entries.sort(function (a, b) { return new Date(b.ts) - new Date(a.ts); });
     var list = ui.el('div', { class: 'card' });
     entries.forEach(function (a) {
-      var user = store.byId('users', a.user_id);
-      var desc = (user ? user.name : a.user_id) + ' ' + a.action + ' ' + a.entity +
+      var desc = store.userDisplayName(a.user_id) + ' ' + a.action + ' ' + a.entity +
                  (a.field ? '.' + a.field : '') +
                  (a.reason ? ' — ' + a.reason : '');
       list.appendChild(ui.el('div', { class: 'audit-entry' }, [
