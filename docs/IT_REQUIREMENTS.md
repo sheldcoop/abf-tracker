@@ -23,4 +23,4 @@ Graph permissions and no client secrets are needed.**
 
 ## 4. Later (optional)
 
-- A Dataverse-enabled environment, if the data moves to Dataverse (`DATAVERSE_MIGRATION_BLUEPRINT.md`).
+- A Dataverse-enabled environment, if the data moves to Dataverse (`DATAVERSE_MIGRATION_BLUEPRINT.md` (in this folder)).

@@ -4,7 +4,7 @@ This blueprint maps the current `abf_data.json` schema to SharePoint Lists with 
 
 ## Design principles
 
-- Preserve current domain/business logic in `js/domain.js`.
+- Preserve current domain/business logic in `react-app/src/domain/` and `react-app/src/legacy/store.js`.
 - Keep all reads/writes behind repository/service layer (no direct list calls from views).
 - Store immutable IDs from the app (`id`) and reference by ID.
 - Keep audit and history append-only.
@@ -307,7 +307,7 @@ Use plain-text IDs for compatibility with imported legacy IDs and easier migrati
 - Dashboard aggregates/charts
 - Analytics rollups/trends
 
-These are recomputed by `js/domain.js` and `js/summaries.js`.
+These are recomputed by the app (`react-app/src/domain/`).
 
 ---
 

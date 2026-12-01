@@ -7,7 +7,7 @@ Run:  python3 sharepoint/build_list_definitions.py
 import json, re, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-md = (ROOT / "SHAREPOINT_LIST_BLUEPRINT.md").read_text()
+md = (ROOT / "sharepoint" / "SHAREPOINT_LIST_BLUEPRINT.md").read_text()
 
 # Columns added since the blueprint was written.
 EXTRA = {}  # columns not yet in the blueprint go here

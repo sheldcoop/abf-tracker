@@ -14,7 +14,7 @@ Every step says **who** does it. "You" = the ABF-Tracker site owner.
 | You own the ABF-Tracker SharePoint site | you | Site > ⚙ > Site contents > + New > List is available |
 | On your PC: Node.js, git, pac CLI | you | `node -v`, `git --version`, `pac --version` |
 
-What to send IT: `react-app/IT_REQUIREMENTS.md`.
+What to send IT: `docs/IT_REQUIREMENTS.md`.
 
 ---
 
@@ -79,9 +79,9 @@ Open make.powerapps.com > Apps > ABF Tracker > Play.
 1. Open the app. The yellow banner says "First-time setup": everyone counts as admin until step 2 here.
 2. **Settings > Users**: edit your user, enter your Microsoft email (e.g. `name@ats.net`), tick Administrator, Save.
    Add the other people with their email; tick Administrator only for those who manage settings.
-3. **Test phase**: Settings > Import / export > **Load a JSON file** > pick `abf_data.json` (the test data).
+3. **Test phase**: Settings > Import / export > **Load a JSON file** > pick `react-app/public/abf_data.seed.json` (the test data).
 4. Test every screen with a colleague, including two people saving at the same time
-   (the second gets "Changed elsewhere - reload").
+   (the second is told someone else saved first; the latest data loads and they redo the change).
 
 ---
 
@@ -110,4 +110,4 @@ Open make.powerapps.com > Apps > ABF Tracker > Play.
 
 Same app, new data location: a Dataverse repository is added next to the SharePoint one
 (`react-app/src/repositories/`), `.env` gets `VITE_DATA_BACKEND=dataverse`, and the data moves with
-Download JSON / Load a JSON file. See `DATAVERSE_MIGRATION_BLUEPRINT.md`.
+Download JSON / Load a JSON file. See `docs/DATAVERSE_MIGRATION_BLUEPRINT.md`.

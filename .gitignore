@@ -1,7 +1,4 @@
-# Daily copies of abf_data.json - noise in version control.
-backups/
-
-# Scratch and OS noise
+# OS and editor noise
 .DS_Store
-_preview.html
 .claude/
+node_modules/
