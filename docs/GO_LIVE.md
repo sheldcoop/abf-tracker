@@ -31,6 +31,29 @@ Set once in `react-app/.env` (copy `react-app/.env.example` to `.env` the first 
 You can switch later: download a JSON copy (Settings > Import / export), change `.env`, publish,
 then load the copy (step 5).
 
+### How `sharepoint-json` stores the data, and its versions
+
+- **One document, split in parts.** The whole dataset is one JSON document (the same format as the
+  old `abf_data.json`). A SharePoint text column holds about 63,000 characters, so the document is
+  cut into parts of 60,000. Each part is one item in `ABF_Document` with three columns:
+  `doc_rev` (the save number), `part_no` (1, 2, 3 …) and `content` (that piece of the JSON).
+- **Every save is a new version.** A save writes the new version completely first (all its parts),
+  and only then tidies up. If a save stops half way (network gone), the half-written version is
+  ignored and the app keeps reading the last complete one; the next save removes the leftovers.
+- **The last 10 versions are kept.** Older ones are deleted automatically on the next save.
+- **Restore an earlier version:** Settings → Admin → *Earlier versions* lists the saved versions
+  (number, date, who saved). *Restore* puts that version back **as a new save**, so the version you
+  replaced stays in the list and a restore can be undone the same way. Admins only.
+- **Two people saving at once:** before writing, the app checks nobody saved in between. If someone
+  did, nothing is written: the latest data is loaded and the person is asked to redo their change.
+- **Other PCs:** every minute (and when the window gets focus) the app checks for a newer version
+  and reloads quietly; it waits while a dialog is open or a change is not yet saved.
+- **Do not edit `ABF_Document` by hand** in SharePoint. For a copy outside the app use
+  Settings > Import / export > Download JSON.
+- SharePoint's own version history on the list is not needed for this; the 10 versions above are
+  what the app uses. The code is in `react-app/src/repositories/sharepoint-json-repository.ts`
+  (`KEEP_VERSIONS = 10`, `PART_CHARS = 60000`).
+
 ---
 
 ## 2. Create the SharePoint lists (you, once, ~20 min)
