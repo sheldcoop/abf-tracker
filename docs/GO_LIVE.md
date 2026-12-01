@@ -103,6 +103,9 @@ Open make.powerapps.com > Apps > ABF Tracker > Play.
 2. **Settings > Users**: edit your user, enter your Microsoft email (e.g. `name@ats.net`), tick Administrator, Save.
    Add the other people with their email; tick Administrator only for those who manage settings.
 3. **Test phase**: Settings > Import / export > **Load a JSON file** > pick `react-app/public/abf_data.seed.json` (the test data).
+   For the real data later, pick the `abf_data.json` the old HTML app used (on the shared drive) the same way:
+   it replaces everything in the app with that file. You never create or edit the JSON by hand; in
+   `sharepoint-json` mode the app writes it into `ABF_Document` itself on every save.
 4. Test every screen with a colleague, including two people saving at the same time
    (the second is told someone else saved first; the latest data loads and they redo the change).
 
