@@ -10,5 +10,5 @@
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["src/domain/**/*.ts", "src/types/**/*.ts", "src/repositories/abf-repository.ts", "src/services/abf-service.ts", "src/services/abf-mutation-service.ts", "src/services/roll-pair-workflow-service.ts", "src/services/legacy-core-workflow-service.ts"]
+  "include": ["src/domain/**/*.ts", "src/types/**/*.ts"]
 }

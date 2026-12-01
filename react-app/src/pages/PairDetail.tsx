@@ -3,7 +3,7 @@
  * Rail of all pairs · header actions · floor-life card · roll cards · timeline ·
  * Condition History / Usage & Length / Changes tabs. Dialogs live in PairDialogs.tsx.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AbfData, AbfRoll, AbfRollPair } from "../types/abf";
 import { pairInsights, profileForGrade, settingsObject, type PairInsight } from "../domain/insights";
 import { consumedFraction, floorLifePct, hoursBetween, openPeriod, periodImpactRoomH, remainingLengthM, toMs } from "../domain/abf-domain";
@@ -69,6 +69,12 @@ export function PairDetail({ data, pairId }: { data: AbfData; pairId: string }) 
   const [drawer, setDrawer] = useState(false);
 
   const pair = data.roll_pairs.find((p) => p.id === pairId);
+  // "m" anywhere on the page opens Move (legacy shortcut)
+  useEffect(() => {
+    const onMove = () => { if (pair && !pair.archived) setOpen((o) => o ?? { kind: "move" }); };
+    window.addEventListener("abf:shortcut-move", onMove);
+    return () => window.removeEventListener("abf:shortcut-move", onMove);
+  }, [pair]);
   if (!pair) {
     return <main className="page-stack"><div className="dempty"><strong>Pair not found</strong>
       <p>No roll pair with ID "{pairId}". It may have been deleted.</p><a className="btn" href={shellHash("roll_pairs")}>Back to list</a></div></main>;

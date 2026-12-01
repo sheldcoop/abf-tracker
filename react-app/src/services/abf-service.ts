@@ -1,30 +1,19 @@
 import type { AbfData } from "../types/abf";
 import type { AbfRepository, BackendKind } from "../repositories/abf-repository";
-import { RepositoryAbfMutationService } from "./abf-mutation-service";
-import { RollPairWorkflowService } from "./roll-pair-workflow-service";
-import { LegacyCoreWorkflowService } from "./legacy-core-workflow-service";
 
+/**
+ * Loading and saving the whole dataset through a repository (local, SharePoint or Dataverse).
+ * The write rules themselves live in the legacy store (store/abf-store.ts).
+ */
 export interface AbfDataService {
   readonly backend: BackendKind;
-  readonly mutations: RepositoryAbfMutationService;
-  readonly rollPairWorkflow: RollPairWorkflowService;
-  readonly legacyWorkflow: LegacyCoreWorkflowService;
   load(): Promise<AbfData>;
   save(data: AbfData): Promise<AbfData>;
   loadAudit(limit?: number): Promise<AbfData["audit_log"]>;
 }
 
 export class RepositoryAbfDataService implements AbfDataService {
-  readonly mutations: RepositoryAbfMutationService;
-  readonly rollPairWorkflow: RollPairWorkflowService;
-  readonly legacyWorkflow: LegacyCoreWorkflowService;
-
-  constructor(private readonly repository: AbfRepository) {
-    this.mutations = new RepositoryAbfMutationService(repository);
-    this.rollPairWorkflow = new RollPairWorkflowService(repository, this.mutations);
-    this.legacyWorkflow = new LegacyCoreWorkflowService(repository, this.mutations);
-  }
-
+  constructor(private readonly repository: AbfRepository) {}
   get backend(): BackendKind {
     return this.repository.backend;
   }
