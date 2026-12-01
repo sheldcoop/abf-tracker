@@ -30,7 +30,7 @@ dialog.modal::backdrop { background: rgb(0 0 0 / .55); }
 .cond-opt-now { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
 
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.filter-bar select { width: auto; }
+.filter-bar select { width: auto; font: inherit; padding: 6px 9px; }
 .filter-bar .spacer { flex: 1; }
 .filter-count { font-size: 13px; color: var(--text-muted); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -89,3 +89,6 @@ table.grid tbody tr:last-child td { border-bottom: 0; }
 .undo-btn { border-color: var(--accent); }
 .save-led.save-conflict, .save-led.save-error { color: var(--expired); }
 @media print { .topbar, .global-tools, .alert-strip, .app-nav, .help-toc, .head-actions, .mode-notice { display: none !important; } }
+
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+.field input[type=checkbox] { width: auto; }

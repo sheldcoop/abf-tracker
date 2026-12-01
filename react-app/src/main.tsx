@@ -5,7 +5,7 @@ import { loadAppConfig } from "./config/app-config";
 import { createDataService } from "./services/service-factory";
 import { loadCurrentUser } from "./identity/current-user";
 import "./styles/tokens.css";
-import "./styles/app.css";
+import "./styles/shell.css";
 import "./styles/dashboard.css";
 import "./styles/components.css";
 import "./styles/pairs.css";

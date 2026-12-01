@@ -21,6 +21,7 @@
 
 /* Rows and panels */
 .dash-row { display: grid; gap: 16px; }
+.dash { gap: 16px; }
 .dash-row-main { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .dash-row-charts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .dash-row-main, .dash-row-charts { grid-template-columns: minmax(0, 1fr); } }
@@ -37,7 +38,8 @@
 .dempty .btn { margin-top: 8px; }
 
 /* Status bits */
-.chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #fff; background: var(--neutral); }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; background: var(--neutral); }
+.chip-warning { color: #1f1400 !important; }
 .chip-ok { background: var(--ok); } .chip-warning { background: var(--warning); } .chip-critical { background: var(--critical); }
 .chip-expired { background: var(--expired); } .chip-blocked { background: var(--blocked); }
 .led { width: 10px; height: 10px; border-radius: 50%; background: var(--neutral); flex: none; }
@@ -81,3 +83,4 @@ a.map-slot:hover { outline: 2px solid var(--accent); }
 /* Charts */
 .chart-kpi { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
 .chart-box { position: relative; width: 100%; }
+:root[data-theme="hc"] .chip { color: #000 !important; }

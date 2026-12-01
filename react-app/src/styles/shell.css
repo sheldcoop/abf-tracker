@@ -1,0 +1,70 @@
+/* App shell on the theme tokens: page, top bar, tools, status strip, notices, navigation, toasts.
+   Replaces the old scaffold stylesheet, which had fixed colours and ignored the themes. */
+*, *::before, *::after { box-sizing: border-box; }
+
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+a { color: var(--accent); }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted, .small { color: var(--text-muted); }
+.small { font-size: 12px; }
+.error { color: var(--expired); }
+kbd { padding: 0 6px; border: 1px solid var(--border); border-radius: 5px; font: 12px ui-monospace, monospace; color: var(--text-muted); }
+
+.abf-app { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 24px; max-width: 1680px; min-height: 100vh; align-content: start; margin: 0 auto; padding: 0 28px 48px; }
+.abf-app > * { grid-column: 1 / -1; }
+.abf-app > .app-nav { grid-column: 1; align-self: start; position: sticky; top: 12px; }
+.abf-app > main, .abf-app > .pair-layout { grid-column: 2; min-width: 0; }
+.abf-app.nav-collapsed { grid-template-columns: 44px minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .abf-app, .abf-app.nav-collapsed { grid-template-columns: minmax(0, 1fr); padding: 0 16px 32px; }
+  .abf-app > .app-nav { grid-column: 1; position: static; flex-direction: row; flex-wrap: wrap; border-right: 0; padding: 0; margin-bottom: 12px; }
+  .abf-app > main, .abf-app > .pair-layout { grid-column: 1; }
+}
+
+.abf-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 -28px 18px; padding: 14px 28px; border-bottom: 1px solid var(--border); background: var(--surface); }
+@media (max-width: 900px) { .abf-header { margin: 0 -16px 14px; padding: 12px 16px; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--bg); font-weight: 900; letter-spacing: -.06em; }
+.abf-header h1 { font-size: 19px; }
+.eyebrow { margin: 0 0 2px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.abf-badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.badge { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-size: 12px; }
+.save-led { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-muted); }
+.save-led i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.save-saving i { background: var(--accent); } .save-conflict i, .save-error i { background: var(--expired); }
+
+.global-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.global-search-wrap { position: relative; flex: 1 1 280px; display: flex; align-items: center; }
+.global-search-wrap input { width: 100%; padding: 8px 40px 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; }
+.global-search-wrap kbd { position: absolute; right: 10px; }
+.search-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; display: grid; max-height: 360px; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 12px 30px rgb(0 0 0 / .35); }
+.search-results button { display: grid; grid-template-columns: 80px 1fr; gap: 0 10px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.search-results button:hover { background: var(--surface-2); }
+.search-results b { grid-row: span 2; font-size: 11px; text-transform: uppercase; color: var(--text-muted); }
+.search-results small { color: var(--text-muted); }
+.secondary { padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+
+.alert-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; padding: 9px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 13px; }
+.alert-strip.attention { border-color: var(--warning); }
+.alert-strip.attention strong { color: var(--warning); }
+.text-button { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; }
+.strip-active { margin-left: auto; }
+.mode-notice { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding: 8px 13px; border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--warning) 10%, transparent); font-size: 12px; }
+.mode-notice strong { color: var(--warning); }
+
+.app-nav { display: flex; flex-direction: column; gap: 4px; padding-right: 14px; border-right: 1px solid var(--border); }
+.nav-button { padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-muted); font-weight: 600; text-align: left; cursor: pointer; }
+.nav-button:hover { background: var(--surface-2); color: var(--text); }
+.nav-button.active { background: var(--accent); color: var(--bg); }
+.nav-collapsed .nav-button { padding: 8px 0; text-align: center; }
+
+.page-stack { display: grid; gap: 16px; align-content: start; }
+.page-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.page-title h2 { font-size: 26px; letter-spacing: -.02em; }
+.page-title p { margin: 4px 0 0; }
+
+.toast-host { position: fixed; right: 16px; bottom: 16px; z-index: 3000; display: grid; gap: 8px; width: min(420px, 92vw); }
+.toast { display: flex; justify-content: space-between; align-items: start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.toast-success { border-color: var(--ok); } .toast-error { border-color: var(--expired); } .toast-info { border-color: var(--accent); }
