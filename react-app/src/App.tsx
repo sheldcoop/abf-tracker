@@ -6,7 +6,6 @@ import type { MutationOptions } from "./services/abf-mutation-service";
 import type { AbfCondition } from "./services/roll-pair-workflow-service";
 import { snapshotCounts } from "./domain/abf-domain";
 import {
-  AnalyticsPage,
   HelpPage,
   type Pet2EdgeDraft,
   SettingsPage,
@@ -18,6 +17,7 @@ import { RollPairsList } from "./pages/RollPairs";
 import { PairDetail } from "./pages/PairDetail";
 import { LotDetail, LotsList } from "./pages/Lots";
 import { Pet2EdgePage } from "./pages/Pet2Edge";
+import { AnalyticsPage } from "./pages/Analytics";
 import { legacyStore } from "./store/abf-store";
 import { StoreContext, type StoreApi } from "./store/StoreContext";
 import { parseShellHash, searchRecords, shellHash, statusSummary, type ShellView } from "./shell";
@@ -500,7 +500,7 @@ function renderView(view: ViewKey, data: AbfData, counts: ReturnType<typeof snap
       return pair ? <PairDetail data={data} pairId={pair.id} /> : <RollPairsList key={statusFilter ?? ""} data={data} statusFilter={statusFilter} query={search} />; }
     case "substrate_lots": return selectedId ? <LotDetail data={data} lotId={selectedId} /> : <LotsList data={data} query={search} />;
     case "pet2edge": return <Pet2EdgePage data={data} selectedId={selectedId} />;
-    case "analytics": return <AnalyticsPage data={data} counts={counts} selectedId={selectedId} />;
+    case "analytics": return <AnalyticsPage data={data} selectedId={selectedId} />;
     case "settings": return <SettingsPage data={data} counts={counts} dataService={dataService} onRefresh={onRefresh} adminUnlocked={adminUnlocked} actorId={actorId} />;
     case "help": return <HelpPage />;
   }
