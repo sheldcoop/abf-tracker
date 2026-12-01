@@ -1,3 +1,4 @@
+import { statusCounts } from "./domain/insights";
 import type { AbfData } from "./types/abf";
 
 export type ShellView = "dashboard" | "roll_pairs" | "substrate_lots" | "pet2edge" | "analytics" | "settings" | "help";
@@ -49,16 +50,7 @@ export function searchRecords(data: AbfData, input: string, limit = 8): SearchRe
 }
 
 export interface StatusSummary { active: number; ok: number; warning: number; critical: number; blocked: number; expired: number; lowLength: number }
-export function statusSummary(data: AbfData): StatusSummary {
-  const result: StatusSummary = { active: 0, ok: 0, warning: 0, critical: 0, blocked: 0, expired: 0, lowLength: 0 };
-  for (const pair of data.roll_pairs) {
-    if (pair.archived) continue;
-    result.active++;
-    const rolls = data.rolls.filter((roll) => roll.pair_id === pair.id);
-    const lengths = rolls.map((roll) => Number(roll.remaining_length_m ?? roll.length_remaining_m ?? roll.initial_length_m ?? 0));
-    const blocked = lengths.some((length) => length <= 0);
-    const low = !blocked && lengths.some((length) => length > 0 && length < 5);
-    if (blocked) { result.blocked++; result.expired++; } else if (low) { result.warning++; result.lowLength++; } else result.ok++;
-  }
-  return result;
+/** Status strip counts. Uses the same pair rules as every screen (domain pairSummary). */
+export function statusSummary(data: AbfData, now = Date.now()): StatusSummary {
+  return statusCounts(data, now);
 }

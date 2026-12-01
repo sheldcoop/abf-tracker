@@ -3,20 +3,26 @@ import type { AbfData, AbfRollPair } from "../types/abf";
 
 export type PairInsight = ReturnType<typeof pairSummary> & { pair: AbfRollPair };
 
-function settingsObject(data: AbfData): Record<string, number> {
+/** All settings as a plain object (numbers stay numbers, ids stay strings), like the legacy store. */
+export function settingsObject(data: AbfData): Record<string, unknown> {
   return Object.fromEntries(data.settings.map((setting) => {
     try {
-      const value = JSON.parse(setting.value_json);
-      return [setting.key, typeof value === "number" ? value : Number(value)];
+      return [setting.key, JSON.parse(setting.value_json)];
     } catch {
-      return [setting.key, Number.NaN];
+      return [setting.key, undefined];
     }
   }));
 }
 
+/** Lifetime profile for a grade: the grade's own profile, else the default profile setting (legacy store.profileForGrade). */
+export function profileForGrade(data: AbfData, gradeId: string | undefined, settings = settingsObject(data)) {
+  const grade = data.abf_grades.find((row) => row.id === gradeId);
+  const id = (grade?.profile_id as string | null | undefined) || (settings.default_profile_id as string | undefined);
+  return data.lifetime_profiles.find((profile) => profile.id === id) ?? null;
+}
+
 export function pairInsights(data: AbfData, now = Date.now()): PairInsight[] {
   const settings = settingsObject(data);
-  const profiles = new Map(data.lifetime_profiles.map((profile) => [profile.grade_id, profile]));
   return data.roll_pairs.map((pair) => {
     const rolls = data.rolls.filter((roll) => roll.pair_id === pair.id);
     const summary = pairSummary({
@@ -26,7 +32,7 @@ export function pairInsights(data: AbfData, now = Date.now()): PairInsight[] {
         measurements: data.length_measurements.filter((measurement) => measurement.roll_id === roll.id),
         runs: data.usage_runs.filter((run) => run.pair_id === pair.id),
       })),
-      profile: profiles.get(pair.grade_id) ?? null,
+      profile: profileForGrade(data, pair.grade_id, settings),
       settings,
       now_ts: now,
     });

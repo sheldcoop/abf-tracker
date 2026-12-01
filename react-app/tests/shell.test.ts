@@ -22,7 +22,18 @@ describe("shell helpers", () => {
     expect(searchRecords(data, "SUP-77").some((result) => result.kind === "Supplier" && result.id === "P1")).toBe(true);
     expect(searchRecords(data, "alpha")[0]).toMatchObject({ kind: "Lot", id: "L1" });
   });
-  it("summarizes active pair status", () => {
-    expect(statusSummary(data)).toMatchObject({ active: 1, blocked: 1, expired: 1 });
+  it("summarizes active pair status like the legacy app", () => {
+    // No lifetime profile: floor life reads 100 %, so only length counts. 2 m < 5 m warning -> low length, still OK.
+    expect(statusSummary(data)).toMatchObject({ active: 1, ok: 1, blocked: 0, expired: 0, lowLength: 1 });
+  });
+  it("uses the default lifetime profile and marks an expired pair blocked", () => {
+    const now = Date.parse("2026-01-10T00:00:00Z");
+    const withProfile = {
+      ...data,
+      settings: [{ key: "default_profile_id", value_json: JSON.stringify("prof_std"), version: 1 }],
+      lifetime_profiles: [{ id: "prof_std", name: "Std", room_max_h: 24, fridge_max_h: 100, freezer_max_h: 1000 }],
+      condition_periods: [{ id: "C1", roll_id: "R1", condition: "room", start_ts: "2026-01-01T00:00:00Z", end_ts: null }],
+    } as unknown as AbfData;
+    expect(statusSummary(withProfile, now)).toMatchObject({ active: 1, blocked: 1, expired: 1 });
   });
 });
