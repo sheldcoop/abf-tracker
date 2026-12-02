@@ -84,6 +84,24 @@ pac code init --environment <environment-id>   # only the first time
 
 The script prints the connected names. It must end with "All … list(s) connected."
 
+### pac or pa: either Power Apps CLI works
+
+Microsoft has two command-line tools for code apps. They do the same job and write the same files
+(`power.config.json`, `.power/`), so the app works with either; pick one and stay with it.
+
+| Step | `pac` (Power Platform CLI) | `pa` (comes with the app, run with `npx`) |
+|---|---|---|
+| Sign in | `pac auth create --environment <id>` | `npx pa auth login` |
+| First time in an environment | `pac code init --environment <id>` | `npx pa app init -e <id> -n "ABF Tracker" -b ./dist-webpack -a http://localhost:5174` (`power.config.json` already holds your environment: only needed in a new one; pa refuses while that file exists, so move it aside first) |
+| Connect the lists | `..\sharepoint\connect-lists.ps1` | `..\sharepoint\connect-lists.ps1 -Tool pa` |
+| Publish | `npm run build` then `pac code push` | `npm run build` then `npx pa app push` |
+| Run on your PC against the real SharePoint | `pac code run` (next to `npm run dev`) | `npx pa app run` (next to `npm run dev`) |
+
+`pa` is installed by `npm install` (no separate download). Keep the build path `./dist-webpack`:
+that is where `npm run build` puts the app. The last row is how to test the SharePoint storage
+(JSON or lists) from your laptop once the environment exists.
+
+
 ---
 
 ## 4. Publish (you, every time the app changes)

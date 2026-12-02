@@ -28,15 +28,26 @@ function check<T>(result: { success: boolean; data: T; error?: unknown }, what: 
   return result.data;
 }
 
+/** "ABF_RollPairs", "abf_rollpairs", "ABF RollPairs" all compare equal (pac and pa name sources slightly differently). */
+const loose = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The name the connected data source really has for a list, or null when it is not connected. */
+export function findSourceName(list: string, info: Record<string, unknown>): string | null {
+  const exact = dataSourceName(list);
+  if (exact in info) return exact;
+  return Object.keys(info).find((k) => loose(k) === loose(list)) ?? null;
+}
+
 export class PowerAppsListClient implements ListClient {
   private readonly info = dataSourcesInfo as Record<string, unknown>;
   private readonly client = getClient(dataSourcesInfo as never);
+  private source(list: string) { return findSourceName(list, this.info) ?? dataSourceName(list); }
 
   ensureLists(listNames: string[]) {
-    const missing = listNames.filter((l) => !(dataSourceName(l) in this.info));
+    const missing = listNames.filter((l) => !findSourceName(l, this.info));
     if (missing.length) {
       throw new Error(`These SharePoint lists are not connected to the app yet: ${missing.join(", ")}. ` +
-        "Run `pac code add-data-source -a sharepointonline -t <list> -d <site>` for each, then build and push again.");
+        "Run sharepoint/connect-lists.ps1 (or `pac code add-data-source` / `pa app add data-source` for each list), then build and push again.");
     }
   }
 
@@ -44,7 +55,7 @@ export class PowerAppsListClient implements ListClient {
     const out: ListItem[] = [];
     let skipToken: string | undefined;
     do {
-      const r = await this.client.retrieveMultipleRecordsAsync<ListItem>(dataSourceName(list), { maxPageSize: 500, ...(skipToken ? { skipToken } : {}) });
+      const r = await this.client.retrieveMultipleRecordsAsync<ListItem>(this.source(list), { maxPageSize: 500, ...(skipToken ? { skipToken } : {}) });
       out.push(...check(r, `reading ${list}`));
       skipToken = r.skipToken;
     } while (skipToken);
@@ -52,16 +63,16 @@ export class PowerAppsListClient implements ListClient {
   }
 
   async create(list: string, fields: Record<string, unknown>) {
-    const r = await this.client.createRecordAsync<Record<string, unknown>, ListItem>(dataSourceName(list), fields);
+    const r = await this.client.createRecordAsync<Record<string, unknown>, ListItem>(this.source(list), fields);
     return String(check(r, `adding to ${list}`).ID);
   }
 
   async update(list: string, itemId: string, fields: Record<string, unknown>) {
-    check(await this.client.updateRecordAsync<Record<string, unknown>, ListItem>(dataSourceName(list), itemId, fields), `updating ${list}`);
+    check(await this.client.updateRecordAsync<Record<string, unknown>, ListItem>(this.source(list), itemId, fields), `updating ${list}`);
   }
 
   async remove(list: string, itemId: string) {
-    check(await this.client.deleteRecordAsync(dataSourceName(list), itemId), `deleting from ${list}`);
+    check(await this.client.deleteRecordAsync(this.source(list), itemId), `deleting from ${list}`);
   }
 }
 
