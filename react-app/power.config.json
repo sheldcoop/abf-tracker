@@ -15,13 +15,17 @@
       "id": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
       "displayName": "SharePoint",
       "dataSources": [
-        "abf_pa_test"
+        "abf_pa_test",
+        "abf_document"
       ],
       "dataSets": {
         "https://ats.sharepoint.com/sites/ABF-Tracker": {
           "dataSources": {
             "abf_pa_test": {
               "tableName": "12b36823-bf8e-42d3-99ef-587dbb9c5f26"
+            },
+            "abf_document": {
+              "tableName": "ABF_Document"
             }
           }
         }
