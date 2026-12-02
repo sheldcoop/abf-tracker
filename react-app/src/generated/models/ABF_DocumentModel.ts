@@ -31,6 +31,9 @@ export interface ABF_DocumentBase {
   content?: string;
   OData__ColorTag?: string;
   ComplianceAssetId?: string;
+  doc_rev0?: number;
+  part_no0?: number;
+  content0?: string;
   Modified?: string;
   Created?: string;
   "Author#Claims"?: string;

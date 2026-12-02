@@ -16,7 +16,25 @@
       "displayName": "SharePoint",
       "dataSources": [
         "abf_pa_test",
-        "abf_document"
+        "abf_document",
+        "abf_users",
+        "abf_settings",
+        "abf_lifetimeprofiles",
+        "abf_grades",
+        "abf_projects",
+        "abf_buildups",
+        "abf_locations",
+        "abf_rollpairs",
+        "abf_rolls",
+        "abf_conditionperiods",
+        "abf_substratelots",
+        "abf_usageruns",
+        "abf_lengthmeasurements",
+        "abf_pet2edgevalues",
+        "abf_auditlog",
+        "abf_legacyidmap",
+        "abf_systemstate",
+        "abf_lotfields"
       ],
       "dataSets": {
         "https://ats.sharepoint.com/sites/ABF-Tracker": {
@@ -26,6 +44,60 @@
             },
             "abf_document": {
               "tableName": "ABF_Document"
+            },
+            "abf_users": {
+              "tableName": "ABF_Users"
+            },
+            "abf_settings": {
+              "tableName": "ABF_Settings"
+            },
+            "abf_lifetimeprofiles": {
+              "tableName": "ABF_LifetimeProfiles"
+            },
+            "abf_grades": {
+              "tableName": "ABF_Grades"
+            },
+            "abf_projects": {
+              "tableName": "ABF_Projects"
+            },
+            "abf_buildups": {
+              "tableName": "ABF_Buildups"
+            },
+            "abf_locations": {
+              "tableName": "ABF_Locations"
+            },
+            "abf_rollpairs": {
+              "tableName": "ABF_RollPairs"
+            },
+            "abf_rolls": {
+              "tableName": "ABF_Rolls"
+            },
+            "abf_conditionperiods": {
+              "tableName": "ABF_ConditionPeriods"
+            },
+            "abf_substratelots": {
+              "tableName": "ABF_SubstrateLots"
+            },
+            "abf_usageruns": {
+              "tableName": "ABF_UsageRuns"
+            },
+            "abf_lengthmeasurements": {
+              "tableName": "ABF_LengthMeasurements"
+            },
+            "abf_pet2edgevalues": {
+              "tableName": "ABF_Pet2EdgeValues"
+            },
+            "abf_auditlog": {
+              "tableName": "ABF_AuditLog"
+            },
+            "abf_legacyidmap": {
+              "tableName": "ABF_LegacyIdMap"
+            },
+            "abf_systemstate": {
+              "tableName": "ABF_SystemState"
+            },
+            "abf_lotfields": {
+              "tableName": "ABF_LotFields"
             }
           }
         }

@@ -7,6 +7,7 @@
       "sortable": true,
       "unsortableProperties": [
         "content",
+        "content0",
         "{Identifier}",
         "{IsFolder}",
         "{Link}",
@@ -28,6 +29,7 @@
       "filterable": true,
       "nonFilterableProperties": [
         "content",
+        "content0",
         "{Identifier}",
         "{IsFolder}",
         "{Link}",
@@ -166,6 +168,50 @@
             ]
           },
           "maxLength": 255
+        },
+        "doc_rev0": {
+          "title": "doc_rev",
+          "type": "number",
+          "format": "double",
+          "x-ms-permission": "read-write",
+          "x-ms-sort": "asc,desc",
+          "x-ms-capabilities": {
+            "filterFunctions": [
+              "eq",
+              "gt",
+              "ge",
+              "lt",
+              "le",
+              "ne"
+            ]
+          },
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308
+        },
+        "part_no0": {
+          "title": "part_no",
+          "type": "number",
+          "format": "double",
+          "x-ms-permission": "read-write",
+          "x-ms-sort": "asc,desc",
+          "x-ms-capabilities": {
+            "filterFunctions": [
+              "eq",
+              "gt",
+              "ge",
+              "lt",
+              "le",
+              "ne"
+            ]
+          },
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308
+        },
+        "content0": {
+          "title": "content",
+          "type": "string",
+          "x-ms-permission": "read-write",
+          "x-ms-sort": "none"
         },
         "Modified": {
           "title": "Modified",
@@ -634,6 +680,9 @@
           "doc_rev",
           "part_no",
           "content",
+          "doc_rev0",
+          "part_no0",
+          "content0",
           "{Attachments}"
         ],
         "propertiesCompactDisplayOrder": [
