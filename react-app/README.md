@@ -38,17 +38,24 @@ Build tool: webpack (Vite was tried and dropped).
 Admins are users with "Administrator" ticked in Settings > Users, matched to the Microsoft sign-in by
 email. Until an admin has an email, the signed-in person is treated as admin (first-time setup).
 
-## Switching environment
+## What to change for an environment (and its lists)
 
-Environment values live in two files:
+Only two files hold environment values:
 
-1. `.env`: data backend, SharePoint site URL, list names.
-2. `power.config.json`: Power Platform environment and connections. Do not edit by hand; run:
-   ```
-   pac auth create --environment <environment-id>
-   pac code init --environment <environment-id>
-   pac code add-data-source -a sharepointonline -t <list name> -d <site url>   # once per list
-   npm run build && pac code push
-   ```
+| File | What is in it | How to change it |
+|---|---|---|
+| `power.config.json` | the Power Platform environment ID and the connected lists | **never by hand**: `npx pa app init` (first time in an environment) and `connect-lists.ps1 -Tool pa` write it (or the same with `pac`) |
+| `.env` (copy of `.env.example`) | how the data is stored (`VITE_DATA_BACKEND`) and the list names | edit it: `local` for testing, `sharepoint-json` or `sharepoint` in Power Apps |
+
+Steps for an environment:
+1. `npx pa auth login` (sign in with your work account).
+2. Only if `power.config.json` has no environment yet, or a different one: rename it, then
+   `npx pa app init -e <environment-id> -n "ABF Tracker" -b ./dist-webpack -a http://localhost:5174`.
+   The ID is in make.powerapps.com > gear > Session details.
+3. In `.env` set `VITE_DATA_BACKEND=sharepoint-json` (one JSON document) or `sharepoint` (lists).
+4. Connect the lists: `..\sharepoint\connect-lists.ps1 -Mode json -Tool pa` (drop `-Mode json` for lists mode).
+5. `npm run build`, then `npx pa app push`.
+
+The list names do not need changing: they are the defaults the SharePoint flow creates; to use other names, change the `VITE_SHAREPOINT_LIST_...` lines in `.env`.
 
 Going live step by step: **`../docs/GO_LIVE.md`**. Lists: `../sharepoint/CREATE_LISTS.md`; connecting them: `../sharepoint/connect-lists.ps1`.
