@@ -95,7 +95,7 @@ Microsoft has two command-line tools for code apps. They do the same job and wri
 | First time in an environment | `pac code init --environment <id>` | `npx pa app init -e <id> -n "ABF Tracker" -b ./dist-webpack -a http://localhost:5174` (`power.config.json` already holds your environment: only needed in a new one; pa refuses while that file exists, so move it aside first) |
 | Connect the lists | `..\sharepoint\connect-lists.ps1` | `..\sharepoint\connect-lists.ps1 -Tool pa` |
 | Publish | `npm run build` then `pac code push` | `npm run build` then `npx pa app push` |
-| Run on your PC against the real SharePoint | `pac code run` (next to `npm run dev`) | `npx pa app run` (next to `npm run dev`) |
+| Run on your PC against the real SharePoint | `pac code run` (next to `npm run dev`) | `npm run pa:run` (starts the dev server itself; do not run `npm run dev` as well) |
 
 `pa` is installed by `npm install` (no separate download). Keep the build path `./dist-webpack`:
 that is where `npm run build` puts the app. The last row is how to test the SharePoint storage
