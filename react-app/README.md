@@ -24,6 +24,7 @@ this version; the `ABF_Locations` list and the `slot_no` / `location_id` columns
 ## Scripts
 
 - `npm run dev` - local dev server on http://127.0.0.1:5174 with the test data in `public/abf_data.seed.json`
+- `npm run pa:run` - next to `npm run dev`: runs the app in Power Apps against the real SharePoint (helper port 8080; open the link it prints)
 - `npm run build` - type check + production build into `dist-webpack/` (what `pac code push` uploads)
 - `npm test` - domain tests (Node) and screen/rule tests (Vitest)
 
